@@ -1,0 +1,20 @@
+import { UPGRADE } from '../../src/content/upgradeIds'
+import { freshState } from '../../src/game/engine'
+import { createSlot, createWheel } from '../../src/game/entities'
+
+// Isolated pre-unlocked build for regression cases; never used by normal startup.
+export function fullBuild() {
+  const state = freshState()
+  const add = createSlot('s6', 'add2'), multiply = createSlot('s7', 'times2')
+  const addWheel = createWheel('add', 'add-frame'), multiplyWheel = createWheel('multiply', 'multiply-frame')
+  addWheel.slots[0] = add.id; multiplyWheel.slots[0] = multiply.id
+  state.slots.push(add, multiply); state.wheels.push(addWheel, multiplyWheel)
+  state.loadout.supportWheelIds = [addWheel.id, multiplyWheel.id]
+  state.upgrades[UPGRADE.anotherOne] = 1; state.upgrades[UPGRADE.multipliers] = 1
+  // Explicit paid-Level-1 fixture keeps the independent 40/28-pie examples.
+  // Three 200-rotation levels were purchased from 600 earned rotations.
+  state.lifetimeRotations = '600'
+  for (const wheel of state.wheels) { wheel.level = 1; wheel.lastUpgradeCost = '200' }
+  state.nextSlot = 8
+  return state
+}

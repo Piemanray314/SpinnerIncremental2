@@ -12,6 +12,17 @@ dist
 dist-ssr
 *.local
 
+# Owner-only development UI, save-transfer code/tests and exported snapshots.
+/.local-dev/
+/spinner-local-save*.json
+
+# Cloudflare local databases, build output and credentials.
+/.wrangler/
+/.cloud-build/
+.dev.vars*
+.env*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

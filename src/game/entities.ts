@@ -1,0 +1,69 @@
+import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
+import { SLOT_COLORS } from '../content/slotColors'
+import { TUNING } from '../content/tuning'
+import { initialAngle } from './geometry'
+import { effectType } from './effects'
+import { ConfigurationError, RuleRejection } from './errors'
+import type { GameState, SlotInstance, WheelInstance, ItemType } from './types'
+
+export function slotDefinition(slot: Pick<SlotInstance, 'definitionId'>) {
+  if (!Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId)) throw new ConfigurationError('SLOT_DEFINITION', 'Unknown slot definition.')
+  return SLOT_DEFINITIONS[slot.definitionId]
+}
+export function wheelDefinition(wheel: Pick<WheelInstance, 'definitionId'>) {
+  if (!Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId)) throw new ConfigurationError('WHEEL_DEFINITION', 'Unknown wheel definition.')
+  return WHEEL_DEFINITIONS[wheel.definitionId]
+}
+export function getSlot(state: GameState, id: string) {
+  const slot = state.slots.find(s => s.id === id)
+  if (!slot) throw new RuleRejection('Select an owned slot.')
+  return slot
+}
+export function getWheel(state: GameState, id: string) {
+  const wheel = state.wheels.find(w => w.id === id)
+  if (!wheel) throw new RuleRejection('Select an owned wheel.')
+  return wheel
+}
+export const activeWheels = (state: GameState) => [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].map(id => getWheel(state, id))
+export const slotType = (slot: Pick<SlotInstance, 'definitionId'>): ItemType => {
+  return effectType(slotDefinition(slot).effect.type)
+}
+export const slotName = (slot: SlotInstance) => slot.name
+export const wheelName = (wheel: WheelInstance) => wheel.name
+export function createSlot(id: string, definitionId: string): SlotInstance {
+  const definition = slotDefinition({ definitionId })
+  return { id, definitionId, name: definition.name, level: 1, tier: 1, color: definition.color }
+}
+export function createWheel(id: string, definitionId: string): WheelInstance {
+  const definition = wheelDefinition({ definitionId })
+  return { id, definitionId, name: definition.name, level: 0, priceRevision: 'wheel-2', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
+}
+export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPerTier
+export const slotAtMax = (slot: SlotInstance) => slot.level >= maxSlotLevel(slot)
+export const usedCapacity = (state: GameState, wheel: WheelInstance) => wheel.slots.reduce<number>((total, id) => total + (id === null ? 0 : slotDefinition(getSlot(state, id)).capacityCost), 0)
+export function slotPlacement(state: GameState, id: string) {
+  const wheel = state.wheels.find(w => w.slots.includes(id))
+  return wheel ? 'Equipped in ' + (activeWheels(state).some(w => w.id === wheel.id) ? 'Active Wheel: ' : 'Wheel: ') + wheelName(wheel) : 'Not Equipped'
+}
+export function replacementProblem(state: GameState, wheel: WheelInstance, position: number, slotId: string) {
+  if (!Number.isInteger(position) || position < 0 || position >= wheel.slots.length) return 'Select a wheel position.'
+  if (!state.inventory.includes(slotId)) return 'Select an available inventory slot.'
+  const definition = wheelDefinition(wheel), slot = getSlot(state, slotId)
+  if (!definition.compatibleTypes.includes(slotType(slot))) return 'This slot does not fit this wheel.'
+  const previousId = wheel.slots[position]
+  const previousCost = previousId === null ? 0 : slotDefinition(getSlot(state, previousId)).capacityCost
+  if (usedCapacity(state, wheel) - previousCost + slotDefinition(slot).capacityCost > definition.maxCapacity) return 'This replacement would exceed wheel capacity.'
+  return null
+}
+export function wheelSwapProblem(state: GameState, activeId: string, selectedId: string) {
+  if (activeId === selectedId) return 'This wheel is already loaded.'
+  const active = getWheel(state, activeId), selected = getWheel(state, selectedId)
+  const ids = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds]
+  const index = ids.indexOf(activeId), otherIndex = ids.indexOf(selectedId)
+  if (index < 0) return 'Select an active wheel.'
+  if (!wheelDefinition(selected).roles.includes(index === 0 ? 'main' : 'support')) return 'This wheel does not fit that active position.'
+  if (otherIndex >= 0 && !wheelDefinition(active).roles.includes(otherIndex === 0 ? 'main' : 'support')) return 'The exchanged wheel does not fit the other active position.'
+  return null
+}
+
+export const slotColor = (slot: SlotInstance) => SLOT_COLORS[slot.color]

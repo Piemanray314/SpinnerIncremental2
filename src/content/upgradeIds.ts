@@ -1,0 +1,20 @@
+// Permanent catalog identities: X TT YYY. Do not renumber or reuse retired IDs.
+// X is reserved; TT=00 Slots, TT=01 Wheels; YYY identifies the upgrade.
+export const UPGRADE = Object.freeze({
+  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003',
+  anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002',
+  fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006',
+} as const)
+export type UpgradeId = typeof UPGRADE[keyof typeof UPGRADE]
+export const UPGRADE_IDS = Object.freeze(Object.values(UPGRADE))
+
+// Frozen schema-6/7 name-key transition. Extend neither list for new content.
+export const LEGACY_UPGRADE_MAP = Object.freeze({
+  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002',
+  fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005',
+  anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002',
+  spinningForSlots: '000003', infiniteEnergyGlitch: '001006',
+} as const)
+export const LEGACY_V6_IDS = ['tastyPies', 'scrumptiousPies', 'economicBoom', 'fasterWheels', 'luckyWheels', 'powerWheels', 'anotherOne', 'multipliers', 'additionalWheelSlot'] as const
+export const LEGACY_V7_IDS = [...LEGACY_V6_IDS, 'spinningForSlots', 'infiniteEnergyGlitch'] as const
+export const LEGACY_SPIN_IDS = ['tastyPies', 'scrumptiousPies', 'economicBoom', 'fasterWheels', 'luckyWheels', 'powerWheels'] as const
