@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spinnerincremental2",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-11-06",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/cloud", "/api/cloud/*"]
+  }
+  // D1 is intentionally not auto-provisioned. After the owner creates it, add
+  // d1_databases with SPINNER_DB and its real database_id; see CLOUD_SETUP.md.
+  // Existing custom-domain routing stays managed by the Cloudflare dashboard.
+}
