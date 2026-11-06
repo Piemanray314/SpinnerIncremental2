@@ -175,7 +175,7 @@ Automatically save locally. There is no production player-facing raw import/expo
 
 ### Future profiles and cloud saves
 
-Discord sign-in is implemented for the cloud-save boundary. The server authenticates and authorizes using stable Discord account IDs, never supplied usernames. The owner must configure the OAuth application and Pages/D1 bindings as recorded in CLOUD_SETUP.md.
+Discord sign-in is implemented for the cloud-save boundary. The server authenticates and authorizes using stable Discord account IDs, never supplied usernames. The owner must configure the OAuth application and Workers/D1 bindings as recorded in CLOUD_SETUP.md.
 
 The owner confirmed one shared one-hour server-enforced cooldown across Cloud Save and Cloud Load. Only the server-configured, authenticated owner Discord ID bypasses it. Validation failures/conflicts/failed writes do not consume cooldown. Explicit loads require confirmation and atomically archive/replace local checkpoints; saves retain the previous cloud snapshot. Network responses can be lost after a committed operation; bounded same-request retries are documented in CLOUD_SETUP.md.
 
@@ -249,7 +249,7 @@ Vite + React + TypeScript is initialized. ESLint is configured; typescript-eslin
 
 Latest verification before this brief: npm ci, npm run lint, and npm run build passed. Seven moderate audit entries traced to a development-only minimatch dependency chain; npm audit --omit=dev reported zero. Evaluate actual advisories instead of blindly forcing updates to reduce a count.
 
-Use TypeScript, React, Vite, SVG wheel rendering, an independent local gameplay engine, and IndexedDB. Optional Pages Functions/D1 now provide manual authenticated cloud saves/loads. Leaderboards, integrity-report services and server-authoritative spins remain deferred.
+Use TypeScript, React, Vite, SVG wheel rendering, an independent local gameplay engine, and IndexedDB. Optional Workers/D1 now provide manual authenticated cloud saves/loads. Leaderboards, integrity-report services and server-authoritative spins remain deferred.
 
 The owner has Cloudflare and is arranging GitHub integration and the spinner subdomain. Target: https://spinner.piemanray314.com. Preserve any existing hosting configuration; do not create a competing deployment. No domain purchase is needed if the owner controls piemanray314.com.
 

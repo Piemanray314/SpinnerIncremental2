@@ -1,60 +1,71 @@
-# Cloud Progress: Pages, Discord and D1
+# Cloud Progress: Existing Worker, Discord and D1
 
-Cloud progress is implemented as explicit **Cloud Save** and **Cloud Load** actions in the right sidebar. Gameplay and every spin continue to save locally in IndexedDB; there is no per-spin HTTP or backend simulation. The existing Cloudflare Pages Git integration remains the deployment path. No production database, OAuth application, secret, binding, or remote migration was provisioned during implementation.
+The confirmed deployment is **Workers Static Assets**, Worker **`spinnerincremental2`**, connected to GitHub with deploy command **`npx wrangler deploy`**. Keep that existing Worker and custom domain. `wrangler.jsonc` now declares `server/worker.ts` as its entrypoint, binds `dist` as ASSETS, preserves dashboard variables, and runs `/api/cloud` paths before SPA fallback. No second service, domain, database or OAuth application was provisioned.
+
+Gameplay continues to save locally in IndexedDB without per-spin network traffic. The right sidebar provides Discord sign-in and explicit Cloud Save / Cloud Load. Cloud controls stay unconfigured until the owner supplies the resources below.
 
 ## Owner setup
 
-1. In Cloudflare, create a D1 database named `spinner-incremental-saves` (or choose another name). Apply [migrations/0001_cloud_saves.sql](../migrations/0001_cloud_saves.sql) to that database. You can execute that file's SQL in the database console. Alternatively, after `npx wrangler login`, run this **deliberate remote command yourself**:
+1. Create a D1 database named **`spinner-incremental-saves`** in Cloudflare. Copy its database ID, or the generated D1 binding snippet. This ID is not a secret; you can send the snippet to the implementer to finish the repository config.
 
-   ```powershell
-   npx wrangler d1 execute spinner-incremental-saves --remote --file migrations/0001_cloud_saves.sql
+2. Add the database to **`wrangler.jsonc`** using its real ID (or have the implementer do it):
+
+   ```json
+   "d1_databases": [{
+     "binding": "SPINNER_DB",
+     "database_name": "spinner-incremental-saves",
+     "database_id": "REPLACE_WITH_THE_REAL_DATABASE_ID",
+     "migrations_dir": "migrations"
+   }]
    ```
 
-   Do not add `--config wrangler.local.jsonc` to a remote command: that configuration identifies a disposable local database only.
+   The shipped config deliberately omits this block until a real database exists. Do not deploy the placeholder or omit the ID to trigger automatic provisioning. The binding must remain in repository configuration: a dashboard-only D1 binding can be removed by later Wrangler deployments. No existing cloud save is created or overwritten by the unconfigured Worker.
 
-2. In the existing **Pages project → Settings → Bindings**, add a **D1 database** binding named **`SPINNER_DB`**, pointing to this database. Configure the Production environment. Do not bind preview deployments to production player data.
+3. Apply [migrations/0001_cloud_saves.sql](../migrations/0001_cloud_saves.sql) to that database using its console, or after adding the real binding and running `npx wrangler login`:
 
-3. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Under OAuth2, register this exact redirect URL:
+   ```powershell
+   npx wrangler d1 migrations apply spinner-incremental-saves --remote
+   ```
+
+   This is a deliberate remote operation for the owner. Do not use `wrangler.local.jsonc` for it: that configuration identifies a disposable local database only.
+
+4. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Register this exact OAuth2 redirect URL:
 
    ```text
    https://spinner.piemanray314.com/api/cloud/callback
    ```
 
-   Only the `identify` scope is requested. No bot, email, guild, or message permissions are needed.
+   Only `identify` is requested. No bot, email, guild or message permissions are needed.
 
-4. In the Pages project's Production **Variables and Secrets**, configure:
+5. In the existing Worker's runtime **Settings → Variables and Secrets**, configure:
 
    | Variable | Value |
    | --- | --- |
    | `CLOUD_ORIGIN` | `https://spinner.piemanray314.com` (exact origin, no trailing slash) |
    | `DISCORD_CLIENT_ID` | Application's client ID |
    | `DISCORD_CLIENT_SECRET` | Application's client secret, stored as a Cloudflare secret |
-   | `OWNER_DISCORD_ID` | Optional: your numeric Discord user ID, for the approved cooldown exemption |
+   | `OWNER_DISCORD_ID` | Optional: your numeric Discord user ID, for the cooldown exemption |
 
-   These are server variables, never `VITE_*` variables. Keep secrets in Cloudflare or ignored `.dev.vars`, not source or chat. The exemption checks the authenticated Discord ID on the server, not an uploaded name, save field, or browser flag.
+   These are Worker runtime variables, not `VITE_*` variables or build-only environment values. Secrets stay in Cloudflare/ignored `.dev.vars`, never source or chat. `keep_vars:true` retains dashboard text variables; Wrangler retains secrets. The exemption checks the verified account ID on the server.
 
-5. Keep the Pages root at this repository, build command **`npm run build`**, output **`dist`**, and Node **24** (22+ is required by the pinned Wrangler development tool). Set the Pages Functions compatibility date to **2026-11-06** (the locally verified date); no Node compatibility flag is needed by the backend. The build bundles `functions/` into **`dist/_worker.js`** for Pages advanced mode, so an artifact-only deployment includes the API. No separate Worker project or alternative deployment is needed. Redeploy the existing Pages project after bindings/secrets are configured. The requested Git push can trigger its existing automatic deployment, but that deployment alone cannot create your database or credentials.
+6. Keep build command **`npm run build`**, deploy command **`npx wrangler deploy`**, Node **24**, and the existing custom-domain configuration. The config targets the owner-confirmed Worker name. Deploy the updated config after the real binding and runtime variables exist. No new Pages project or Worker is necessary. Use isolated D1/OAuth settings for preview branches; never attach previews to production player data.
 
-6. Visit the configured game origin, sign in with Discord, and test Cloud Save. Your configured owner ID can test Load immediately. Other players share a one-hour cooldown across both actions. Sign-in itself neither uploads nor replaces progress. Until configuration is complete, the panel says cloud saving is not configured and local play remains available.
+Smoke check: `/api/cloud/session` must return JSON (`{"available":false}` before setup). HTML means the API is still reaching SPA/static fallback. After setup it returns available=true with account=null until sign-in. Sign-in itself neither uploads nor replaces local progress. Your configured owner ID can test Save then Load immediately; other players share the approved one-hour cooldown.
 
-Leave preview OAuth/D1 settings unset unless deliberately configuring an isolated preview database and matching origin/Discord redirect. Requests from a different origin are refused. No runtime secret is bundled into the browser assets.
-
-Deployment smoke check: `/api/cloud/session` must return JSON (`{"available":false}` before setup), not app HTML. If it returns HTML, confirm the project is Pages and its build command is `npm run build` (not a bare Vite build) with output `dist`. The generated worker is part of that artifact; D1 bindings alone cannot fix a static-only deployment. Static assets fall back through the generated worker's ASSETS service; `_routes.json` limits function invocation to the cloud API paths.
-
-Official references: [Pages D1 bindings](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases), [Pages Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
+Official references: [Worker static assets routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
 
 ## Save and recovery contract
 
-- Identity is the stable Discord account ID verified through the authorization-code flow and `/users/@me`. Server-issued opaque sessions last seven days. Cookies are HttpOnly/SameSite=Lax and Secure/`__Host-` on HTTPS; only token hashes are stored in D1. OAuth state expires after ten minutes. Discord access/refresh tokens are not persisted or returned to the game.
-- Same-origin POSTs require an Origin match and the custom request header; there is no public cross-origin save API. Fixed configured callback/return addresses prevent user-controlled redirects. SQL values are bound parameters. Error responses do not contain secrets, OAuth codes or snapshots.
-- Each account has one current compact JSON snapshot and one previous snapshot. No recursive calculation trees or completed-spin history are added. `version:8, encoding:1` and supported schema-6/7 inputs use the existing canonical codec, frozen pending interpretation, numeric/ownership checks, and rules migrations. Unknown newer or malformed stored current/backup data blocks overwriting rather than resetting it. The current implementation does not offer automatic cloud-backup recovery; an administrator must preserve/inspect those records.
-- Uploads are bounded at **256 KiB** of canonical UTF-8 JSON, with a 4 KiB request-envelope allowance. This is a cloud storage/request guard, not an economic or progression cap. The local dev import limit remains 8 MiB. Two bounded snapshots fit comfortably below D1's documented row limit. The transport is compact uncompressed JSON; future transport compression can be separately versioned.
-- Explicit expected cloud revisions prevent stale devices from overwriting newer snapshots. Each accepted Save atomically rotates the previous payload into backup, writes the new payload, increments cloud revision, and consumes the shared cooldown in one conditional SQL update. Load validates the existing snapshot, then atomically claims cooldown against that same cloud revision. Failed validation/conflicts/failed database statements do not consume cooldown.
-- The most recent request ID/kind/input digest/expected revision supports idempotent retries. Retry Save uses its **original captured snapshot**, not later local progress. A repeated accepted request returns the same current result without incrementing revision/cooldown again; reused IDs with changed inputs are refused. This is a bounded last-operation receipt, not an unbounded ledger. A subsequent different operation supersedes it.
-- A response can be lost after the server commits. Keep the panel open and use Retry to reuse that operation ID. Reloading, signing out or refreshing cloud status discards the browser's in-memory attempt; server cooldown may already apply. No success is claimed from a timeout. This does not delete either cloud snapshot. There is no durable cross-reload request outbox yet.
-- Cloud Load requires confirmation, stops/drains the local runtime, obtains the existing exclusive Web Lock, rechecks local write revision, archives the original current/backup pair at **`pre-cloud-load`**, and atomically replaces both checkpoints. It restores balances/lifetimes/ownership/spending and accepted outcomes, never merges them or counts restoration as earnings. Pending results settle once under the normal interpreter. Invalid local backups, competing tabs, cancellation and failed writes preserve original checkpoints. An obsolete operation cannot restart a disposed runtime; late IndexedDB opens are closed.
-- Cloud failure leaves local gameplay independent. Nothing here proves honest play, submits cheating reports, or implements permanent account flags, leaderboards, offline spins, account prestige, or automatic synchronization. Signing out keeps local progress. Local progress is not automatically partitioned/reset by Discord account; Save/Load are explicit choices.
-- Cloud Load currently requires a readable, supported local checkpoint pair and active-tab control. It refuses to overwrite malformed/newer local records; it is not a repair UI for corrupt IndexedDB. A fresh browser with a valid fresh local checkpoint can load supported cloud progress normally. Backup administration, account deletion/retention tools and automatic cross-device synchronization remain future work.
+- Identity is the stable Discord ID verified through the authorization-code flow and `/users/@me`. Opaque sessions last seven days. Cookies are HttpOnly/SameSite=Lax and Secure/`__Host-` on HTTPS; D1 stores token hashes only. OAuth state expires after ten minutes. Discord bearer/refresh tokens are never persisted or sent to the game.
+- Same-origin POSTs require an Origin match and custom request header. There is no public cross-origin save API. Redirects are fixed to the configured origin. SQL values are bound parameters; failure responses/logs exclude tokens, credentials and snapshots.
+- Each account has one current compact JSON snapshot and one previous snapshot. The schema-8/encoding-1 codec and explicit schema-6/7 reader preserve amounts, actual payments and frozen pending outcomes. No recursive traces or completed history are added. Malformed/newer stored current or backup blocks overwriting. Cloud-backup recovery remains an administrator operation, not an automatic fallback.
+- Canonical cloud snapshots are bounded at **256 KiB** UTF-8, with a 4 KiB request-envelope allowance. This is an operational guard, not a progression cap; two bounded snapshots fit within D1's row limit. The private import limit remains 8 MiB. Transport is compact uncompressed JSON, separate from future transport compression.
+- Expected cloud revisions prevent stale devices from overwriting newer data. Save atomically rotates backup, replaces payload, increments cloud revision, and consumes cooldown in one conditional SQL update. Load validates before atomically claiming cooldown against the same revision. Validation/conflict/failed-statement errors do not consume it. Cooldown uses server time and is shared across Save and Load; only the verified configured owner bypasses it.
+- The latest request ID/kind/input digest/expected revision provides bounded idempotent retry. Retry Save uses the original captured snapshot, not later local progress. Replaying the last identical request does not advance revision/cooldown; changing its inputs is refused. A different accepted operation supersedes that receipt. This is not an unbounded ledger.
+- A response may be lost after commit. Keep the panel open and use Retry. Reload, sign-out or Refresh Cloud Status discards the in-memory attempt; a committed cooldown may still apply. No timeout is reported as successful. There is no durable cross-reload outbox yet; neither cloud snapshot is deleted by response loss.
+- Cloud Load confirms, stops/drains the runtime, obtains the existing exclusive Web Lock, checks local revision, archives both previous checkpoints at **`pre-cloud-load`**, then replaces both atomically. It restores rather than merges balances/lifetimes/payments and counts no new earnings. Accepted spins settle once under their frozen interpretation. Competing tabs, malformed/newer local records, cancellation and failed writes preserve originals. Late database connections are closed and stale work cannot restart a disposed runtime.
+- Load currently requires a readable supported local checkpoint pair and active-tab control. It does not repair corrupt/newer IndexedDB automatically. A fresh browser with valid fresh local checkpoints can restore cloud progress normally.
+- Cloud availability does not change local gameplay. This is not proof of honest play, an integrity-report service, permanent account flags, a leaderboard, offline simulation, account prestige or automatic sync. Sign-out retains local progress. Local saves are not automatically partitioned/reset by Discord identity; Save/Load are explicit choices. Backup administration and account-deletion/retention tooling remain future work.
 
 ## Local verification
 
@@ -69,12 +80,12 @@ npm run cloud:db:local
 npm run cloud:dev
 ```
 
-Local Pages runs at `http://127.0.0.1:8788`. The ordinary Vite server remains `http://127.0.0.1:5173` and has no Pages API. `wrangler.local.jsonc` is only for local D1 migration commands; Pages dev uses equivalent CLI binding flags because Pages does not accept custom config paths. No root Wrangler deployment configuration overrides the owner's dashboard bindings.
+`cloud:build` is a **dry-run** Worker bundle, not a deployment. Native local Workers/D1 runs at `http://127.0.0.1:8788`; ordinary Vite stays at 5173 and production frontend preview at 4173. `wrangler.local.jsonc` has the same Worker entry/routing with an explicitly disposable local database. Local D1 files/build output are ignored.
 
-For actual local Discord sign-in, add that local callback URL to the Discord application and put the matching `CLOUD_ORIGIN`, client ID and secret in **ignored `.dev.vars`**. Without these, local cloud controls stay unconfigured. Local Wrangler databases and function build output are ignored. Do not use production credentials/data to run synthetic fixtures.
+For actual local Discord consent, register the local callback and put matching local `CLOUD_ORIGIN`, client ID/secret in ignored `.dev.vars`. Without them, the endpoint returns available=false. Do not use production player data for fixtures.
 
-Tests execute the shipped migration/conditional SQL against real SQLite and verify OAuth responses with a stubbed Discord provider. A disposable Wrangler/workerd D1 instance additionally verified HTTP static serving, authenticated session status, save, idempotent retry, cooldown and preserved three-wheel pending load. Real Discord consent/login and production binding were not exercised without owner setup; browser UI automation was unavailable in this session.
+Tests execute shipped SQL with real SQLite and stub the Discord provider. Disposable workerd/D1 HTTP verification exercises session/save/retry/cooldown/load, pending outcomes and static fallback. Live Discord consent and production D1 still require owner setup; browser UI automation was unavailable. `public/.assetsignore` excludes stray server bundles from static uploads, while the native Worker bundle is built outside `dist`.
 
 ## Dev reset
 
-The Git-ignored local dev panel has **Reset Progress → Confirm Local Reset**. Only that second click invokes a fresh-state replacement through the existing stopped-runtime, lock, revision and atomic archived-import path. It resets the entire local game snapshot, including presentation preferences; slots start at 1 and wheels at 0. The previous pair remains at `pre-local-dev-import`. It neither deletes the database nor calls/deletes D1, logs out Discord, or creates a gameplay prestige. The implementation/tests remain under `.local-dev/` and are absent from production and clean Git checkouts, matching the owner's dev-only policy.
+The Git-ignored panel has **Reset Progress → Confirm Local Reset**. The second click invokes a fresh-state replacement through the existing stop/drain, lock, revision and atomic archived-import path. It resets the entire local snapshot including presentation preferences; slots start at 1 and wheels at 0. The previous pair remains at `pre-local-dev-import`. It does not delete the database, touch D1, sign out Discord or implement a prestige. Private implementation/tests remain under `.local-dev/`, absent from production and clean Git checkouts.
