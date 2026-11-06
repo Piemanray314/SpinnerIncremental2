@@ -1,0 +1,99 @@
+import { UPGRADE } from '../content/upgradeIds'
+import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
+import { TUNING } from '../content/tuning'
+import { UPGRADES } from '../content/upgrades'
+import { getSlot, getWheel, slotType, usedCapacity, wheelDefinition } from '../game/entities'
+import { expectedWheelPayment } from '../game/wheelPrices'
+import { isNumberFormat } from '../content/numberFormats'
+import { SLOT_COLORS } from '../content/slotColors'
+import { NOTIFICATION_GROUPS } from '../game/notifications'
+import { supportCapacity } from '../game/progression'
+import { decimal, isAmount, plus } from '../game/numbers'
+import { validateSpinSnapshot } from '../game/snapshots'
+import { CalculationError } from '../game/errors'
+import { RULES_POLICY } from '../content/revisions'
+import { CURRENCIES } from '../game/types'
+import type { GameState, GlobalUpgrades, Spin } from '../game/types'
+import { requireCheck, SaveProblem } from './errors'
+export { SaveProblem } from './errors'
+
+export const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)
+const integer = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0
+const angle = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 360
+const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128
+const unique = (values: unknown[]) => new Set(values).size === values.length
+export function validateUpgrades(value: unknown): asserts value is GlobalUpgrades {
+  requireCheck(record(value) && Object.keys(value).length === UPGRADES.length && UPGRADES.every(u => integer(value[u.id]) && Number(value[u.id]) <= u.maxLevel), 'UPGRADE_SCHEMA', 'Invalid global upgrade levels.')
+  requireCheck(UPGRADES.every(u => !u.requires || value[u.id] === 0 || Number(value[u.requires]) > 0), 'UPGRADE_PREREQUISITE', 'A support upgrade is missing its prerequisite.')
+}
+export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current): GameState {
+  requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
+  if (typeof raw.version === 'number' && raw.version > 8) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 8, 'SAVE_VERSION', 'This save version is not supported.')
+  requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
+  requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
+  requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
+  for (const key of ['revision', 'nextSlot', 'accepted', 'settled'] as const) requireCheck(integer(raw[key]), 'SAVE_COUNTER', 'Invalid ' + key + '.')
+  for (const key of ['pies', 'rotations', 'lifetimePies', 'lifetimeRotations'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
+  requireCheck(typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
+  requireCheck(isNumberFormat(raw.numberFormat), 'SAVE_SETTINGS', 'Invalid number display preference.')
+  validateUpgrades(raw.upgrades)
+  requireCheck(!raw.automatic || raw.upgrades[UPGRADE.infiniteEnergyGlitch] > 0, 'AUTOMATIC_UNLOCK', 'Automatic spinning is not unlocked.')
+  requireCheck(record(raw.creditedRefunds) && Object.entries(raw.creditedRefunds).every(([c, v]) => CURRENCIES.some(id => id === c) && isAmount(v)), 'REFUND_ACCOUNTING', 'Invalid separately credited refunds.')
+  const funding = { pies: plus(raw.lifetimePies as string, raw.creditedRefunds.pies as string ?? '0'), rotations: plus(raw.lifetimeRotations as string, raw.creditedRefunds.rotations as string ?? '0') }
+  requireCheck(record(raw.upgradeSpending) && Object.keys(raw.upgradeSpending).length === UPGRADES.length, 'UPGRADE_SPENDING', 'Missing actual upgrade spending records.')
+  for (const u of UPGRADES) {
+    const paid = raw.upgradeSpending[u.id]
+    requireCheck(record(paid) && Object.entries(paid).every(([c, v]) => CURRENCIES.some(id => id === c) && isAmount(v)), 'UPGRADE_SPENDING', 'Invalid actual upgrade spending.')
+    requireCheck(raw.upgrades[u.id] !== 0 || Object.values(paid).every(v => v === '0'), 'UPGRADE_SPENDING', 'Unpurchased upgrades cannot retain spending.')
+    for (const c of CURRENCIES) requireCheck(decimal(paid[c] as string ?? '0').lte(funding[c]), 'UPGRADE_SPENDING', 'Upgrade spending exceeds earned and returned funds.')
+  }
+  requireCheck(Array.isArray(raw.slots) && raw.slots.length <= 256, 'SLOT_COUNT', 'Invalid slot inventory.')
+  for (const slot of raw.slots) {
+    requireCheck(record(slot) && typeof slot.id === 'string' && /^s[1-9]\d{0,5}$/.test(slot.id) && text(slot.name) && text(slot.definitionId) && Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId) && typeof slot.color === 'string' && Object.hasOwn(SLOT_COLORS, slot.color) && integer(slot.level) && slot.level >= 1 && integer(slot.tier) && slot.tier >= 1 && Number.isSafeInteger(slot.tier * TUNING.levelsPerTier) && slot.level <= slot.tier * TUNING.levelsPerTier, 'SLOT_SCHEMA', 'Invalid owned slot.')
+  }
+  requireCheck(Array.isArray(raw.wheels) && raw.wheels.length >= 1 && raw.wheels.length <= 64, 'FRAME_COUNT', 'Invalid wheel inventory.')
+  for (const wheel of raw.wheels) requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.length === WHEEL_DEFINITIONS[wheel.definitionId].maxSlots && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
+  requireCheck(Array.isArray(raw.inventory) && raw.inventory.length <= 256 && raw.inventory.every(text), 'INVENTORY_SCHEMA', 'Invalid inventory references.')
+  requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= 63 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
+  requireCheck(Array.isArray(raw.diagnostics) && raw.diagnostics.length <= 20, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostics.')
+  for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
+  const state = structuredClone(raw) as unknown as GameState
+  requireCheck(decimal(state.pies).lte(funding.pies) && decimal(state.rotations).lte(funding.rotations), 'BALANCE_LIFETIME', 'Balances and earned/returned funding disagree.')
+  requireCheck(unique(state.slots.map(s => s.id)), 'OWNERSHIP_DUPLICATE', 'Duplicate owned slot IDs.')
+  requireCheck(unique(state.wheels.map(w => w.id)), 'WHEEL_IDENTITY', 'Duplicate owned wheel IDs.')
+  requireCheck(state.nextSlot > Math.max(0, ...state.slots.map(s => Number(s.id.slice(1)))) && state.nextSlot <= 999999, 'SLOT_SEQUENCE', 'Invalid slot ID sequence.')
+  const owned = state.slots.map(s => s.id), assigned = [...state.inventory, ...state.wheels.flatMap(w => w.slots.filter(id => id !== null))]
+  requireCheck(unique(assigned) && assigned.length === owned.length && assigned.every(id => owned.includes(id)), 'OWNERSHIP_ASSIGNMENT', 'Slots must be in exactly one position or in inventory.')
+  requireCheck(record(state.notifications) && Object.keys(state.notifications).length === 5 && typeof state.notifications.slotcha === 'boolean' && (!state.notifications.slotcha || state.upgrades[UPGRADE.spinningForSlots] > 0), 'NOTIFICATIONS', 'Invalid notification state.')
+  for (const group of NOTIFICATION_GROUPS) {
+    const ids = state.notifications[group], ownedIds = group.endsWith('Slots') ? owned : state.wheels.map(w => w.id)
+    requireCheck(Array.isArray(ids) && unique(ids) && ids.every(id => ownedIds.includes(id)), 'NOTIFICATIONS', 'Invalid unread item references.')
+  }
+  const equipped = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds]
+  requireCheck(unique(equipped) && equipped.every(id => state.wheels.some(w => w.id === id)), 'WHEEL_ORDER', 'Invalid wheel loadout.')
+  requireCheck(state.loadout.supportWheelIds.length <= supportCapacity(state.upgrades), 'SUPPORT_CAPACITY', 'The active support count exceeds unlocked support positions.')
+  requireCheck(wheelDefinition(getWheel(state, state.loadout.mainWheelId)).roles.includes('main') && state.loadout.supportWheelIds.every(id => wheelDefinition(getWheel(state, id)).roles.includes('support')), 'WHEEL_ROLE', 'A frame does not support this active role.')
+  for (const wheel of state.wheels) {
+    const frame = wheelDefinition(wheel)
+    requireCheck(wheel.slots.every(id => id === null || frame.compatibleTypes.includes(slotType(getSlot(state, id)))), 'SLOT_COMPATIBILITY', 'A slot does not fit its wheel.')
+    requireCheck(usedCapacity(state, wheel) <= frame.maxCapacity, 'WHEEL_CAPACITY', 'A wheel exceeds its capacity.')
+    let validLevel = false
+    try { validLevel = wheel.lastUpgradeCost === expectedWheelPayment(wheel) && decimal(wheel.lastUpgradeCost).lte(state.lifetimeRotations) } catch { /* bounded numeric range */ }
+    requireCheck(validLevel, 'WHEEL_LEVEL_COST', 'A purchased wheel level disagrees with its cost or lifetime rotations. This local inconsistency does not prove cheating.')
+  }
+  requireCheck(raw.pending === null || record(raw.pending), 'SPIN_SHAPE', 'Invalid in-flight spin.')
+  requireCheck(raw.last === null || record(raw.last), 'SPIN_SHAPE', 'Invalid historical spin.')
+  requireCheck(state.accepted === state.settled + (state.pending ? 1 : 0), 'SPIN_SEQUENCE', 'Spin counters disagree.')
+  requireCheck(state.last === null || state.settled > 0, 'SPIN_HISTORY', 'Invalid completed spin.')
+  if (state.pending) { validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
+  if (state.last) { validateSavedSpin(state.last); requireCheck(state.last.id === state.settled, 'SPIN_SEQUENCE', 'Completed spin ID disagrees.') }
+  return state
+}
+function validateSavedSpin(spin: Spin) {
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 6) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  try { validateSpinSnapshot(spin) } catch (error) {
+    if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
+    throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')
+  }
+}

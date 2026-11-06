@@ -1,0 +1,194 @@
+import { UPGRADE } from '../content/upgradeIds'
+import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
+import { RULES_POLICY } from '../content/revisions'
+import { freshSpending, recordUpgradeSpending } from './spending'
+import { isNumberFormat } from '../content/numberFormats'
+import { freshNotifications, notifyOwned, NOTIFICATION_GROUPS } from './notifications'
+import { STARTER, SUPPORT_GRANTS } from '../content/catalog'
+import { TUNING } from '../content/tuning'
+import { freshUpgrades, UPGRADES } from '../content/upgrades'
+import { activeWheels, createSlot, createWheel, getSlot, getWheel, replacementProblem, slotDefinition, wheelDefinition, wheelSwapProblem } from './entities'
+import { globalCost, quotePurchase, wheelCost, canAfford, canPrestigeSlot, slotLevelQuote, slotPrestigeQuote } from './costs'
+import { buildUnlocked, supportCapacity } from './progression'
+import { assertNever, CalculationError, ConfigurationError, NumericRangeError, RuleRejection } from './errors'
+import { assertRewardEffect, effectCurrency } from './effects'
+import { validatePrice } from './prices'
+import { landedIndex, travelToAngle } from './geometry'
+import { amount, decimal, minus, plus } from './numbers'
+import { calculate, criticalCalculation, leaf, slotCalculation, spinDuration } from './trace'
+import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
+
+export function freshState(): GameState {
+  return {
+    version: 8, tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
+    pies: '0', rotations: '0', lifetimePies: '0', lifetimeRotations: '0',
+    slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
+    wheels: STARTER.wheels.map(recipe => ({ ...createWheel(recipe.id, recipe.definitionId), slots: [...recipe.slots] })),
+    inventory: [...STARTER.inventory], loadout: { mainWheelId: STARTER.mainWheelId, supportWheelIds: [...STARTER.supportWheelIds] }, upgrades: freshUpgrades(),
+    nextSlot: STARTER.nextSlot, accepted: 0, settled: 0, pending: null, last: null, reducedMotion: false, showWheelResults: true, diagnostics: [],
+  }
+}
+export function acceptSpin(state: GameState, now: number, random: () => number): GameState {
+  if (state.pending) throw new RuleRejection('A spin is already running.')
+  if (!Number.isFinite(now) || now < 0 || state.accepted >= Number.MAX_SAFE_INTEGER - 1) throw new CalculationError('SPIN_INPUT', 'Cannot start this spin safely.')
+  const main = getWheel(state, state.loadout.mainWheelId)
+  let mainCurrency = wheelDefinition(main).defaultCurrency
+  const landings: Landing[] = activeWheels(state).map((wheel, order) => {
+    const sample = random()
+    if (!Number.isFinite(sample) || sample < 0 || sample >= 1) throw new CalculationError('RANDOM_SAMPLE', 'Random sample out of range.')
+    const travel = travelToAngle(wheel.angle, sample * 360, TUNING.fullTurns)
+    const index = landedIndex(travel.to, wheel.slots.length), slotId = wheel.slots[index]
+    const slot = slotId === null ? null : getSlot(state, slotId)
+    const frame = wheelDefinition(wheel), definition = slot && slotDefinition(slot)
+    const effect = definition?.effect
+    if (order === 0 && effect?.type === 'resource') mainCurrency = effect.currency
+    if (effect) assertRewardEffect(effect.type)
+    const currency = effect ? effectCurrency(effect, mainCurrency) : mainCurrency
+    const calculation = slot ? slotCalculation(slot, wheel.level, state.upgrades, currency) : leaf('0', 'Empty Position', wheel.id, currency, currency, 'slot', 'slot.empty')
+    return { positionCount: wheel.slots.length, effect: effect ? { ...effect } : null, levelRule: definition?.levelRule ?? 'none', wheelId: wheel.id, wheelDefinitionId: wheel.definitionId, wheelName: wheel.name, wheelColor: frame.color, wheelLevel: wheel.level,
+      slotId, slotDefinitionId: slot?.definitionId ?? null, slotName: slot?.name ?? 'Empty', slotLevel: slot?.level ?? 0, slotTier: slot?.tier ?? 0,
+      index, ...travel, currency, operation: effect?.type ?? 'none', value: calculation.value, base: effect?.value ?? '0', calculation,
+      critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random()) }
+  })
+  return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 6, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculate(landings) } }
+}
+export function settleSpin(state: GameState, elapsedMs: number): GameState {
+  const spin = state.pending
+  if (!spin || !Number.isFinite(elapsedMs) || elapsedMs < spin.durationMs) return state
+  if (spin.id !== state.settled + 1 || spin.id !== state.accepted) throw new CalculationError('SPIN_SEQUENCE', 'SPIN_SEQUENCE: inconsistent pending reward.')
+  validateSpinSnapshot(spin)
+  return { ...state, revision: state.revision + 1, settled: spin.id, pending: null, last: spin,
+    pies: plus(state.pies, spin.pies.value), lifetimePies: plus(state.lifetimePies, spin.pies.value),
+    rotations: plus(state.rotations, spin.rotations.value), lifetimeRotations: plus(state.lifetimeRotations, spin.rotations.value),
+    wheels: state.wheels.map(w => ({ ...w, angle: spin.landings.find(l => l.wheelId === w.id)?.to ?? w.angle })) }
+}
+export function transact(state: GameState, action: Action): GameState {
+  if (action.type === 'number-format') {
+    if (!isNumberFormat(action.mode)) throw new RuleRejection('Choose a supported number display.')
+    return { ...state, revision: state.revision + 1, numberFormat: action.mode }
+  }
+  if (action.type === 'notifications') return { ...state, revision: state.revision + 1, showNotifications: action.enabled }
+  if (action.type === 'automatic') {
+    if (!state.upgrades[UPGRADE.infiniteEnergyGlitch]) throw new RuleRejection('Unlock Infinite Energy Glitch first.')
+    return { ...state, revision: state.revision + 1, automatic: action.enabled }
+  }
+  if (action.type === 'seen-slotcha') return { ...state, revision: state.revision + 1, notifications: { ...state.notifications, slotcha: false } }
+  if (action.type === 'seen-item') {
+    if (!NOTIFICATION_GROUPS.includes(action.group)) throw new RuleRejection('Unknown notification group.')
+    return { ...state, revision: state.revision + 1, notifications: { ...state.notifications, [action.group]: state.notifications[action.group].filter(id => id !== action.id) } }
+  }
+  if (action.type === 'reduced-motion') return { ...state, revision: state.revision + 1, reducedMotion: action.enabled }
+  if (action.type === 'wheel-results') return { ...state, revision: state.revision + 1, showWheelResults: action.enabled }
+  if (state.pending) throw new RuleRejection('Finish the spin before changing your build or buying upgrades.')
+  if (['swap', 'remove-slot', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(action.type) && !buildUnlocked(state)) throw new RuleRejection('Unlock Build with Another one? first.')
+  const next = structuredClone(state)
+  const pay = (costs: Costs, free = false) => {
+    validatePrice(free ? { free: true } : costs)
+    if (!canAfford(next, costs)) throw new RuleRejection('You cannot afford this purchase.')
+    for (const currency of ['pies', 'rotations'] as const) next[currency] = minus(next[currency], costs[currency] ?? '0')
+  }
+  const buy = (quote: PurchaseQuote) => {
+    if (quote.unavailable === 'configuration') throw new ConfigurationError(quote.problem!.checkId, quote.problem!.detail)
+    if (quote.unavailable === 'numeric') throw new NumericRangeError()
+    if (!quote.count) throw new RuleRejection(quote.capped ? 'Maximum level reached.' : 'You cannot afford this purchase.')
+    pay(quote.costs, quote.free)
+    return quote.to
+  }
+  switch (action.type) {
+    case 'upgrade-slot': {
+      const slot = getSlot(next, action.slotId)
+      if (slotDefinition(slot).levelRule === 'none') throw new RuleRejection('This slot has no defined level effect.')
+      if (canPrestigeSlot(slot)) throw new RuleRejection('Prestige this slot before buying more levels.')
+      slot.level = buy(slotLevelQuote(next, slot, action.mode ?? 1))
+      break
+    }
+    case 'prestige-slot': {
+      const slot = getSlot(next, action.slotId)
+      if (slotDefinition(slot).levelRule === 'none') throw new RuleRejection('This slot has no defined level effect.')
+      slot.level = buy(slotPrestigeQuote(next, slot))
+      break
+    }
+    case 'upgrade-wheel': {
+      const wheel = getWheel(next, action.wheelId)
+      wheel.level = buy(quotePurchase(next, wheel.level, Number.MAX_SAFE_INTEGER, action.mode ?? 1, wheelCost, { monotone: true }))
+      wheel.lastUpgradeCost = wheelCost(wheel.level - 1).rotations!
+      wheel.priceRevision = 'wheel-2'
+      break
+    }
+    case 'buy-global': {
+      const definition = UPGRADES.find(u => u.id === action.upgradeId)
+      if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade.')
+      if (definition.requires && next.upgrades[definition.requires] === 0) throw new RuleRejection('Unlock the previous support upgrade first.')
+      const quote = quotePurchase(next, next.upgrades[action.upgradeId], definition.maxLevel, action.mode, level => globalCost(action.upgradeId, level))
+      const beforePayment = { pies: next.pies, rotations: next.rotations }
+      next.upgrades[action.upgradeId] = buy(quote)
+      recordUpgradeSpending(next, action.upgradeId, quote, beforePayment)
+      if (action.upgradeId === UPGRADE.spinningForSlots) next.notifications.slotcha = true
+      if (definition.grant) {
+        if (next.slots.length >= 256 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
+        const recipe = SUPPORT_GRANTS[definition.grant]
+        if (next.wheels.some(w => w.id === recipe.wheelId)) throw new RuleRejection('This support wheel is already owned.')
+        const slot = createSlot('s' + next.nextSlot++, recipe.slotDefinitionId)
+        const wheel = createWheel(recipe.wheelId, recipe.wheelDefinitionId)
+        wheel.slots[0] = slot.id
+        next.slots.push(slot); next.wheels.push(wheel)
+        notifyOwned(next, [slot.id], [wheel.id])
+      }
+      break
+    }
+    case 'swap': {
+      const wheel = getWheel(next, action.wheelId)
+      const problem = replacementProblem(next, wheel, action.position, action.inventorySlotId)
+      if (problem) throw new RuleRejection(problem)
+      const inventoryIndex = next.inventory.indexOf(action.inventorySlotId), previous = wheel.slots[action.position]
+      wheel.slots[action.position] = action.inventorySlotId
+      if (previous === null) next.inventory.splice(inventoryIndex, 1)
+      else next.inventory[inventoryIndex] = previous
+      break
+    }
+    case 'remove-slot': {
+      const wheel = getWheel(next, action.wheelId)
+      if (!Number.isInteger(action.position) || action.position < 0 || action.position >= wheel.slots.length || wheel.slots[action.position] === null) throw new RuleRejection('Select an occupied wheel position.')
+      next.inventory.push(wheel.slots[action.position]!)
+      wheel.slots[action.position] = null
+      break
+    }
+    case 'reorder': {
+      const order = next.loadout.supportWheelIds, index = order.indexOf(action.wheelId), destination = index + action.direction
+      if (![-1, 1].includes(action.direction) || index < 0 || destination < 0 || destination >= order.length) throw new RuleRejection('Move supports within their row.')
+      ;[order[index], order[destination]] = [order[destination], order[index]]
+      break
+    }
+    case 'swap-wheel': {
+      const problem = wheelSwapProblem(next, action.activeWheelId, action.selectedWheelId)
+      if (problem) throw new RuleRejection(problem)
+      const ids = [next.loadout.mainWheelId, ...next.loadout.supportWheelIds]
+      const index = ids.indexOf(action.activeWheelId), other = ids.indexOf(action.selectedWheelId)
+      ids[index] = action.selectedWheelId
+      if (other >= 0) ids[other] = action.activeWheelId
+      next.loadout = { mainWheelId: ids[0], supportWheelIds: ids.slice(1) }
+      break
+    }
+    case 'remove-wheel': {
+      if (action.wheelId === next.loadout.mainWheelId) throw new RuleRejection('The main wheel cannot be removed.')
+      const index = next.loadout.supportWheelIds.indexOf(action.wheelId)
+      if (index < 0) throw new RuleRejection('Select an active support wheel.')
+      next.loadout.supportWheelIds.splice(index, 1)
+      break
+    }
+    case 'add-wheel': {
+      const wheel = getWheel(next, action.wheelId)
+      if (!wheelDefinition(wheel).roles.includes('support') || activeWheels(next).some(w => w.id === wheel.id)) throw new RuleRejection('Select an inactive support wheel.')
+      if (next.loadout.supportWheelIds.length >= supportCapacity(next.upgrades)) throw new RuleRejection('No available support positions. Buy Additional Wheel Slot or remove an active support.')
+      next.loadout.supportWheelIds.push(wheel.id)
+      break
+    }
+    default: return assertNever(action, 'Action')
+  }
+  next.revision++
+  amount(next.pies); amount(next.rotations)
+  if (next.wheels.some(w => decimal(w.lastUpgradeCost).gt(next.lifetimeRotations))) throw new CalculationError('WHEEL_LEVEL_COST', 'WHEEL_LEVEL_COST: purchased level exceeds lifetime rotations.')
+  return next
+}

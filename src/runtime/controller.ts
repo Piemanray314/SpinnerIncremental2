@@ -1,0 +1,154 @@
+import { UPGRADE } from '../content/upgradeIds'
+import { acceptSpin, freshState, settleSpin, transact } from '../game/engine'
+import type { Action, GameState } from '../game/types'
+import { SaveRepository } from '../persistence/repository'
+import { validateCatalog } from '../content/validation'
+import { classifyFailure } from './failures'
+import type { FailureContext, Feedback } from './failures'
+import type { Diagnostic } from '../game/types'
+
+export interface RuntimeClock { mono(): number; wall(): number }
+export interface View {
+  mode: 'loading' | 'active' | 'standby' | 'recovery' | 'blocked' | 'error'
+  state: GameState | null
+  busy: boolean
+  message: string
+  saved: boolean
+  canRecover: boolean
+  showResult: boolean
+  feedback: Feedback | null
+  diagnostics: Diagnostic[]
+}
+export class GameController {
+  private view: View = { mode: 'loading', state: null, busy: false, message: 'Opening local save…', saved: false, canRecover: false, showResult: false, feedback: null, diagnostics: [] }
+  private listeners = new Set<() => void>()
+  private anchor = 0
+  private resumedElapsed = 0
+  private running = false
+  private hasControl = false
+  private resultDeadline = 0
+  private autoDue: number | null = null
+  private catalogChecked = false
+  private checkCatalog: () => void
+  private repository: SaveRepository
+  private clock: RuntimeClock
+  private random: () => number
+  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog) {
+    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog
+  }
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  getSnapshot = () => this.view
+  getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
+  private publish(update: Partial<View>) {
+    this.view = { ...this.view, ...update }
+    for (const listener of this.listeners) listener()
+  }
+  standby(message = 'Another tab is active. This tab will not change your save.') { this.hasControl = false; this.autoDue = null; this.publish({ mode: 'standby', message, saved: false }) }
+  dismissFeedback = () => this.publish({ feedback: null })
+  async activate() {
+    if (this.running) return
+    this.hasControl = true
+    this.running = true
+    this.publish({ mode: 'loading', busy: true, message: 'Reading local progress…' })
+    let phase: FailureContext = 'calculation'
+    try {
+      if (!this.catalogChecked) { this.checkCatalog(); this.catalogChecked = true }
+      phase = 'storage'
+      const loaded = await this.repository.load()
+      if (!this.hasControl) return
+      if (loaded.kind !== 'ready') {
+        this.publish({ mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, busy: false, saved: false })
+        return
+      }
+      const state = loaded.state ?? freshState()
+      if (!loaded.state) await this.repository.save(state, null)
+      if (!this.hasControl) return
+      this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
+      this.anchor = this.clock.mono()
+      this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
+      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, showResult: false, feedback: null })
+    } catch (error) { this.handleFailure(error, phase) }
+    finally { this.running = false }
+  }
+  private handleFailure(error: unknown, context: FailureContext) {
+    this.autoDue = null
+    const failure = classifyFailure(error, context)
+    const diagnostics = [...this.view.diagnostics.slice(-19), { checkId: failure.checkId, context: failure.detail, at: this.clock.wall() }]
+    const feedback = { kind: failure.kind, message: failure.message }
+    if (failure.kind === 'rule') this.publish({ message: failure.message, feedback, diagnostics, busy: false })
+    else this.publish({ mode: 'error', busy: false, saved: false, message: failure.message, feedback, diagnostics })
+  }
+  private async commit(next: GameState, startClock = false) {
+    await this.repository.save(next, this.view.state!.revision)
+    if (startClock) { this.anchor = this.clock.mono(); this.resumedElapsed = 0 }
+    this.publish({ state: next, busy: false, message: 'Saved locally', saved: true, feedback: null })
+  }
+  async spin() {
+    if (this.view.mode !== 'active' || this.view.busy || this.view.state?.pending || !this.view.state) return
+    this.autoDue = null
+    this.running = true
+    this.publish({ busy: true, saved: false, message: 'Saving spin…' })
+    let phase: FailureContext = 'calculation'
+    try {
+      const next = acceptSpin(this.view.state!, this.clock.wall(), this.random)
+      phase = 'storage'
+      await this.commit(next, true)
+      this.publish({ showResult: false })
+    } catch (error) { this.handleFailure(error, phase) }
+    finally { this.running = false }
+  }
+  async tick() {
+    if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
+    if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    if (!this.view.state.pending) {
+      if (!this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
+      this.autoDue ??= this.clock.mono() + 1000
+      if (this.clock.mono() >= this.autoDue) await this.spin()
+      return
+    }
+    const elapsed = this.getSpinElapsed()
+    this.running = true
+    let phase: FailureContext = 'calculation'
+    try {
+      const next = settleSpin(this.view.state, elapsed)
+      if (next === this.view.state) return
+      this.publish({ busy: true, saved: false, message: 'Saving result…' })
+      phase = 'storage'
+      await this.commit(next)
+      this.autoDue = this.view.mode === 'active' && next.automatic ? this.clock.mono() + 1000 : null
+      this.resultDeadline = this.clock.mono() + 4000
+      this.publish({ showResult: true })
+    } catch (error) { this.handleFailure(error, phase) }
+    finally { this.running = false }
+  }
+  async action(action: Action) {
+    if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    let next: GameState
+    try { next = transact(this.view.state, action) }
+    catch (error) { this.handleFailure(error, 'action'); return }
+    this.running = true
+    this.publish({ busy: true, saved: false, message: 'Saving change…' })
+    try {
+      await this.commit(next)
+      if (action.type === 'automatic') this.autoDue = next.automatic && !next.pending ? this.clock.mono() + 1000 : null
+    } catch (error) { this.handleFailure(error, 'storage') }
+    finally { this.running = false }
+  }
+  async recover() {
+    if (this.view.mode !== 'recovery' || !this.view.canRecover || this.view.busy || !this.hasControl) return
+    this.running = true
+    this.publish({ busy: true })
+    try {
+      await this.repository.recover()
+      this.running = false
+      if (this.hasControl) await this.activate()
+    } catch (error) { this.handleFailure(error, 'storage') }
+    finally { this.running = false }
+  }
+  async release() {
+    // Disable new actions, then wait for the one possible transaction to finish.
+    this.standby('Control moved to another tab. Activate this tab to continue here.')
+    while (this.running) await new Promise(resolve => setTimeout(resolve, 20))
+    this.standby('Control moved to another tab. Activate this tab to continue here.')
+  }
+}

@@ -1,0 +1,39 @@
+import { TERMS } from './terms'
+import type { TraceCategory, TraceTerm } from './terms'
+import type { Spin, Trace } from './types'
+
+export function findTrace(trace: Trace, predicate: (term: Trace) => boolean): Trace | undefined {
+  if (predicate(trace)) return trace
+  for (const child of trace.children) { const found = findTrace(child, predicate); if (found) return found }
+}
+export const categoryOf = (trace: Trace): TraceCategory => TERMS[trace.term].category
+export type TraceSelection = { scope: 'wheel'; wheelId: string; term: TraceTerm } | { scope: 'reward'; term: TraceTerm }
+export function selectionFor(spin: Spin, trace: Trace): TraceSelection {
+  const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
+  return landing && trace.target === 'slot' ? { scope: 'wheel', wheelId: landing.wheelId, term: trace.term } : { scope: 'reward', term: trace.term }
+}
+export function selectedTrace(spin: Spin, selection: TraceSelection): Trace | undefined {
+  const match = (trace: Trace) => trace.term === selection.term
+  if (selection.scope === 'wheel') {
+    const landing = spin.landings.find(l => l.wheelId === selection.wheelId)
+    return landing && findTrace(landing.calculation, match)
+  }
+  return findTrace(spin.pies, match) ?? findTrace(spin.rotations, match)
+}
+export function isNeutral(trace: Trace): boolean {
+  return trace.unit === 'factor' ? trace.value === '1' : trace.value === '0'
+}
+// Remove identities only. Never collect/reassociate flats or factor families.
+export function visibleTrace(trace: Trace): Trace {
+  if (trace.op === 'value') return trace
+  const [left, right] = trace.children
+  if (trace.op === 'add') { if (right.value === '0') return visibleTrace(left); if (left.value === '0') return visibleTrace(right) }
+  if (trace.op === 'multiply') { if (right.value === '1' && right.unit === 'factor') return visibleTrace(left); if (left.value === '1' && left.unit === 'factor') return visibleTrace(right) }
+  if ((trace.op === 'divide' || trace.op === 'power') && right.value === '1') return visibleTrace(left)
+  if (trace.op === 'power' && right.value === '0') return { ...trace, op: 'value', children: [], value: '1' }
+  return trace
+}
+export function compactTrace(trace: Trace): Trace {
+  const visible = visibleTrace(trace)
+  return { ...visible, children: visible.children.map(compactTrace) }
+}

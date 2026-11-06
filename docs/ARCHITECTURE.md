@@ -1,0 +1,198 @@
+# Architecture and Implementation Boundaries
+
+Initial local prototype brief, November 5, 2026.
+
+## Authority and decision ownership
+
+Read GAME_DESIGN.md first. The owner controls game rules, balance, pacing, unlocks, art, visual direction, monetization, and meaningful player-facing decisions. Codex implements, tests, fixes bugs, and recommends options. Roblox documents are historical reference, not instructions for this project. Current user instructions supersede these briefs.
+
+Codex can choose reversible internal implementation details: files, helpers, components, accessible markup, and test organization. Record meaningful architectural decisions. Ask before settling unspecified gameplay formulas, prices, unlocks, support targeting, progression, or permanent penalties. Group questions, offer concrete options, and continue independent work while waiting.
+
+Temporary neutral styling and test fixtures do not establish approved art, balance, or final gameplay. No invented themed identity or generated artwork. When the owner changes a rule, update the relevant docs and implementation together.
+
+## Stack and deployment
+
+Keep TypeScript, React, Vite, npm, and the existing ESLint configuration. Preserve package-lock.json. No npm audit fix --force or peer-dependency bypass. Review compatible dependency updates individually.
+
+Use SVG for the small number of interactive wheels. Keep geometry separate from payout logic and make designer frame art replaceable through asset mapping. No full game engine, SSR framework, 3D pipeline, or custom rendering framework is necessary.
+
+Build output remains dist. Preserve existing Cloudflare files and integration. Do not provision Workers, D1, Discord applications, paid services, or another deployment. Do not commit, push, or deploy unless instructed.
+
+## Understandable modules
+
+Suggested boundaries, not mandatory directory names:
+
+- game: typed state, actions, calculations, effects, numeric handling, spin geometry, integrity checks.
+- content: immutable wheel/slot definitions, approved tuning, glossary, isolated test fixtures.
+- persistence: versioned schemas, validation/migration, IndexedDB, recovery.
+- runtime: injected clock/randomness, spin scheduling, browser lifecycle, state subscriptions.
+- presentation: pure number/notation, currency metadata, validated cost text, and calculation/slot text; explicit options, no mutable notation preference. See [FORMATTING.md](FORMATTING.md).
+- ui: React screens, SVG wheels, inventory/editor, shop, profile, result breakdowns.
+- services: minimal optional future cloud/profile/report boundaries when needed.
+
+Avoid giant components, circular dependencies, mutable global state, and speculative plugin systems. Prefer explicit types and straightforward functions over elaborate abstractions.
+
+## Gameplay and resources
+
+Keep the engine independent of React, DOM, storage, network calls, and timers. Inject time and randomness so tests are reproducible.
+
+Separate immutable content definitions from individually owned instances. Stable slot IDs retain upgrades when moved. A slot cannot be in inventory and a wheel simultaneously or occupy multiple positions. Validate transactions atomically; failure leaves state unchanged.
+
+Resource changes use explicit action types: spin reward, purchase, upgrade, load/migration, and future automation/prestige/grants. Track current and lifetime balances by legitimate source. Save loading is restoration, not earning. A bounded recent diagnostic trace is sufficient; do not persist an unlimited action log or build full event sourcing.
+
+Effects use typed operations, explicit targets, and defined order. Start only with approved effects. No eval or executable expressions from saves.
+
+## Numbers and calculation explanations
+
+Incremental growth will eventually exceed safe native-number ranges. Choose an established decimal/mantissa-exponent approach before building the economy, recording its limitations. A small maintained library is reasonable; do not invent arbitrary-precision arithmetic. Use one economic representation supporting fractional rotations, arithmetic, comparison, formatting, validation, and serialization.
+
+Angles, indexes, and animation/time values can use bounded finite native numbers. Display rounding must never alter stored balances. Large values must not silently become Infinity or invalid saves. Formatting is a one-way presentation consumer of Decimal values; arithmetic, purchase validation, and save codecs do not import it. Currency names/order belong to presentation metadata, not internal-ID capitalization or component suffixes. Exact views remain available where compact rounding obscures a balance or quote; details are in FORMATTING.md.
+
+Produce a structured calculation trace: operation, operands, order, target, currency, modifiers, and source wheel IDs. Actual rewards, parenthesized expressions, collapsed terms, and descriptions derive from that same computation. A completed spin retains its historical snapshot after upgrades. Do not calculate UI rewards independently.
+
+A global multiplier wraps the intended full expression. Not every currency or wheel necessarily shares a modifier; follow effect targeting.
+
+## Spin lifecycle
+
+One accepted action starts all equipped wheels. Snapshot build and modifiers. Enforce no overlapping spins, duplicate rewards, or click-spam bypass.
+
+Compute outcomes and total angular travel in the engine; animation displays them. Equal slots have equal probability. Match top pointer, segment centers, direction, final orientation, and paid slot, including angle boundaries.
+
+Award rotations from the same full travel the renderer uses, including landing correction. Never accumulate economics per animation frame. Apply rewards exactly once after the configured completion time, enforcing at least one second.
+
+Persist enough accepted-spin state to resume/settle it once across refresh, without rerolling or duplicate awards. This is one in-flight spin, not permission to simulate repeated main-wheel spins while closed. Document the interruption policy.
+
+Temporarily disabling build edits and purchases during a spin is a reasonable simple prototype constraint; explain it in UI. Do not invent mid-spin rule changes.
+
+Use a monotonic in-session clock. Background throttling, duplicate callbacks, React Strict Mode, and component remounts must not duplicate or erase rewards. Reduced motion changes presentation, not economic timing or rotations.
+
+## Saving and recovery
+
+Use IndexedDB with schema versions, validation, migration, meaningful-transition autosaving, and an internal last-known-good recovery point. Persist spin acceptance and completion safely. No production player-facing import/export, raw JSON controls, or fake cloud success. The owner-only development exception below is isolated from production.
+
+Validate numeric encodings, known definitions, references, ownership uniqueness, and schema compatibility. Refuse unknown newer versions without overwriting them. Malformed data offers safe recovery choices instead of silent progress deletion or automatic cheat flags.
+
+Handle storage failures honestly with nontechnical status. Never claim Saved before successful persistence. Use a simple single-active-tab strategy to prevent concurrent spending/rewards against the same save, with understandable takeover/recovery.
+
+Persisted wall time for future dimensions is untrusted until server checkpoints exist. Clock changes, sleeping laptops, delayed tabs, and failed storage cannot independently justify permanent flags.
+
+## Interface and content
+
+Follow GAME_DESIGN.md's center/left/right layout. Make it usable at desktop and narrow sizes. Provide keyboard controls, labels, focus, readable contrast, and reduced motion. Color-coded wheels also need text identifiers. Reorder buttons are sufficient; drag-and-drop is optional.
+
+Animate wheels without triggering whole-app React updates each frame. Clean up scheduling/listeners. Add dependencies only for demonstrated needs.
+
+Use glossary descriptions and simple schematic illustrations for implemented effects. Do not populate screens with invented progression or internal debugging terminology.
+
+## Deferred online work and integrity
+
+The local prototype works without network services. No per-spin HTTP, server buffers, WebSockets, or active backend simulation.
+
+Later boundaries may support authenticated cloud save/load, trusted time, leaderboard submissions, and reports. Validate ownership by stable Discord ID. Server enforces cooldowns, owner exemptions, and persistent flags independently of saves. Cloud validation is malformed-state checking, not replaying all gameplay.
+
+Keep structured local diagnostics separate from accepted permanent account flags. Different check IDs/call sites may support later deterrence, but no unbypassable local security claims or custom cryptography. Do not expose technical checks in ordinary UI or automatically punish storage/migration errors.
+
+## Tests and maintenance
+
+Use controlled randomness/time for meaningful engine and persistence tests. A lightweight runner such as Vitest is reasonable; choose compatible versions. Avoid implementation-mirroring tests and a huge new test framework.
+
+Use proportional verification: focused tests/typechecks for the affected behavior during iteration; lint, typechecks, relevant tests, and a production build for substantive handoffs. Verify clean installation after dependency changes and for release readiness, not after every small edit. Exercise UI changes in the actual browser, including reload, keyboard interaction, and narrow layout when applicable. Report verification limits honestly. Preserve unrelated edits and inspect the final diff. Keep README to essential setup/commands and docs to current design/architecture; update prototype status when delivery scope changes rather than accumulating a change diary.
+
+## Implemented prototype decisions — November 6, 2026
+
+- **Engine:** pure immutable transitions with injected timestamps/randomness. No React, DOM, timers, storage, or network imports in `src/game`. Accepted/settled sequence counters bind one pending spin. Purchases/build edits pause until settlement; presentation settings remain changeable.
+- **Content and costs:** opening constants in `content/tuning.ts`, readonly slot/wheel definitions and starter recipes in `content/catalog.ts`, readonly global upgrade definitions in `content/upgrades.ts`. `content/validation.ts` validates registered/duplicate IDs, references, prerequisite cycles, price coverage, canonical nonnegative values, compatible starter/grant placements, and supported handlers. The controller runs this once before accessing saves; automated tests validate the real catalog. It does not run on animation/timer updates. Typed formula evaluation, consecutive-price quotes, and atomic multi-currency deductions use `game/costs.ts`. No executable expressions from saves.
+- **Entities:** canonical owned slots carry ID, definition ID, name, level, tier, palette color ID; wheels carry ID, definition ID, name, level (starting at 0), last purchased level cost and price revision, mounted-slot references, and angle. Loadout independently selects the main wheel and ordered supports. Max Slots and Max Capacity are separate definition fields. Shared lookup, type, placement, replacement, and role checks serve engine/editor/validation. Inactive wheels retain mounted slots. Main removal is rejected; support removal is reversible.
+- **Numbers:** decimal.js arithmetic at 40 significant digits, canonical strings in memory, normalized decimal `[mantissaString, exponentNumber]` tuples for every persisted Amount, including balances, purchased costs, and frozen pending inputs/totals. Completed calculations and recursive trees are not persisted. The codec is lossless at this precision; all economic fields require the versioned wire encoding. Stored exponents are bounded to ±10^15, with wider intermediate bounds to reject range errors before commit. Tiny changes to vastly larger amounts may round away. This is an engineering limit, not a gameplay level cap.
+- **Purchases:** quotes and commits share cost functions. Buy 1/10/100/Max sums consecutive prices and buys up to the affordable count within the level cap/block. Slots stop at each 100-level boundary, with a separate manual rotation-paid prestige action; wheel levels stay uncapped. One-time unlocks deduct payment, advance the upgrade, and grant mounted inactive owned objects atomically; support capacity derives from unlock levels. A commit recalculates the quote from current state, checks every currency before deducting, then changes the canonical level once. Max uses exponential/binary affordability search. Large uncapped wheel sums discard a monotone low-price tail only when its upper bound is below the 40-digit arithmetic precision. Numeric-range exhaustion produces an unavailable quote, not an invented progression cap.
+- **Geometry:** equal SVG sectors start at the top clockwise. Uniform continuous pointer angles determine canonical final orientation and paid index. Travel is three complete clockwise turns plus positive correction; renderer and rotation reward share that actual travel. No per-frame economics. Build's zero-degree upright preview never changes play angle. Selected sectors render last to keep their strokes above neighbors.
+- **Calculations:** `game/trace.ts` resolves current definitions for new calculations; `game/calculationV1.ts` and `content/spinRules.ts` freeze shared format-5/6 arithmetic/operands. Format 6 permits zero wheel levels; retained format 5 keeps its positive-level domain. `game/snapshots.ts` validates in-memory pending/completed results and legacy history from copied effects, targets, position counts, levels, upgrade inputs, geometry, critical rolls and actual ASTs, without current ownership/labels/prices/definitions. Encoding 1 regenerates pending ASTs from frozen inputs and verifies accepted totals; completed results are not saved. Stable term IDs retain category/source/target/unit meaning. Current owned-state validation remains separate. Future incompatible calculations need an explicit interpretation/version transition, not an edit to old semantics.
+- **Criticals:** snapshot one roll per active wheel, including empty wheels. Guaranteed hits plus a remainder roll handle chances above 100%. Store chance, roll and hits in pending inputs; reconstruct the factor trace with the frozen interpreter. All critical factors wrap slot-generated resource totals after support chaining; travel rotations remain separate.
+- **Persistence:** state schema **8**, encoding **1**, rules revision **rules-2**, new calculation format **6** (retained **5** supported), content family `development-4`. Explicit typed codecs include cumulative per-upgrade/per-currency actual payments and self-contained typed spin inputs, with canonical mantissa/exponent amounts. A separate shape-only guard bounds input at 250,000 nodes, depth 256, and 10,000 entries per container; domain limits, binary arity, semantic operations and numeric encodings are checked. See [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) for version/refund/checkpoint contracts.
+- **Development baseline:** the owner explicitly approved archiving known prototype schemas 1–5 and starting fresh at schema 6, with reliable payment records from then onward. Original current/backup records are retained under `pre-compatibility-reset-v6`; failed writes roll back. No fabricated historical totals or ongoing schema-4 calculator support. Unknown/newer data is protected; another reset of preserved progress requires approval.
+- **Rules migrations and recovery:** explicit from/to revision data names affected eligible global upgrades. Refund recorded spending and reset level/totals without changing lifetime earnings or accepted snapshots. Current/backup migrate independently in one atomic transaction; supported rules are synchronized without merging economic state. Failed migration preserves originals. Recovery rechecks compatibility, quarantines malformed current, and writes one restored canonical checkpoint to current and backup. Unknown newer data and stale recovery cannot be overwritten.
+- **Time/interruption:** monotonic `performance.now()` in session. Reload clamps wall elapsed time for only the single saved spin; backward jumps wait the full remaining duration, forward jumps can finish that one spin. No repeated offline spins or permanent time-anomaly flags. Duration is frozen from the accepted upgrade snapshot.
+- **Tabs and runtime lifecycle:** Web Locks gives one writer, with IndexedDB expected-revision validation as a second safeguard. `BrowserRuntime.start/stop` is idempotent. Stop invalidates the session immediately, removes the timer/listeners, closes the channel, cancels queued takeover requests, drains controller work, releases held locks, and closes the database connection. Restart waits for that barrier. Late callbacks check session identity before activation; old cleanup cannot alter a new session. HMR disposal passes its stop promise to the next module instance. Native nonwaiting requests use `ifAvailable` without a signal (the API forbids combining them); stale nonwaiting callbacks are ignored/drained, while queued requests use AbortSignal. Explicit takeover blocks old input, drains its transaction, then rereads progress in the new writer. Without BroadcastChannel, close the active tab. Without Web Locks, remain read-only. Pagehide releases control; BFCache pageshow reloads before using retained state.
+- **Diagnostics and feedback:** stable local check IDs for ownership, lifetime balances, sequencing, geometry, snapshots, criticals, traces, numeric encoding, and storage failures. Purchased-wheel-level cost is checked against lifetime rotations; the next quoted price is never evidence of cheating. Invalid purchased levels create one bounded local `integrity-diagnostic` record without replacing progress. Runtime failures use separate bounded in-memory diagnostics, including startup failures without loaded state; they do not rewrite the last saved state. Ordinary typed action rejections show dismissible status feedback and keep play active. Storage failures, revision conflicts, and internal calculation/configuration failures pause play with distinct nontechnical messages and appropriate reload/retry controls. Only rule-rejection messages are displayed directly; technical exception details remain in diagnostics. No account flag, network report, accusation, or cryptographic claim.
+- **Presentation:** runtime lives outside React so Strict Mode remounts do not create duplicate schedulers. Web Animations moves SVG groups and seeks on remount. Reward rows/figures reserve stable geometry through spin lifecycle. Result boxes expire monotonically; saved visibility and reduced-motion settings affect presentation only. Shared lists/quotes remain. Compact and expanded explanations recursively traverse the stored reward tree, including rotation rewards, without reconstructing support order or indexing fixed rotation children. Numeric identities are omitted, with multiplicative identities required to have factor units. Complete support/global/travel subtrees can collapse. The compact slot view aggregates its flat subtotal and consecutive eligible factors only when recomposition exactly matches the accepted Decimal effect; otherwise it collapses the original effect. Expanded flat details preserve original grouping, and factor details list their actual typed terms. No regrouping crosses support operations or targets. Parentheses preserve binary grouping. Selection follows semantic term and wheel keys across spins, not English labels or stale nodes. There is no artificial identity-only Modifiers group; reserved modifier gameplay remains unsupported. Inventory/Build share connected ItemTabs and a bordered collection frame. Build wheel navigation lives outside the scrollable editor, pinned to its bottom corners (fixed viewport footer on narrow screens). Upgrades uses three desktop columns, two on medium widths, one on narrow; Glossary allocates a smaller category column. Slotcha uses a light muted red palette. Breakdown text terms use pure explicit significant rounding; the sidebar hides its scrollbar while preserving scrolling.
+- **Optional local tooling:** the tracked Vite virtual-module adapter resolves an ignored .local-dev/Panel.tsx only for development serve when present. Production/preview and absent-file checkouts resolve a null component. All Exact Balances and text/file transfer implementations/tests/options stay Git-excluded; transfers reuse canonical codecs, drain the existing runtime, and use the same exclusive lock plus atomic paired checkpoints. SAVE_COMPATIBILITY.md owns the import/archive contract. No production import action is added to the engine or repository.
+- **Number presentation preference:** saved numberFormat is validated independently of economics. App passes an immutable notation implementation through UI-scoped FormatContext; useFormatting supplies explicit pure formatter options to prices, balances, effects and explanations. Exact values bypass notation. No hidden mutable global or native conversion of huge amounts. Existing schema-7 missing-field default is documented in SAVE_COMPATIBILITY.md.
+- **New-item presentation state:** game/notifications.ts records separate Inventory/Build source IDs and Slotcha unread state. Parent badges derive from remaining children; selecting a row clears only its context source. The setting hides dots without discarding unread data. Existing migrated/starter items begin seen; grants mark new items.
+- **Automatic runtime:** the existing tick schedules a whole accepted spin one second after a saved settlement, while active/control-owning and unlocked. Manual mode starts after purchase. Reload starts a fresh gap after pending recovery; no catch-up or extra interval. Release/error cancels the ephemeral due time.
+- **Save feedback without flicker:** transient busy/save status remains observable, while edit controls visually disable for pending spins or unavailable control, not each short save. Controller serialization still prevents overlapping economic commits.
+- **Schema-6→7:** explicit field transition preserves wheel purchased counts via L−1 and tags retained old payment metadata wheel-1. New payments use wheel-2. Both checkpoints transition atomically; existing format-5 pending/history snapshots retain original operands. New global unlock records start zero; owned colors/default presentation settings are explicit. See SAVE_COMPATIBILITY.md.
+
+- **Compact schema-8 encoding:** `content/upgradeIds.ts` owns permanent six-digit IDs; readable aliases never become saved keys. `persistence/amountCodec.ts` validates canonical amount tuples, `pendingCodec.ts` writes frozen inputs/accepted totals and rebuilds ASTs with the supported interpreter, and `legacyV7.ts` is a read-only explicit verbose schema-6/7 transition. Owned rows use short fields, root names remain readable. `last` is session-only; decode returns null without changing settled counters/earnings. Current/backup rewrite atomically, retaining originals and preserving pending outcomes; no reset or rules/price change. [SAVE_SCHEMA.md](SAVE_SCHEMA.md) owns all keys/tuples and future versioning requirements.
+
+The app requires a current browser with IndexedDB, Web Locks, SVG, and Web Animations on localhost or HTTPS. Storage clearing/eviction is outside recovery guarantees. Native mobile hardware, Safari/Firefox, process termination during a disk write, and long real suspend remain outside this verification pass.
+## Continuing development practices
+
+These are continuing implementation expectations. They do not replace approved gameplay rules.
+
+Price definitions require canonical nonnegative currency amounts with at least one positive component, or exactly `{ free: true }` for an intentionally free level. Missing/empty/invalid prices and unsupported handlers are configuration failures, never free levels. Quotes expose configuration unavailability separately from numeric limits and ordinary unaffordability; commits reject such quotes atomically. Bulk affordability search catches only the explicit numeric-range exception; configuration failures produce an unavailable quote and unexpected bugs propagate. The low-price-tail optimization is opt-in for proven nondecreasing curves in every currency, currently individual wheel prices; irregular lists enumerate consecutive costs without this optimization. Action, formula, trace-operation, level-rule, and effect dispatch use exhaustive checks. Reserved modifiers retain their neutral preview scaling but cannot enter playable content until reward behavior is explicitly implemented.
+
+Application and test TypeScript configurations share the application's strict baseline. Content is readonly at the type level; owned instances remain mutable only inside candidate transactions. Tests use isolated cloned catalogs/module fixtures rather than mutating production definitions.
+
+- Build complete vertical slices: accepted spin, matching visual landing, reward, trace, save, reload before adding another system. Each new feature should work end to end rather than introduce disconnected screens.
+- Keep approved prices, values, upgrade curves, and unlock requirements in identifiable content configuration. Keep effect behavior in typed code; do not turn tuning into a scripting language.
+- Treat save-schema version, content revision, and gameplay-rule changes as distinct concepts. Record whether a rule update preserves existing item stats, recomputes derived bonuses, or migrates values. Never reconstruct historical lifetime earnings under new formulas.
+- Keep a few deterministic build examples with controlled outcomes: additive support, multiplier support, and reordered combinations with different results. Use these as regression cases and as inspectable explanations for balance discussions.
+- Test representative older saves before save-affecting updates. A migration failure preserves the original data and offers recovery; resetting requires explicit owner authorization, as granted for schemas 3 and 4 during development.
+- Separate technical fixes from balance, copy, art, and layout changes. Preserve owner-authored wording and assets. Identify every intentional player-visible or balance change in the handoff.
+- Prefer small, coherent changes after the initial prototype. Refactor around a concrete upcoming mechanic or duplication; avoid a broad rewrite solely for folder aesthetics.
+- Use existing test tooling and proportional checks. A future single check command can combine lint, tests, typechecks, and build; do not add dependencies merely to create that wrapper.
+- Track AGENTS.md and the nonsecret design/architecture docs in Git for this project, unlike the historical Olympics local-only-docs policy. Keep credentials, personal data, generated output, and browser saves out of Git.
+- Keep publishing authority separate from development. A push to the Cloudflare-connected production branch can publish; do not commit/push/deploy without current owner instruction.
+- Keep documentation ownership simple: FORMULAS.md owns the complete numeric catalog; docs/objects owns parameter/default/relationship contracts; GAME_DESIGN.md owns gameplay intent; ARCHITECTURE.md owns engineering invariants; PROTOTYPE_BRIEF.md scopes the first delivery; PROTOTYPE_STATUS.md records current delivered scope and verification limits. Do not create per-feature diaries duplicating them.
+
+## Entity identities and content definitions
+
+### Implemented model
+
+The entity refactor is implemented in `src/game/types.ts`, `src/game/entities.ts`, and `src/content/catalog.ts`. Arrays contain canonical owned instances; typed lookup helpers resolve references. Slots store `definitionId`, name, level, and tier. Wheels store `definitionId`, name, level, purchased-level cost, position references (including null), and angle. Loadout stores `mainWheelId` and ordered `supportWheelIds`; changing array storage order or instance names does not change behavior.
+
+Names default from definitions but belong to each instance. Slot color IDs are copied from defaults into owned instances and validated against the warm muted palette. Wheel colors, effects, roles, position counts, compatibility, and capacity come from known definitions. General actions, validation, and UI enumerate those relationships. The approved starter recipe remains content. Individual slot progression is distinct from wheel multipliers; one slot reference occurs in exactly one inventory or wheel position. Capacity and replacement checks use shared helpers in engine, editor, and validation. Tier caps are checked before charging; no duplicate mutable slot location/level is stored.
+### Model contract
+
+Use ordinary serializable typed data and pure functions, not class hierarchies or an entity-component framework.
+
+1. SlotDefinition: stable content ID, base reward/effect, currency/traits, and compatibility-relevant properties. The definition represents a reusable kind, not an owned item.
+2. SlotInstance: stable unique instance ID, slot-definition ID, and this owned slot's upgrades or rolled properties when introduced. Two copies of the same definition have different IDs and independent upgrades.
+3. WheelDefinition (the frame definition): stable content ID, slot positions/count, compatibility/capacity constraints, supported role, and base wheel/presentation references. Define only existing approved constraints; this refactor does not authorize new capacity or trait gameplay.
+4. WheelInstance: stable unique instance ID, frame-definition ID, this wheel's upgrades, and equipped slot references. The owned wheel can also be called the owned frame; separate Wheel and Frame owned entities are unnecessary until the design actually needs both.
+5. Loadout: an explicit mainWheelId and ordered supportWheelIds. Reordering changes this list, not wheel identity. Owning an item and equipping it are separate concepts.
+
+Use distinct TypeScript ID types or consistently named fields so instance IDs cannot accidentally stand in for definition IDs or position indexes. Branded IDs are optional; a UUID dependency is not required. Stable allocation that remains unique within the save is sufficient for local play; revisit cross-profile identity before cloud merging is introduced.
+
+### Relationships and sources of truth
+
+- Store each owned instance once and resolve references through typed lookup helpers. Dictionaries keyed by instance ID are reasonable; arrays remain acceptable if lookups/invariants stay explicit.
+- A wheel position contains a slot-instance reference, not a duplicated mutable slot object. An inventory reference likewise points to the canonical owned slot.
+- Maintain one authoritative placement representation. If using both inventory IDs and equipped position IDs, enforce exclusive/exhaustive placement in atomic engine actions; do not also maintain a second mutable slot.location field.
+- Main/support status comes from the loadout with compatibility validated against definitions. No behavior branches on instance IDs, user names, colors, or display labels.
+- An operation such as adding pies or multiplying a target comes from the landed slot's typed effect definition and supported wheel rules. Do not assume every future support wheel has only one fixed operation because the prototype does.
+- Presentation looks up definition/style references with optional instance cosmetics later. It must work for two copies of the same wheel definition. UI enumerates actual positions, compatible items, and loadout rather than assuming three named wheels.
+- A starter-build definition plus creation helpers instantiate the approved opening inventory/loadout. Engine actions should not embed the complete starter content catalog.
+- Defaults or a starter fixture may explicitly list four positions and the approved starter definitions. General actions/validators must not impose those counts on every future definition.
+- Derived payout/capacity/compatibility uses the same helpers in engine, editor, and validation, with clear definitions. Validation still rejects unknown definitions and malformed references; data-driven does not mean trusting arbitrary saved rules.
+- Keep angle/spin presentation state associated with the correct instance. Preserve accepted pending snapshots without recomputing their rewards under new content; completed results are session-only.
+
+### Safe implementation sequence
+
+The behavior-preserving identity refactor was regression-checked before applying the separately authorized empty-slot, tier-cap, continuous-angle, and GUI changes. Preserve this sequence for future schema/content work:
+
+1. Capture existing build/payout/save fixtures and regression checks.
+2. Add definitions, instance factories/lookups, and explicit loadout relationships.
+3. Move starter construction and frame constraints into content; update engine, persistence, and UI consumers together.
+4. For released versions, maintain backward-compatible migrations preserving IDs, upgrades, balances, lifetime earnings, order, angles, accepted outcomes, and accepted frozen inputs. Completed calculations are session-only by owner instruction. The owner-authorized schema-6 accounting reset is the latest specific exception, recorded above.
+5. Validate migration for current and backup saves plus an in-flight spin. Preserve original records on failure and never silently reset a content revision mismatch.
+6. Exercise two different owned wheel IDs using the same definition in isolated tests. This verifies architectural support without granting duplicate wheels or changing normal unlock rules.
+7. Verify identical payouts and current player-visible behavior, then remove obsolete hard-coded branches and update the implemented-decision/status sections.
+
+Keep identity refactors separate from intentional gameplay and visual changes. Tier-based slot caps, capacity units, empty positions, continuous landings, and the reference-based GUI are now explicitly authorized; other Roblox mechanics remain deferred.
+
+## Implemented optional cloud boundary
+
+The owner authorized Cloudflare Pages/D1 and confirmed Discord sign-in plus explicit Save/Load with a shared one-hour cooldown. functions/api/cloud/[[path]].ts routes only cloud API paths into server/cloud. Standard Request/Response/Web Crypto and the small D1 structural interface avoid a backend framework. server/cloud/auth.ts verifies stable Discord IDs, stores hashed opaque sessions, and keeps credentials/tokens off the client. saves.ts validates canonical snapshots and uses one conditional SQL update for each revision/cooldown transition, with bounded last-request replay and previous-payload backup. No per-spin request or server gameplay simulation exists.
+
+The public CloudPanel only handles explicit controls and one session-status request; local engine/runtime economics are unchanged. runtime/cloudLoad.ts stops/drains and locks before persistence/cloudRestore.ts atomically archives/replaces local checkpoints. Cancellation prevents stale writes/restarts and closes late database connections. Optional local reset stays in ignored tooling and reuses its archived import path; it is absent from production. Cloud availability, identity and server revision are separate from GameState/version 8 and its local write counters. Source configuration, limits, owner setup, tests and known replay limitations are maintained in CLOUD_SETUP.md. Prior deferred-online statements above describe the initial prototype scope; only this save/login boundary is now authorized.

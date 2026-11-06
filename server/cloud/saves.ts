@@ -1,0 +1,75 @@
+import { CLOUD_MAX_BYTES } from '../../src/services/cloudTypes'
+import type { CloudInfo, CloudOperation } from '../../src/services/cloudTypes'
+import { decodeSave, encodeSave } from '../../src/persistence/codec'
+import { SaveProblem } from '../../src/persistence/errors'
+import { validateCatalog } from '../../src/content/validation'
+import type { CloudDependencies, CloudEnv, Profile } from './types'
+import { CloudError, hash, json, readJson } from './http'
+import { profile } from './auth'
+export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
+let catalogChecked = false
+const size = (s: string) => new TextEncoder().encode(s).length
+export function info(row: Profile, env: CloudEnv): CloudInfo {
+  return { accountId: row.discord_id, displayName: row.display_name, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
+}
+function snapshot(raw: unknown, stored: boolean) {
+  try {
+    if (!catalogChecked) { validateCatalog(); catalogChecked = true }
+    const canonical = encodeSave(decodeSave(raw)), payload = JSON.stringify(canonical)
+    if (size(payload) > CLOUD_MAX_BYTES) throw new CloudError('size', 413, 'This save is too large for cloud storage.')
+    return { canonical, payload }
+  } catch (error) {
+    if (error instanceof CloudError) throw error
+    if (error instanceof SaveProblem) throw new CloudError(stored ? 'stored_state' : 'invalid_save', stored ? 409 : 422, stored ? 'This cloud save cannot be loaded by this version. Existing progress was preserved.' : 'This save could not be validated. Cloud progress is unchanged.')
+    throw error
+  }
+}
+function storedSnapshot(row: Profile) {
+  if (typeof row.payload !== 'string' || size(row.payload) > CLOUD_MAX_BYTES) throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.')
+  let raw: unknown
+  try { raw = JSON.parse(row.payload) } catch { throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.') }
+  return snapshot(raw, true)
+}
+function operation(raw: unknown, account: string): CloudOperation & { snapshot?: unknown } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CloudError('input', 400, 'Invalid cloud request.')
+  const r = raw as Record<string, unknown>
+  if (r.accountId !== account) throw new CloudError('account_changed', 409, 'The signed-in account changed. Refresh cloud status.')
+  if (typeof r.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(r.requestId) || !Number.isSafeInteger(r.expectedRevision) || Number(r.expectedRevision) < 0 || Number(r.expectedRevision) >= Number.MAX_SAFE_INTEGER || Object.keys(r).some(k => !['accountId', 'requestId', 'expectedRevision', 'snapshot'].includes(k))) throw new CloudError('input', 400, 'Invalid cloud operation.')
+  return { accountId: account, requestId: r.requestId, expectedRevision: Number(r.expectedRevision), snapshot: r.snapshot }
+}
+function replay(row: Profile, input: CloudOperation, kind: 'save' | 'load', digest: string) {
+  if (row.last_request_id !== input.requestId) return false
+  if (row.last_kind !== kind || row.last_hash !== digest || row.last_expected !== input.expectedRevision) throw new CloudError('request_reused', 409, 'This cloud request changed. Refresh cloud status before trying again.')
+  return true
+}
+function allowed(row: Profile, input: CloudOperation, env: CloudEnv, now: number) {
+  if (row.cloud_revision !== input.expectedRevision) throw new CloudError('conflict', 409, 'Cloud progress changed on another device. Refresh cloud status before trying again.')
+  if (row.discord_id !== env.OWNER_DISCORD_ID && row.next_allowed_at > now) throw new CloudError('cooldown', 429, 'Cloud Save and Cloud Load share a one-hour cooldown.', row.next_allowed_at)
+}
+export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDependencies, account: string, kind: 'save' | 'load') {
+  const input = operation(await readJson(request, CLOUD_MAX_BYTES + 4096), account)
+  const normalized = kind === 'save' ? snapshot(input.snapshot, false) : null
+  const digest = normalized ? await hash(normalized.payload) : ''
+  let row = await profile(env, account)
+  if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
+  if (kind === 'save') {
+    if (row.payload !== null) storedSnapshot(row)
+    if (row.backup_payload !== null) storedSnapshot({ ...row, payload: row.backup_payload })
+  }
+  allowed(row, input, env, deps.now())
+  // Validate saved interpretation before consuming a load cooldown. No fallback
+  // to backup, new rules, or owner-supplied identity is permitted here.
+  const loaded = kind === 'load' ? storedSnapshot(row) : null
+  const now = deps.now(), next = account === env.OWNER_DISCORD_ID ? 0 : now + CLOUD_COOLDOWN_MS
+  const sql = kind === 'save'
+    ? `UPDATE cloud_profiles SET backup_payload = payload, payload = ?1, cloud_revision = cloud_revision + 1, saved_at = ?2, next_allowed_at = ?3, last_request_id = ?4, last_kind = 'save', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) RETURNING *`
+    : `UPDATE cloud_profiles SET next_allowed_at = ?3, last_request_id = ?4, last_kind = 'load', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND payload IS NOT NULL AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) AND ?1 IS NULL RETURNING *`
+  const updated = await env.SPINNER_DB!.prepare(sql).bind(normalized?.payload ?? null, now, next, input.requestId, digest, input.expectedRevision, account, account === env.OWNER_DISCORD_ID ? 1 : 0).first<Profile>()
+  if (!updated) {
+    row = await profile(env, account)
+    if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
+    allowed(row, input, env, deps.now())
+    throw new CloudError('conflict', 409, 'Cloud progress changed. Refresh cloud status before trying again.')
+  }
+  return json({ account: info(updated, env), ...(loaded ? { snapshot: loaded.canonical } : {}) })
+}

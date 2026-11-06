@@ -1,0 +1,64 @@
+# Global Upgrade Contract
+
+State schema 8 / encoding 1 / rules-2 / calculation format 6 (retained format 5 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+
+## Permanent UpgradeId registry
+
+All global upgrade IDs are six-digit **strings**, including leading zeros: `XTTYYY`. First digit X is reserved (currently 0), TT is the category (00 Slots, 01 Wheels; later types get new codes), and YYY identifies the upgrade within that category. IDs are immutable identity, not names, array positions, or executable effect handlers. Never renumber or reuse an ID, including retired content. Existing individual slot/wheel owned IDs are outside this registry.
+
+| ID | Readable code alias / legacy key | Current Name |
+| --- | --- | --- |
+| 000000 | tastyPies | Tasty Pies |
+| 000001 | scrumptiousPies | Scrumptious Pies |
+| 000002 | economicBoom | Economic Boom |
+| 000003 | spinningForSlots | Spinning for Slots |
+| 001000 | anotherOne | Another one? |
+| 001001 | multipliers | Multipliers! |
+| 001002 | additionalWheelSlot | Additional Wheel Slot |
+| 001003 | fasterWheels | Faster Wheels |
+| 001004 | luckyWheels | Lucky Wheels |
+| 001005 | powerWheels | Power Wheels |
+| 001006 | infiniteEnergyGlitch | Infinite Energy Glitch |
+
+`content/upgradeIds.ts` is authoritative. `UPGRADE.alias` improves source readability but evaluates to the six-digit ID in actions, prerequisites, catalog entries, quotes, global levels, payment records, migration plans, and frozen spin inputs. Catalog validation checks registered/unique IDs and category digits. Names/order changes do not change identity or behavior. New categories require explicit type/handler/catalog support, not just a new code.
+
+Schema-6/7 verbose readers use frozen explicit legacy mappings; schema 8 writes numeric-string IDs only. Levels and actual recorded payments are preserved without refunds. Do not extend legacy lists for new upgrades. Adding/removing a registered ID or changing its category requires an explicit compatible state transition. See [SAVE_SCHEMA.md](../SAVE_SCHEMA.md).
+
+## Readonly UpgradeDefinition
+
+| Parameter | Type | Contract |
+| --- | --- | --- |
+| id | UpgradeId | Stable registered identity; never inferred from the name. |
+| name | string | Replaceable player-facing name. |
+| category | Slots / Wheels | Current UI group; not an effect handler. |
+| description | string | Player-facing copy; not executable rules. |
+| maxLevel | positive safe integer | Purchased global level cap. |
+| cost | list or supported formula | List has complete consecutive Price coverage. Formula is faster/lucky/power; handlers are exhaustive. Canonical nonnegative paid amounts need a positive component; an intentional free level is explicitly `{ free: true }`. |
+| requires | optional UpgradeId | Existing prerequisite; catalog checks references/cycles. |
+| grant | optional addition / multiplication | One-time mounted inactive support grant, committed with its payment/level. |
+| refundReset | level-only / owner-policy-required | Level-only resets can use explicit price migrations if there are no dependent upgrades. Another one?, Multipliers!, Additional Wheel Slot, Spinning for Slots, and Infinite Energy Glitch require unresolved owner retention policy. |
+
+Current effect/price handlers are code, not expressions loaded from a save. Startup validation checks definitions and price coverage. Discounts are not yet a gameplay feature; any future discount must change the final quote consumed by both charging and accounting.
+
+## Owned state
+
+| Parameter | Type / Default | Contract |
+| --- | --- | --- |
+| GameState.upgrades | Record<UpgradeId, number> / all 0 | Cumulative purchased levels since the last approved price reset; established intrinsic baseline 0. |
+| GameState.upgradeSpending | Record<UpgradeId, Costs> / every map `{}` | Cumulative actual committed payments for those purchased levels, per currency. Canonical Amounts use explicit [mantissaString, exponentNumber] tuples; persisted currency map keys are p/r (pies/rotations). Empty maps record zero; missing maps are invalid. Explicitly free levels may have positive level with zero spending. Level 0 cannot retain nonzero spending. |
+| GameState.creditedRefunds | Costs / `{}` | Cumulative actual balance credits from refunds, separate from lifetime earnings. Supports a conservative earned-plus-returned funding bound, including Decimal quantization; never counted as wheel income. |
+| GameState.rulesRevision | supported stable string / rules-2 | Explicit rules-migration position. Separate from schema version, content family, calculation format, and per-save write revision. |
+
+Purchasing clones state, validates affordability, deducts every final quoted currency, increments level, accumulates actual before/after balance debits at the existing Decimal precision, and grants any owned objects before returning one new revision. Any failure preserves the original state. Bulk purchases record the aggregate committed payment, never an estimate based on the new final level.
+
+Price migrations refund recorded spending, clear the named global level and payment map, and advance revision atomically. They do not alter lifetimes, accepted/history snapshots, owned item levels, or other upgrades. A cumulative record is sufficient; no per-purchase ledger is stored. Newly repurchased levels begin a new total. The current catalog has no price-change migration or newly free purchase.
+
+Slots/wheels are separately owned items with intrinsic baselines 1/0 respectively; the owner explicitly limited this policy to global upgrade records. Grant/capacity and new Slotcha/automatic-unlock resets remain blocked until the owner defines retention of items, unlocks, prerequisites, positions, and active loadouts.
+
+## Added one-time unlocks
+
+- Spinning for Slots: Slots category, 10,000 pies, maximum 1, grants no item; reveals the intentionally blank Slotcha screen and its saved unread notification. Visiting Slotcha clears that source.
+- Infinite Energy Glitch: Wheels category, 10,000 rotations, maximum 1; reveals the saved Manual/Automatic control, initially Manual. Automatic uses the existing accepted-spin path, across UI tabs, with a fresh one-second gap after each successfully saved result. No offline simulation.
+- Both use owner-policy-required reset eligibility because resetting their levels could invalidate unlock/preferences. No global prices changed; rules-1→2 refunds no upgrade. Schema-6→7 adds both records at level 0 / empty spending and preserves all existing payments.
+
+Sources: [upgrades.ts](../../src/content/upgrades.ts), [types.ts](../../src/game/types.ts), [costs.ts](../../src/game/costs.ts), [spending.ts](../../src/game/spending.ts), [engine.ts](../../src/game/engine.ts), [rulesMigration.ts](../../src/persistence/rulesMigration.ts), [codec.ts](../../src/persistence/codec.ts).

@@ -32,7 +32,7 @@ Every spin must take at least **one second**, even at end game. Additional click
 - Four slots, all equal in angular size.
 - Clockwise/cyclic values alternate **1, 3, 1, 3 pies**.
 - A main-wheel slot contains a set amount of a particular currency. Pies are the opening currency.
-- The initial spin duration, rotation speed, number of revolutions, and upgrade prices remain tuning decisions. Only the one-second minimum is fixed.
+- These are base values. Current wheel levels and global upgrades apply separately; Section 15 records the authorized timing, travel, and costs.
 
 ## 3. Currencies and statistics
 
@@ -52,7 +52,7 @@ The Roblox prototype reference formula was:
 
 Fractional rotations are supported by that reference. The web game retains actual-travel-based earning, with final aggregation and modifier rules to be specified. More revolutions within a fixed spin duration can increase rotations without breaking the one-second floor.
 
-Exact rotation purchase options are not yet defined.
+Current rotation purchases are individual wheel levels, Economic Boom, and Power Wheels; see Section 15.
 
 ### Shards and later currencies
 
@@ -100,7 +100,7 @@ Keep individual progression distinct from group and wheel bonuses so rebuilding 
 
 ### Systems of continuing interest
 
-Capacity budgets, colors and color synergies, critical hits, tiers, and quality remain interesting design options. They are not all required in the first prototype. **Tiers and quality are specifically deferred** because they add complexity.
+Capacity budgets, basic critical hits, and slot tier metadata now have the explicit rules in Section 15. Color synergies and quality remain future options. They are not all required in the first prototype. **Tier metadata is now confirmed for slot level caps:** slots default to tier 1, and maximum level is tier × 100. Tier acquisition/rolling and quality remain deferred.
 
 Historical Roblox formulas, including factorial color bonuses, geometric tier probabilities, and quality multipliers, are not confirmed web-game balance rules.
 
@@ -163,37 +163,37 @@ Progression instead uses soft caps and hard caps in the style of Antimatter Dime
 
 Specific caps should be designed after seeing playable gameplay. Do not invent a complete stage ladder before the first loop can be tested.
 
-Prestige systems will arrive later and may reset pies and other designated progress while preserving lifetime pie statistics and designated permanent progress. Reset rules, currencies, and rewards remain open. The Roblox Breakthrough/Variance system is reference material, not a confirmed requirement.
+Account-wide prestige systems will arrive later and may reset pies and other designated progress while preserving lifetime pie statistics and designated permanent progress. The current slot-only prestige gates are defined in Section 15 and FORMULAS.md; they retain cumulative slot level and do not reset the game. Reset rules, currencies, and rewards remain open. The Roblox Breakthrough/Variance system is reference material, not a confirmed requirement.
 
-## 9. Saving, leaderboard, and lightweight validation
+## 9. Local saving, future cloud services, and integrity checks
 
-### Intent
+### Current decision
 
-This is a local game with a leaderboard, not a competitive multiplayer simulation. Validation should be proportionate. Robust anti-cheat, per-slot encrypted codes, and a server-authoritative simulation of every spin are not priorities.
+All wheel outcomes, calculations, upgrades, and ordinary saving run locally. No requests per spin, server-generated outcome buffers, or continuous backend simulation. The first prototype needs no server connection.
 
-The leaderboard will use a custom formula, primarily based on lifetime cumulative pies. Its exact formula, account system, submission frequency, and treatment of paid advantages remain undecided.
+Automatically save locally. There is no production player-facing raw import/export. Owner-only local development exposes Git-ignored transfer tools and a confirmed Reset Progress control that archives the previous checkpoint pair. Cloud Save and Cloud Load are explicit buttons; local play remains functional without network/configuration.
 
-### Proposed validation
+### Future profiles and cloud saves
 
-- Use server time as a trusted reference for online/offline elapsed-time checks. A trusted earlier checkpoint is needed to bound elapsed time; a single current timestamp does not authenticate a client's entire history.
-- Track legitimate resource-changing events explicitly: wheel rewards, predictable automation, offline accrual, purchases, upgrades where applicable, prestige/reset transitions, special grants, and future designed sources.
-- Check reported wheel rewards against the relevant wheel/slot properties, modifiers, effect order, and calculation breakdown.
-- Check automation production against elapsed time and the rates/upgrades that applied during that interval.
-- Allow a justified numerical tolerance for rounding or large-number representation differences.
-- Flag unexplained balance increases or spin rewards that do not match their calculations.
-- Legitimate prestige/reset transitions, save loading, and other known events must not trigger a flag merely because a balance changes abruptly.
+Discord sign-in is implemented for the cloud-save boundary. The server authenticates and authorizes using stable Discord account IDs, never supplied usernames. The owner must configure the OAuth application and Pages/D1 bindings as recorded in CLOUD_SETUP.md.
 
-A later server implementation should validate against known checkpoints and allowable state transitions where practical. A client-supplied breakdown can be internally consistent and still fabricated. This lightweight approach catches inconsistencies; it does not prove every reported action occurred.
+The owner confirmed one shared one-hour server-enforced cooldown across Cloud Save and Cloud Load. Only the server-configured, authenticated owner Discord ID bypasses it. Validation failures/conflicts/failed writes do not consume cooldown. Explicit loads require confirmation and atomically archive/replace local checkpoints; saves retain the previous cloud snapshot. Network responses can be lost after a committed operation; bounded same-request retries are documented in CLOUD_SETUP.md.
 
-### Rotten pies... achievement
+Validate malformed/unsupported saves and ownership, not complete gameplay history. Keep raw save data out of ordinary UI. These controls discourage convenient manipulation but cannot stop someone modifying local browser storage or client code.
 
-The designer proposes a humorous **Rotten pies...** achievement to tag suspicious activity rather than necessarily punish it. Candidate triggers are unexplained currency jumps and spin rewards inconsistent with the valid calculation, within a reasonable tolerance.
+The leaderboard will later use a custom formula, primarily lifetime cumulative pies. Local progress is not server-proven progress; do not describe it as fully verified.
 
-Flagging should distinguish suspicious activity from calculation bugs, rounding differences, migrations, or legitimate rewards. Whether the achievement is public, reversible, excluded from completion totals, or affects leaderboard eligibility remains undecided. Do not silently convert this idea into an automatic ban policy.
+### Local integrity checks and Rotten pies...
 
-### Slot encryption idea
+The owner wants conservative, hard logical checks near relevant operations. Examples include current pies exceeding lifetime earned pies when all acquisition sources are accounted for, duplicate slot ownership, duplicate rewards, and rewards inconsistent with recorded calculations.
 
-Encoding/encrypting slot properties was considered and deferred as unnecessary effort. Browser-held encryption secrets would not make client-reported gameplay trustworthy. Keep ordinary slot identity and properties clear; do not implement custom cryptography as an anti-cheat substitute.
+Explicitly account for legitimate prestige, loading, migration, upgrades, grants, and future resource sources. A local invariant failure proves inconsistency, not cheating intent; bugs and numeric/storage errors can also cause it.
+
+The intended achievement is **Rotten pies...**. A future accepted server flag persists in account metadata independently of saves, and only the owner can remove it. Loading another cloud save must not clear it.
+
+The owner is interested in distinct check identifiers/reporting functions and modest later obfuscation, predetermined rotation checks, or time-based checks to make bypassing everything tedious. This is a deterrence preference, not a security guarantee. Different function names cannot stop interception of network requests, and browser-held encryption does not make the client trustworthy. Do not prioritize obfuscation or custom cryptography in the prototype.
+
+For the first offline prototype, implement conservative validation and internal structured integrity diagnostics with stable check identifiers and context. No real account flagging service exists yet. Do not claim a report was sent or an account permanently flagged. Ordinary schema errors, migrations, background scheduling, clock changes, and storage failures must not automatically become irreversible cheating accusations.
 
 ## 10. Future monetization
 
@@ -241,23 +241,117 @@ Build enough to inspect and tune the core experience:
 
 Initial spin timing, rotation spending, the first support effect, slot acquisition, and initial shop prices need designer input or explicitly provisional prototype values.
 
-Later add automation, dimensions/offline production, caps, prestige, achievements/glossary expansion, leaderboard validation, and monetization as their designs mature. Tiers and quality can wait.
+Later add automation, dimensions/offline production, caps, prestige, achievements/glossary expansion, leaderboard validation, and monetization as their designs mature. Tier acquisition and quality can wait.
 
-## 13. Setup and hosting notes
+## 13. Current setup and implementation direction
 
-Confirmed on this machine: Node.js 24.21.0, npm 11.19.0, and Git 2.54.0 are available. The target project directory was empty before this document was created.
+Vite + React + TypeScript is initialized. ESLint is configured; typescript-eslint was repaired to ^8.72.1 for compatibility with ESLint 9 and TypeScript 6. Preserve the starter, package manager, lockfile, and unrelated user changes. Do not run forced audit fixes or bypass dependency compatibility checks.
 
-For local work, open the target directory as the active project/workspace. A repository and web-app scaffold can be created during implementation. No domain purchase, hosting account, payment integration, ad account, or database is required to start the local prototype.
+Latest verification before this brief: npm ci, npm run lint, and npm run build passed. Seven moderate audit entries traced to a development-only minimatch dependency chain; npm audit --omit=dev reported zero. Evaluate actual advisories instead of blindly forcing updates to reduce a count.
 
-Suggested implementation direction, not a final stack decision: TypeScript with Vite, browser rendering, and a gameplay calculation layer separated from presentation. Choose the UI framework during implementation planning.
+Use TypeScript, React, Vite, SVG wheel rendering, an independent local gameplay engine, and IndexedDB. Optional Pages Functions/D1 now provide manual authenticated cloud saves/loads. Leaderboards, integrity-report services and server-authoritative spins remain deferred.
 
-For public hosting, access to the DNS settings for `piemanray314.com` is required. If the designer controls that domain, `spinner.piemanray314.com` is a subdomain and does not require purchasing another domain. Select a host, deploy the site, then bind the subdomain using the host's instructions.
+The owner has Cloudflare and is arranging GitHub integration and the spinner subdomain. Target: https://spinner.piemanray314.com. Preserve any existing hosting configuration; do not create a competing deployment. No domain purchase is needed if the owner controls piemanray314.com.
 
-One possible route is Cloudflare Pages for the initial static application, with an API and persistent storage added when online validation/leaderboards are implemented. This is a suggestion, not an account or deployment created by this discussion. When using Pages with external DNS, associate the custom subdomain in Pages first, then add its required CNAME at the current DNS provider; a nameserver transfer is not required just to connect this subdomain.
+A dedicated staging server is unnecessary initially. Use local testing and available preview URLs. Preview save-affecting updates before publishing to external players. Future online testing needs isolated data as well as a different URL.
 
-Setup references:
+Read ARCHITECTURE.md for implementation boundaries and PROTOTYPE_BRIEF.md for delivery scope. Those documents do not settle unspecified gameplay choices.
 
-- https://vite.dev/guide/
-- https://developers.cloudflare.com/pages/configuration/custom-domains/
+## 14. Authorized provisional opening implementation
 
-The implementation prompt requested earlier should be prepared after the remaining setup/design discussion, not assumed to exist in this document.
+On November 5, 2026, the owner accepted the grouped prototype recommendations: “These are fine for now. Once everything is in place and working, I'll specify everything more clearly.” This is temporary authorization for the first playable loop, not a change to ownership of design or approval of release balance.
+
+The exact temporary rules, prices, supports, and constraints are recorded in PROTOTYPE_STATUS.md and centralized in `src/content/tuning.ts`. They supersede the corresponding unresolved opening questions only for this prototype. All later progression and the unresolved future choices in this design baseline remain deferred.
+
+## 15. Current gameplay, inventory, building, and GUI rules
+
+Owner decisions from the November 6, 2026 follow-up supersede conflicting opening recommendations above. These rules are implemented for development, with provisional exceptions identified below.
+
+### Entities, levels, and capacity
+
+- Reusable slot/wheel definitions, individually owned instances, and the active loadout are distinct. Both instances store their own display name. Duplicate names are legal; player-facing references use names rather than IDs. Default wheel names are **Basic Wheel** and **Basic Support**.
+- Slot and wheel types are **Resource**, **Support**, or **Modifier**. Pies is a currency/resource, not a top-level slot type. Current addition/multiplication supports target the main wheel's resource, not pies specifically.
+- Slots begin at Level 1 and Tier 1. Maximum slot level is tier × 100. Resource slots gain +1 resource per individual level above 1, kept separate from their base value. Support slots provisionally gain an additive +10% magnitude per level above 1: factor `1 + 0.1 × (level - 1)`. The owner will define support-specific behavior later.
+- Wheels begin at Level 0 and have no gameplay level cap. Their factor is `2^level`, so a fresh wheel starts at ×1 and paid Level 1 doubles eligible slot effects. Each level also contributes +1 percentage point of Critical Chance.
+- Resource gains, percentages, and support multiplier magnitudes receive wheel scaling. Every future modifier needs an explicit scaling decision; ask the owner when introducing one. Default unspecified modifier scaling is no change.
+- **Max Slots** and **Max Capacity** are independent properties. Each mounted slot occupies one position and consumes its capacity cost. A wheel can exhaust capacity before filling all positions. Replacement reclaims the outgoing slot cost before checking the incoming total. Placement/removal is free.
+- Provisional opening capacity values remain 1 per slot, 4 capacity/4 positions for the main frame, and 1 capacity/1 position for support frames.
+- Empty positions are legal. Empty main landings start from zero resources; empty supports skip their operation. All active wheels still earn travel rotations and roll criticals.
+- Slot moves preserve individual progression. Swapping/removing active wheels preserves their mounted slots. Main wheels cannot be removed; support wheels can be returned to inactive ownership and added again. Active-to-active exchanges require both roles to fit. The support unlocks below grant the first two support wheels; later wheel acquisition remains undefined.
+
+### Individual upgrade costs and purchasing
+
+Formula variable `x` is the **current** level; its price purchases `x → x+1`.
+
+- Slot levels cost pies: `floor((x^2 + 4) / 4 × ((x + 100) / 100)^(x / 4))`.
+- Wheel levels cost rotations: `100 × floor((x^3 + 2) × ((x + 100) / 100)^(x^2))`. Multiply after flooring, only for individual wheel prices; first 0→1 costs 200 rotations.
+- Remove the repeatable Buy Pie Slot purchase; retain the initial spare. Slotcha is intentionally blank until the next approved rolling design.
+- At each 100-level slot boundary below the tier cap, require a manual Prestige purchase: cost 10000^(current prestige + 1) rotations, advance to the next cumulative level (100→101, 200→201), and retain level effects. Prestige is floor((level - 1)/100); at most tier - 1 prestiges. Buy Max stops at the boundary. Tier 1 ends at 100. Wheels remain uncapped without prestige.
+- Global upgrades begin at Level 0. Hard-coded prices are consecutive per-level costs, not cumulative totals.
+- Buy 1 / 10 / 100 / Max purchases up to the affordable number of remaining levels, summing consecutive prices in one atomic transaction. Slot and wheel inventory panels provide individual Upgrade and Buy Max controls.
+- Formula costs below one million are floored; larger fractional formula prices retain their precision unless the formula explicitly includes `floor` (as the individual formulas do).
+- Future costs may require multiple currencies. If no cost is provided, ask the owner; do not invent one.
+
+### Released price changes and compatibility
+
+Owner-confirmed policy: refund everything actually spent on an upgrade's purchased levels and reset those purchased levels to zero when its price changes across a released rules revision. Track final actual payments per global upgrade and currency atomically with each purchase. Refunds are balance restoration, not new lifetime earnings or wheel rewards.
+
+The owner limited this to zero-based global upgrade records. Slots/wheels keep their separate progression (intrinsic Level 1 / Level 0 respectively). Another one?, Multipliers!, and Additional Wheel Slot resets are blocked until grant/unlock/capacity/loadout retention rules are specified. No granted items are silently removed or capacity exceptions invented.
+
+For the accounting baseline the owner explicitly approved a fresh start: archive prototype schemas 1–5 and begin preserved saves with schema 6 / rules-1. Do not fabricate old spending. Future changes use named versioned migration data and compatible checkpoint handling. Accepted pending spins keep accepted outcomes; completed history is independent of current owned content. [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns implementation/support boundaries.
+
+### Global upgrades
+
+| Category | Upgrade | Effect | Max Level | Next-Level Cost at Current Level x |
+| --- | --- | --- | --- | --- |
+| Wheels | Another one? | Grant inactive green addition wheel/slot, Build, first support position | 1 | 25 pies |
+| Wheels | Multipliers! | Grant inactive blue multiplication wheel/slot and second support position; requires Another one? | 1 | 150 pies |
+| Wheels | Additional Wheel Slot | One more support position per level; requires Multipliers! | 4 | 10^9, 10^40, 10^1000, 10^150000 pies |
+| Slots | Tasty Pies | +1 flat pie per pie resource slot per level | 3 | 5, 50, 250 pies |
+| Slots | Scrumptious Pies | ×2 pie resource slot output | 1 | 1,000 pies |
+| Slots | Economic Boom | Resource output factor `1 + 0.2x`; +20%, +40%, +60%, +80%, +100% | 5 | 500, 1,500, 4,500, 10,000, 25,000 rotations |
+| Wheels | Faster Wheels | Duration ×0.95 per level, floor 1 second first reached at Level 22 | 22 | `5^x` pies |
+| Wheels | Lucky Wheels | +1 percentage point of Critical Chance on every wheel per level | 50 | `3 × (10/3)^x` pies |
+| Wheels | Power Wheels | Critical Multiplier ×1.1 per level, starting from ×3 | 50 | `100 × 10^x` rotations |
+| Slots | Spinning for Slots | Unlock blank Slotcha with an initial notification | 1 | 10,000 pies |
+| Wheels | Infinite Energy Glitch | Unlock saved Manual/Automatic, initially Manual | 1 | 10,000 rotations |
+
+Fresh games own/activate only the main wheel and begin with zero support positions. Unlock grants remain inactive until equipped in Build. Support capacity is the sum of the three support-unlock levels, capped at six supports plus the main wheel. Additional Wheel Slot grants capacity only, not more wheels. Build and its glossary content unlock with Another one?; addition content unlocks then, multiplication content with Multipliers!, and undefined modifier content stays hidden.
+
+The owner's clarification replaces the earlier “10% speed / Level 22” conflict with **5% per level**. There are no prestige upgrade tabs yet.
+
+### Calculations, criticals, timing, and numbers
+
+- Keep base values, individual flat bonuses, type flat bonuses, slot multipliers, wheel multipliers, global multipliers, and any future global flat boost separate until the final calculation. A future flat global boost would be applied after global multipliers; none is defined or granted now.
+- Current individual effect: `(base + individual flat + type flat) × individual slot factor × type factors × wheel factor`. Resource type factors include Scrumptious Pies and Economic Boom. Support magnitude receives its own level factor and wheel factor. One trace records every term.
+- Main first, then supports in displayed order. After that chain, multiply slot-generated resource totals by the combined global critical factor.
+- Base Critical Chance is 0%, plus wheel level and Lucky Wheels level in percentage points. Roll independently once for **every active wheel**, including empty ones.
+- For chance C%, guarantee `floor(C / 100)` critical hits and roll once for the remainder `(C mod 100)%`. Each hit contributes `3 × 1.1^(Power Wheels level)`; hits and wheels multiply together. Travel-based rotations are unaffected.
+- Initial spin duration is 3 seconds. Faster Wheels scales it by `0.95^level`, with a 1-second floor. Overlapping spins remain forbidden.
+- Choose continuous random landing angles, not segment centers. Use three full clockwise turns plus landing correction; rotations equal all active wheels' actual degrees divided by 360.
+- The numeric master is FORMULAS.md and owned-object contracts are docs/objects/SLOTS.md and WHEELS.md; keep these updated whenever math or object parameters change.
+- Store currency amounts as decimal mantissa/exponent pairs. Display balances below one million normally, rounded to whole numbers; values at/above one million use three significant figures. Slot-effect previews retain fractional detail. Shared presentation formatting preserves nonzero fractions and prevents a non-one value appearing as exact one; currency names use singular/plural from the actual amount. The local-dev-only Exact Balances panel, public balance titles, rounded Exact Cost disclosures, and calculation titles expose unrounded detail. Breakdown operands/details use six significant digits below one million and three at/above it. Final pie/rotation totals round to whole quantities from 1; Play sector labels round to whole numbers from 100, without changing rewards. Settings cycles saved Standard, Scientific, Letters, Silly notation. Standard uses M/B/T/Qa/Qt/Sx/Sp/O/N/D then e notation; Letters and Silly follow Pattern’s grouping/name algorithms. Display formatting never changes stored rewards. See FORMATTING.md for the formatting-only contract.
+- The cost of an already purchased individual wheel level must not exceed lifetime rotations. Record a conservative local integrity diagnostic for disagreement. An unaffordable **next quoted price** is normal, not a cheat flag.
+
+### Presentation and interaction
+
+- Play-only click-to-spin and Space/Enter; controls, drags/scrolls, selected text, and other screens do not spin.
+- Full-screen game with edge-aligned, wider sidebars and no global title bar. Larger top pie rewards; fixed reward area, wheel figures, and names across spinning/results. Hub text is **Spin!**, hidden while spinning. No spin-number caption or click-anywhere hint.
+- Right stats are compact, with numbers aligned left and names right. No divider rules or button highlight lines. Title Case button names, and no middle-dot separators.
+- Settings saves reduced motion, per-wheel result boxes, and new-item notification visibility. Notification sources persist when hidden and clear per selected item/context. Parent Inventory/Build and category dots stay until all source items are seen. New support grants notify Inventory and Build independently; visiting unlocked Slotcha clears its dot.
+- Infinite Energy Glitch enables saved Manual/Automatic at the bottom right. Automatic works across tabs while this browser owns control, waiting one second after the previous result finishes saving; reload resumes a pending spin then starts a fresh gap, without offline catch-up.
+- Slots have saved warm muted Red, Orange, Yellow, Green, Blue, Purple, White, Gray, Black, Brown cosmetic IDs. Initial +1 slots/spare are brown; +3 slots warm white; grants green/blue. No random colors yet.
+- Inventory/Build category tabs connect to their bordered panel like Upgrades. Breakdown clickable numbers look like text; sidebar scrolling has no visible scrollbar. Short save operations no longer pulse unrelated button disabled styles.
+- Inventory: Slots/Wheels tabs, left sort/filter area and scrollable owned list, right detail/upgrade area. Square thumbnails, white function/capacity text without a white box, status left and neutral type/attribute tags right on the bottom row. Hide IDs. Placement distinguishes **Not Equipped**, **Equipped in Wheel: Name**, and **Equipped in Active Wheel: Name**.
+- Wheel filters include capacity and Resource/Support/Modifier type; Owned Wheels is a footer. Wheel rows show level left and occupied/max slots right.
+- Build shares these lists in compact form. Slots mode selects a wheel position for Replace/Remove/Open. Wheels mode replaces the loaded active wheel with the selected owned wheel; only supports can be removed. Previous/Next cycles active wheels from an always-visible bottom-left/bottom-right footer; the editor content scrolls independently. Level/effect/support readouts have tighter spacing. The editor shows zero degrees and upright labels without changing saved play orientation; highlighted sectors/rows render above neighbors.
+- Build displays capacity and slot count separately, active/unlocked support count, a larger wheel name and level, and ×N Bonus to All Eligible Slots without repeating “Level N:”. Build wheel lists use ascending/descending and availability toggles instead of a minimum-capacity text field; Inventory retains its capacity filter.
+- Upgrades has connected bordered Slots/Wheels tabs and a surrounding panel, a three-column desktop grid (two medium / one narrow), larger titles, small level/affordable progression text under each title, descriptions, and bottom-aligned cost/Buy N buttons. Top-right Buy 1/10/100/Max and Hide Maxed toggles. A banner states “Individual slot and wheel upgrades are in inventory.” Open Inventory and quantity controls are lighter.
+- Glossary uses a narrower left category list for more explanation space. Slotcha has a light muted red palette and remains blank. Glossary categories: Slots, Wheels, Types of Slots, Types of Modifiers, Currencies, Spin Calculations, Build. Use X/Y/N for undefined examples; do not invent modifier behavior.
+- Breakdown terms use stable semantic IDs for base, flats, upgrades, support effects, travel, and global scaling, independent of English labels. Both views traverse the actual reward tree and preserve its grouping; independent flats/scales are not reassociated for a shorter formula. Complete subtrees may collapse. The main formula aggregates the flat subtotal and eligible consecutive upgrade factors, with exact recomposition checked at Decimal precision; details retain all original terms. Support order and target boundaries stay visible. No individual upgrade names in the main formula, neutral +0/×1 terms, trailing button symbols, or redundant “factor/bonus/multiplier” labels. There is no fake Modifiers group before modifier gameplay exists. Semantic term/wheel selection persists and updates after each spin.
+- Individual inventory buttons show cost and level progression without “Upgrade”; eligible slot boundaries show “Prestige”. Inventory has an additional distinct control/stroke color. Sidebar buttons show a narrow right-hand tint for their destination palette, hidden when selected. Main-content scrollbars are invisible on non-Play screens; item-list scrollbars remain visible. With no active supports, enlarge the main wheel.
+- Thicker strokes and playful placeholder typography remain. Play warm neutral; Upgrades/Glossary blue; Inventory green; Build craft/wood neutral; Settings gray. Attribute colors and final art remain owner decisions.
+
+### Development save policy
+
+The owner-approved accounting reset archives discarded schemas 1–5. Schema-6/7 progress is preserved through explicit transitions to schema 8 / encoding 1 / rules-2. The prior wheel transition subtracts one from schema-6 owned levels to preserve purchased counts and retains old payments. The current transition maps global upgrades to permanent six-digit string IDs (reserved first digit, category 00 Slots / 01 Wheels, final three-digit identifier), uses compact amount tuples/owned fields, and omits completed-spin calculations by owner approval. Full last results remain available in session until refresh. Accepted format-5/6 inputs, duration and rewards are preserved independently of current definitions and settle once. Both checkpoints convert atomically with originals retained; no new destructive reset, refund, price or reward change. SAVE_SCHEMA.md owns encoding, UPGRADES.md the ID registry, and SAVE_COMPATIBILITY.md the support boundary.

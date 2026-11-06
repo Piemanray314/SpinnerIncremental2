@@ -1,0 +1,189 @@
+# Master Formula Reference
+
+Current rules: November 6, 2026 / state schema 8 / encoding 1 / rules-2 / new calculation format 6 (retained format 5 supported) / development-4.
+
+**Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
+
+## Notation and Arithmetic
+
+- Ls = cumulative individual slot level; Lw = individual wheel level; T = slot tier.
+- U(name) = global upgrade level, starting at 0. Slots begin at Level 1; wheels begin at Level 0.
+- B = immutable slot base effect; currency amounts are nonnegative decimal values.
+- Arithmetic: decimal.js, 40 significant digits. In-memory canonical strings; saved value = mantissa × 10^exponent, with normalized mantissa in [1,10), or zero represented by ["0",0]; wire amounts are [mantissaString, exponentNumber] tuples. Stored exponent magnitude ≤ 10^15 is an engineering guard.
+- Neutral additive value = 0; neutral multiplicative value = 1. Explanations omit these terms without changing payouts.
+- Source: [numbers.ts](../src/game/numbers.ts), [amountCodec.ts](../src/persistence/amountCodec.ts), [codec.ts](../src/persistence/codec.ts).
+
+## Individual Slot Effects
+
+| Term | Formula | Applies To |
+| --- | --- | --- |
+| Individual flat | Ls - 1 | Resource slots |
+| Tasty Pies flat | U(Tasty Pies) | Pie resource slots |
+| Individual support scaling | 1 + 0.1 × (Ls - 1) | Support magnitude; **provisional** |
+| Scrumptious Pies | 2^U(Scrumptious Pies) | Pie resource slots |
+| Economic Boom | 1 + 0.2 × U(Economic Boom) | All resource slots |
+| Wheel scaling | 2^Lw | Eligible resource/support effects |
+| Unspecified modifier level scaling | 1 | Future modifier effects; ask owner for each new modifier |
+
+Resource effect = (B + individual flat + applicable type flat) × individual scaling × applicable type scaling × wheel scaling.
+
+Current support effect = B × individual support scaling × wheel scaling. Type flats/resource-only upgrades do not affect supports. A support multiplier's **magnitude** is scaled, so base ×2 on a Level 1 wheel becomes ×4.
+
+No current global flat boost is defined. If one is added, its order/cost must be approved and recorded here; do not silently mix it into another term.
+
+Source: [calculationV1.ts](../src/game/calculationV1.ts) / [current trace wrapper](../src/game/trace.ts), [tuning.ts](../src/content/tuning.ts).
+
+## Ordered Rewards and Criticals
+
+1. Start each resource total at 0.
+2. Main resource landing adds its evaluated slot effect.
+3. Resolve active supports in displayed order. Addition: total = total + effect. Multiplication: total = total × effect. Empty landings perform no slot operation.
+4. Apply the combined global critical scaling to slot-generated resource totals.
+5. Add physical travel rotations separately.
+
+A support targeting “main” uses the main landed resource's currency, falling back to the main frame's default currency for an empty landing.
+
+For each active wheel, including empty wheels:
+
+- Critical Chance C = Lw + U(Lucky Wheels), measured in percentage points. Base chance before these terms is 0%.
+- Critical magnitude M = 3 × 1.1^U(Power Wheels).
+- Guaranteed hits = floor(C / 100).
+- Extra hit = 1 when an independent uniform roll r in [0,1) is less than (C mod 100)/100, otherwise 0.
+- H = guaranteed hits + extra hit.
+- Wheel critical scaling = M^H.
+- Global critical scaling G = product of all active wheel critical scalings.
+
+Final pies = ordered pie total × G.
+Final rotations = actual travel degrees / 360 + ordered slot-generated rotation total × G.
+
+Supports do not scale physical rotations. Different additive and multiplicative support orders are intentionally not interchangeable.
+
+Fresh Level 0 noncritical main-only 3-pie example: 3 × 1 = 3 pies.
+The following paid Level 1 examples remain unchanged:
+With Level 1 +2 and ×2 supports: (3 × 2 + 2 × 2) × (2 × 2) = 40 pies.
+Reversed supports: (3 × 2) × (2 × 2) + 2 × 2 = 28 pies.
+
+Source: [calculationV1.ts](../src/game/calculationV1.ts) / [current trace wrapper](../src/game/trace.ts), [engine.ts](../src/game/engine.ts).
+
+## Levels, Slot Prestige, and Individual Prices
+
+| Rule | Formula |
+| --- | --- |
+| Slot maximum level | 100 × T |
+| Completed slot prestiges p | floor((Ls - 1)/100) |
+| Maximum number of slot prestiges | T - 1 |
+| Current ordinary-level block end | min(100T, ceil(Ls/100) × 100) |
+| Prestige eligibility | Ls mod 100 = 0 and Ls < 100T |
+| Slot prestige price | 10000^(p + 1) rotations |
+| Prestige transition | Ls → Ls + 1; preserve cumulative effects |
+| Ordinary slot next-level price | floor((x^2 + 4)/4 × ((x + 100)/100)^(x/4)) pies |
+| Individual wheel next-level price | 100 × floor((x^3 + 2) × ((x + 100)/100)^(x^2)) rotations |
+| Wheel level cap / prestige | No gameplay cap; no wheel prestige |
+
+x is the **current** individual level. At a slot prestige boundary the manual prestige price replaces the ordinary next-level purchase. Tier 1 stops at 100. Buy Max never crosses a prestige boundary or automatically pays prestige.
+
+Individual wheels start at 0; the first 0→1 purchase costs 200 rotations. The ×100 applies **after flooring**, only to this individual wheel formula. Global upgrade prices are unchanged. The old 5-pie spare purchase is removed; the starting spare remains. Slotcha acquisition is not implemented yet.
+
+Source: [costs.ts](../src/game/costs.ts), [wheelPrices.ts](../src/game/wheelPrices.ts), [entities.ts](../src/game/entities.ts), [engine.ts](../src/game/engine.ts).
+
+## Global Upgrade Prices and Limits
+
+Prices are per consecutive level, not cumulative totals. Formula x is the current global level.
+
+| Upgrade | Maximum | Next-Level Price |
+| --- | --- | --- |
+| Another one? | 1 | 25 pies |
+| Multipliers! | 1 | 150 pies; requires Another one? |
+| Additional Wheel Slot | 4 | 10^9, 10^40, 10^1000, 10^150000 pies; requires Multipliers! |
+| Tasty Pies | 3 | 5, 50, 250 pies |
+| Scrumptious Pies | 1 | 1,000 pies |
+| Economic Boom | 5 | 500, 1,500, 4,500, 10,000, 25,000 rotations |
+| Faster Wheels | 22 | 5^x pies |
+| Lucky Wheels | 50 | 3 × (10/3)^x pies |
+| Power Wheels | 50 | 100 × 10^x rotations |
+| Spinning for Slots | 1 | 10,000 pies; unlock blank Slotcha |
+| Infinite Energy Glitch | 1 | 10,000 rotations; unlock Manual/Automatic |
+| Spinning for Slots | 1 | 10,000 pies; unlock blank Slotcha |
+| Infinite Energy Glitch | 1 | 10,000 rotations; unlock Manual/Automatic |
+
+Small fractional formula prices (<10^6) are floored. Larger fractional formula prices retain arithmetic precision, unless their formula explicitly includes floor (individual prices do). Lucky price uses the equivalent 10^x / 3^(x-1) for x≥1 to avoid a repeating-third approximation changing exact small integer prices; x=0 costs 3.
+
+For Buy n, sum costs at x, x+1, …, x+n-1 **for every required currency**. Purchase the greatest affordable count up to the selected 1/10/100/Max and remaining cap/block. Check every currency before any deduction. A one-time unlock grants its owned objects once, in the same transaction.
+
+Price configuration must contain canonical nonnegative amounts with a positive component. An intentionally free fixture/future level must be exactly `{ free: true }`; missing entries, empty objects, and all-zero prices are configuration errors. No normal upgrade is currently free. The 10^9 price is written `1000000000` in content to match canonical decimal encoding; its numeric value is unchanged. No formulas, prices, or progression changed in the configuration-validation pass.
+
+Bulk tail optimization requires prices to be nondecreasing **in each currency**, with an absent currency treated as zero. It is explicitly enabled only for the existing individual-wheel curve. A remaining tail is skipped only when its monotone upper bound is below the existing arithmetic-precision threshold; irregular/discounted lists do not use this optimization. Configuration errors are not treated as insufficient funds or numeric limits.
+
+Source: [upgrades.ts](../src/content/upgrades.ts), [costs.ts](../src/game/costs.ts).
+
+## Support Progression and Build Budgets
+
+- Fresh support capacity = 0.
+- Another one? grants capacity 1 and one green addition support wheel with its slot already mounted, initially inactive.
+- Multipliers! grants capacity 2 and one blue multiplication support wheel with its slot mounted, initially inactive.
+- Support capacity = U(Another one?) + U(Multipliers!) + U(Additional Wheel Slot).
+- Capacity sequence is 0 → 1 → 2 → 3 → 4 → 5 → 6; the main wheel does not count.
+- Additional positions do not grant more wheels.
+- Used wheel capacity = sum of capacityCost for its nonempty mounted positions.
+- Replacement capacity = used - outgoing slot cost + incoming slot cost; require result ≤ maxCapacity.
+- Occupied positions ≤ maxSlots independently of the capacity budget.
+- Current provisional slot cost = 1 capacity; main frame = 4 positions / 4 capacity; supports = 1 position / 1 capacity.
+- Building is unlocked iff U(Another one?) > 0. Addition/Build glossary content follows this; multiplication content requires U(Multipliers!) > 0.
+- No equip/removal currency price.
+- Engineering bounds remain 256 owned slots / 64 owned wheels; no repeatable slot acquisition exists in this revision. Slotcha is an unlocked blank screen only.
+
+Source: [progression.ts](../src/game/progression.ts), [entities.ts](../src/game/entities.ts), [catalog.ts](../src/content/catalog.ts).
+
+## Spin Timing, Geometry, and Settlement
+
+- Automatic mode waits 1000 ms of active monotonic time after a result finishes saving, then requests the next whole spin through the same acceptance path. Enabling while idle or reloading idle starts a fresh 1000 ms wait. Accepted pending spins resume once before that wait; no offline catch-up. Manual stops future acceptance, not a pending spin.
+- Duration ms = max(1000, 3000 × 0.95^U(Faster Wheels)). The 1-second floor first applies at Level 22.
+- norm(d) = ((d mod 360) + 360) mod 360.
+- Sector width = 360/N for N wheel positions; each position has probability 1/N under a uniform continuous angle.
+- Uniform pointer angle a = r × 360, r in [0,1).
+- Target orientation = norm(-a).
+- Travel = 3 × 360 + norm(target - previous orientation).
+- Final orientation = norm(previous orientation + travel).
+- Paid index = floor(norm(-final orientation)/(360/N)) mod N.
+- Initial orientation = norm(-180/N).
+- Actual rotations = sum of active wheel travel / 360.
+- Test-only center helper: target = norm(-(index + 0.5) × 360/N); normal gameplay uses continuous angles.
+- SVG point: radians = (degrees - 90)π/180; x = 150 + radius cos(radians), y = 150 + radius sin(radians). Sector labels use (index + 0.5) × 360/N; Build displays orientation 0 and upright text.
+- Settlement requires elapsed ≥ saved duration and pending ID = settled + 1 = accepted. Credit exactly once.
+- Active elapsed = resumed elapsed + max(0, monotonic now - anchor), clamped to duration for animation.
+- Reload resumed elapsed = clamp(wall now - accepted timestamp, 0, saved duration), for only the one saved spin.
+
+Source: [geometry.ts](../src/game/geometry.ts), [engine.ts](../src/game/engine.ts), [controller.ts](../src/runtime/controller.ts).
+
+## Accounting, Integrity, and Display
+
+- Spin: balance += reward; lifetime += reward. Purchase/prestige: balance -= total cost; lifetime unchanged.
+- Global upgrade purchase: actual paid[currency] = balance before payment - balance after payment; spending[id][currency] += actual paid[currency], for the committed discounted/bulk quote; explicitly free levels add zero. This is cumulative spending on currently purchased levels, not a recomputation from their current price.
+- Explicit released price migration for each named eligible global upgrade: balance[currency] += spending[id][currency]; purchased level[id] = 0; spending[id] = {}. Record cumulative creditedRefunds[currency] += balance after refund - balance before refund, separately from earnings. Lifetimes, spin counters, accepted/history rewards, and owned slot/wheel progression are unchanged. Advance rules revision and save revision once per migration step, so repeating it adds nothing. All records migrate/commit atomically.
+- Global intrinsic baseline = 0. Slot intrinsic baseline = 1; wheel intrinsic baseline = 0; they are outside this refund policy. Another one?, Multipliers!, Additional Wheel Slot, Spinning for Slots, and Infinite Energy Glitch cannot reset automatically until owner retention rules are defined.
+- Meaningful committed transition: revision += 1. Spin acceptance increments accepted; settlement assigns settled = spin ID.
+- Current balance ≤ lifetime earned + separately credited refunds, using the existing Decimal arithmetic. This is a conservative funding check, not proof of cheating; returned amounts never increment lifetime earnings. Every owned slot has exactly one location.
+- Individual wheel last purchased cost = 0 at Level 0; new purchases use current wheel price at Lw-1. Migrated wheel-1 payment metadata retains the old floored price at Lw (old level minus one). Require retained cost ≤ lifetime rotations. An unaffordable next quote is not a diagnostic.
+- Slot progress bar percent = 100 × Ls/(100T).
+- Temporary result visibility lasts 4000 ms after settlement. Opacity stays 1 through 70% of that presentation interval, then fades linearly to 0; reduced motion can omit the fade. This never changes reward timing.
+- Balance/cost display: HALF_UP to zero decimal places below 10^6, with grouping; at/above 10^6 use three significant figures in the selected UI notation. Rounded threshold crossings also use notation (999999.5 → 1M in Standard). Standard: group g=floor(exponent/3), coefficient=value×10^(−3g); suffixes g=2…11 are M/B/T/Qa/Qt/Sx/Sp/O/N/D, then scientific. Scientific uses e without +. Letters maps g=1→A, 26→Z, 27→AA via repeated decrement/modulo 26. Silly names g−1 using the Pattern short-scale ones/tens/hundreds assimilation and thousand-chunk illi/illion joins, zero chunks nilli/nillion. All modes share the million threshold; only bounded exponent/group indexes use native integers.
+- Effect preview display: HALF_UP to three decimal places below 10^6, without grouping. Magnitudes below 10^-6 use three-significant-figure scientific notation. If rounding would turn nonzero into zero or a non-one magnitude into one, use significant digits; if that still suggests exact one, retain the original mantissa. Thus 0.012345 → 0.0123 and 0.9999 stays 0.9999.
+- Breakdown operands, expanded details, and legends use HALF_UP six significant digits for original magnitude <10^6 and three for magnitude ≥10^6, without grouping, in the selected notation. If significant rounding a non-one into one, prefix ≈. Final pie/rotation totals use HALF_UP whole numbers when ≥1, retaining sub-one significant precision; rounded-to-one totals use singular labels while exact titles preserve original values/labels. Play sector values ≥100 use HALF_UP whole numbers, smaller values retain effect precision; editor/inventory values stay precise. No stored amount changes.
+- Detailed display defaults: six decimal places / twelve significant digits. Exact display performs no rounding and uses scientific notation outside decimal exponents [-6,5], fixed notation inside. Exact means the existing stored Decimal precision, not unlimited-precision economics.
+- Currency singular iff original amount = 1; otherwise plural. Multi-currency cost = metadata-ordered formatted amounts joined by ` & `. Invalid/missing/zero-only prices display Unavailable; only an explicitly free validated price displays Free.
+- Multiplier text = × followed by effect-formatted number. Percentage-point text = effect-formatted number followed by %. Duration seconds = milliseconds / 1000, effect-formatted with singular/plural seconds or short s. These calculations affect presentation only and never feed state, comparisons, or saves.
+- Explanations traverse the accepted reward tree and preserve ordered supports, source/currency/target boundaries, and expanded binary grouping. Omit +0/×1 identities only, with factor units required for multiplicative identities. Compact slot effects show their base/flat subtotal and one product of consecutive eligible upgrade factors. Use this product only when baseSubtotal × factorProduct equals the original effect at the existing Decimal precision; otherwise collapse the original full effect. This is presentation aggregation, never a reward-tree rewrite. Expanded selection uses stable semantic term/wheel keys. No modifier term exists until a modifier behavior is defined.
+
+Current rules-2 has an explicit rules-1→rules-2 step with no global upgrade refunds: no global prices changed. This update changes individual wheel baseline and price only as approved; schema-6 wheel levels subtract one to retain purchased counts, without invented individual-wheel refunds. Accepted format-5 outcomes stay unchanged; new format-6 snapshots allow Level 0 with the same arithmetic. The owner approved a fresh schema-6 accounting baseline after archiving prototype schemas 1–5. State schema, explicit rules revision, frozen calculation interpretation, content family, and write revision have distinct purposes. See [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) and [Upgrade Contract](objects/UPGRADES.md).
+
+Source: [schema.ts](../src/persistence/schema.ts), [arithmetic numbers.ts](../src/game/numbers.ts), [explanation.ts](../src/game/explanation.ts), [presentation numbers.ts](../src/presentation/numbers.ts), [notation algorithms](../src/presentation/notations.ts), [compact slot summaries](../src/presentation/compactCalculation.ts), [currencies.ts](../src/presentation/currencies.ts), [cost presentation](../src/presentation/costs.ts), [calculation presentation](../src/presentation/calculations.ts). Payment/refund sources: [spending.ts](../src/game/spending.ts), [rulesMigration.ts](../src/persistence/rulesMigration.ts), [revision data](../src/content/revisions.ts), [repository.ts](../src/persistence/repository.ts). API/notation/accessibility contract: [FORMATTING.md](FORMATTING.md).
+
+The schema-8/encoding-1 change alters serialization and permanent upgrade identities only: no prices, arithmetic grouping, rewards, probabilities or timing change. Global formula inputs use the six-digit IDs in [Upgrade Contract](objects/UPGRADES.md); formulas remain owned here. Pending expressions are regenerated from frozen inputs with accepted totals verified; completed calculations are no longer saved. [SAVE_SCHEMA.md](SAVE_SCHEMA.md) owns the wire mapping.
+
+## Optional cloud-save timing (owner-confirmed)
+
+- Shared Save/Load cooldown: 60 × 60 × 1000 = 3,600,000 ms. An accepted non-owner operation sets nextAllowedAt = serverNow + 3,600,000. It is permitted when serverNow ≥ nextAllowedAt; owner exemption is checked against authenticated Discord ID on the server and sets the deadline to 0. A replay of the last identical request does not advance it. Invalid snapshots, conflicts and failed statements do not consume it. Response loss after commit does not undo a committed cooldown.
+- Cloud Save increments an independent cloud revision by 1 and rotates the current snapshot into backup atomically. Cloud Load restores snapshot fields, rebases only local write revision to previousLocalRevision + 1, and does not add balances/lifetimes or spin earnings. Existing accepted/settled snapshot rules still apply.
+- Operational guards (not gameplay): session expiry = 7 days; OAuth state expiry = 600 s; Discord request timeout = 10 s; cloud client timeout = 15 s; canonical snapshot ≤256 KiB UTF-8 with 4 KiB request-envelope allowance. These change no spin timing, arithmetic, price, prestige or progression rule.
+
+Sources: server/cloud/saves.ts, server/cloud/auth.ts, server/cloud/http.ts, src/services/cloudApi.ts, src/runtime/cloudLoad.ts, src/persistence/cloudRestore.ts. Configuration and storage contract: [CLOUD_SETUP.md](CLOUD_SETUP.md).

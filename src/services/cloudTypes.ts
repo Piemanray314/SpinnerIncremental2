@@ -1,0 +1,8 @@
+export const CLOUD_MAX_BYTES = 256 * 1024
+export interface CloudInfo {
+  accountId: string; displayName: string; hasSave: boolean; revision: number
+  savedAt: number | null; nextAllowedAt: number; ownerExempt: boolean
+}
+export type CloudSession = { available: false } | { available: true; account: CloudInfo | null }
+export interface CloudReceipt { account: CloudInfo; snapshot?: unknown }
+export interface CloudOperation { accountId: string; expectedRevision: number; requestId: string }

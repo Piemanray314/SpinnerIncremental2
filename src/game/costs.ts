@@ -1,0 +1,114 @@
+import { UPGRADE } from '../content/upgradeIds'
+import { UPGRADES } from '../content/upgrades'
+import type { UpgradeDefinition } from '../content/upgrades'
+import { assertNever, ConfigurationError, NumericRangeError, requireConfiguration } from './errors'
+import { priceCosts, validatePrice } from './prices'
+import { amount, decimal, plus } from './numbers'
+import { CURRENCIES } from './types'
+import type { BuyMode, Costs, GameState, Price, PurchaseQuote, UpgradeId } from './types'
+import type { SlotInstance } from './types'
+import { maxSlotLevel } from './entities'
+import { currentWheelPrice } from './wheelPrices'
+import { TUNING } from '../content/tuning'
+
+export const slotPrestige = (slot: SlotInstance) => Math.floor((slot.level - 1) / TUNING.levelsPerTier)
+export const canPrestigeSlot = (slot: SlotInstance) => slot.level % TUNING.levelsPerTier === 0 && slot.level < maxSlotLevel(slot)
+export const prestigeCost = (slot: SlotInstance): Costs => ({ rotations: amount(decimal(10000).pow(slotPrestige(slot) + 1)) })
+export function slotLevelQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance, mode: BuyMode) {
+  const blockLimit = Math.ceil(slot.level / TUNING.levelsPerTier) * TUNING.levelsPerTier
+  return quotePurchase(state, slot.level, Math.min(maxSlotLevel(slot), blockLimit), mode, slotCost)
+}
+export function slotPrestigeQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance): PurchaseQuote {
+  if (!canPrestigeSlot(slot)) return { count: 0, costs: {}, from: slot.level, to: slot.level, capped: true }
+  const costs = prestigeCost(slot), count = canAfford(state, costs) ? 1 : 0
+  return { count, costs, from: slot.level, to: slot.level + count, capped: false }
+}
+
+export function slotCost(x: number): Costs {
+  const n = decimal(x)
+  return { pies: amount(n.pow(2).plus(4).div(4).times(n.plus(100).div(100).pow(n.div(4))).floor()) }
+}
+export const wheelCost = (x: number): Costs => ({ rotations: currentWheelPrice(x) })
+export function assertUpgradeHandler(id: UpgradeId): void {
+  switch (id) {
+    case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
+    case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
+    case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
+    case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: return
+    default: return assertNever(id, 'Upgrade behavior')
+  }
+}
+export function upgradeCost(definition: UpgradeDefinition, level: number): Price {
+  assertUpgradeHandler(definition.id)
+  requireConfiguration(Number.isSafeInteger(level) && level >= 0 && level < definition.maxLevel, 'PRICE_LEVEL', definition.id + ': no purchasable price at level ' + level)
+  requireConfiguration(definition.cost && typeof definition.cost === 'object', 'PRICE_MISSING', definition.id + ': missing price configuration.')
+  let price: Price
+  switch (definition.cost.kind) {
+    case 'list':
+      requireConfiguration(Array.isArray(definition.cost.prices) && definition.cost.prices.length === definition.maxLevel, 'PRICE_COVERAGE', definition.id + ': price list must cover every level.')
+      price = definition.cost.prices[level]
+      break
+    case 'formula': {
+      const rule = definition.cost.formula
+      let value: ReturnType<typeof decimal>, currency: 'pies' | 'rotations'
+      switch (rule) {
+        case 'faster': value = decimal(5).pow(level); currency = 'pies'; break
+        case 'lucky': value = level === 0 ? decimal(3) : decimal(10).pow(level).div(decimal(3).pow(level - 1)); currency = 'pies'; break
+        case 'power': value = decimal(100).times(decimal(10).pow(level)); currency = 'rotations'; break
+        default: return assertNever(rule, 'Price formula')
+      }
+      // Owner convention: formula fractions below one million are floored.
+      price = { [currency]: amount(value.lt('1e6') ? value.floor() : value) }
+      break
+    }
+    default: return assertNever(definition.cost, 'Price kind')
+  }
+  validatePrice(price, definition.id + ' level ' + level)
+  return price
+}
+export function globalCost(id: UpgradeId, level: number): Price {
+  const definition = UPGRADES.find(u => u.id === id)
+  if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade: ' + id)
+  return upgradeCost(definition, level)
+}
+export const addCosts = (a: Costs, b: Costs): Costs => Object.fromEntries(CURRENCIES.filter(c => a[c] !== undefined || b[c] !== undefined).map(c => [c, plus(a[c] ?? '0', b[c] ?? '0')]))
+export const canAfford = (state: Pick<GameState, 'pies' | 'rotations'>, costs: Costs) => CURRENCIES.every(c => decimal(state[c]).gte(costs[c] ?? '0'))
+export interface PricingOptions { readonly monotone?: boolean }
+export function consecutiveCosts(from: number, count: number, costAt: (level: number) => Price, options: PricingOptions = {}): Costs {
+  let total: Costs = {}
+  // Descending summation preserves the significant terms of large wheel purchases.
+  // The tail bound REQUIRES nondecreasing prices in EACH currency (missing means 0).
+  // Only callers with a proven monotone curve may opt in. Irregular/discounted lists
+  // use exact consecutive enumeration. No config validation may be skipped by it.
+  for (let offset = count - 1; offset >= 0; offset--) {
+    const cost = priceCosts(costAt(from + offset))
+    if (options.monotone && count > 10000 && CURRENCIES.every(c => decimal(cost[c] ?? '0').times(offset + 1).lt(decimal(total[c] ?? '0').times('1e-45')) || (cost[c] === undefined && total[c] === undefined))) break
+    total = addCosts(total, cost)
+  }
+  return total
+}
+export function quotePurchase(state: Pick<GameState, 'pies' | 'rotations'>, from: number, maximum: number, mode: BuyMode, costAt: (level: number) => Price, options: PricingOptions = {}): PurchaseQuote {
+  requireConfiguration([1, 10, 100, 'max'].includes(mode), 'PURCHASE_MODE', 'Unknown purchase quantity.')
+  const limit = Math.min(maximum - from, mode === 'max' ? Number.MAX_SAFE_INTEGER : mode)
+  if (limit <= 0) return { count: 0, costs: {}, from, to: from, capped: true }
+  try {
+    const affordable = (count: number) => {
+      try { return canAfford(state, consecutiveCosts(from, count, costAt, options)) }
+      catch (error) { if (error instanceof NumericRangeError) return false; throw error }
+    }
+    let low = 0, high = 1
+    while (high < limit && affordable(high)) { low = high; high = Math.min(limit, high * 2) }
+    if (affordable(high)) low = high
+    else while (low + 1 < high) {
+      const mid = low + Math.floor((high - low) / 2)
+      if (affordable(mid)) low = mid
+      else high = mid
+    }
+    const costs = low ? consecutiveCosts(from, low, costAt, options) : priceCosts(costAt(from))
+    return { count: low, costs, from, to: from + low, capped: false, free: Object.keys(costs).length === 0 }
+  } catch (error) {
+    if (error instanceof ConfigurationError) return { count: 0, costs: {}, from, to: from, capped: false, unavailable: 'configuration', problem: { checkId: error.checkId, detail: error.message } }
+    if (error instanceof NumericRangeError) return { count: 0, costs: {}, from, to: from, capped: false, unavailable: 'numeric' }
+    throw error
+  }
+}

@@ -1,0 +1,15 @@
+// Local D1 migration commands only. Pages dev uses matching CLI binding flags.
+// Production Pages bindings are configured in its dashboard.
+// Never use this local database ID for a deployment or remote migration.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spinner-incremental-local",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-06",
+  "d1_databases": [{
+    "binding": "SPINNER_DB",
+    "database_name": "spinner-incremental-local",
+    "database_id": "00000000-0000-0000-0000-000000000000",
+    "migrations_dir": "migrations"
+  }]
+}

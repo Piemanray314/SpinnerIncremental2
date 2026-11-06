@@ -1,0 +1,87 @@
+import { UPGRADE } from '../src/content/upgradeIds'
+import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { acceptSpin, freshState, settleSpin } from '../src/game/engine'
+import { categoryOf, compactTrace, findTrace, selectedTrace, selectionFor } from '../src/game/explanation'
+import { slotCalculation } from '../src/game/trace'
+import { expression } from '../src/presentation/calculations'
+import { fullBuild } from './fixtures/build'
+import { Breakdown } from '../src/ui/Breakdown'
+import { Glossary } from '../src/ui/Glossary'
+import { Inventory } from '../src/ui/Inventory'
+
+describe('grouped explanations and progressive glossary', () => {
+  it('reads semantic terms without regrouping independent flats or scales', () => {
+    const s = fullBuild()
+    s.slots[1].level = 6; s.upgrades[UPGRADE.tastyPies] = 3; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.economicBoom] = 2
+    const spin = acceptSpin(s, 0, () => 0.3).pending!, before = structuredClone(spin)
+    const trace = spin.landings[0].calculation
+    expect(findTrace(trace, t => t.term === 'slot.base')?.value).toBe('3')
+    expect(findTrace(trace, t => t.term === 'slot.individualFlat')?.value).toBe('5')
+    expect(findTrace(trace, t => t.term === 'slot.tastyFlat')?.value).toBe('3')
+    expect(trace.value).toBe('61.6') // ((3 + 5) + 3) × 2 × 1.4 × 2
+    expect(expression(compactTrace(trace))).toBe('(((((3 + 5) + 3) × 2) × 1.4) × 2)')
+    expect(spin).toEqual(before)
+  })
+  it('removes neutral operations from a readable expression while retaining its value', () => {
+    const s = freshState(), trace = slotCalculation(s.slots[0], 1, s.upgrades)
+    const compact = compactTrace(trace)
+    expect(compact.value).toBe(trace.value)
+    expect(expression(compact)).toBe('(1 × 2)')
+    expect(compact.unit).toBe('pies')
+    const empty = acceptSpin(s, 0, () => 0.3).pending!
+    expect(compactTrace(empty.globalMultiplier).value).toBe('1')
+  })
+  it('shows category-level buttons without per-upgrade names, identity terms, or trailing symbols', () => {
+    const s = settleSpin(acceptSpin(fullBuild(), 0, () => 0.3), 3000)
+    const html = renderToStaticMarkup(createElement(Breakdown, { spin: s.last }))
+    expect(html).toContain('Expand Basic Wheel: Upgrades')
+    expect(html).not.toContain('Expand Basic Wheel: Flat')
+    expect(html).not.toContain('Expand Global')
+    expect(html).not.toContain('▸'); expect(html).not.toContain('factor'); expect(html).not.toContain('Bonus')
+    expect(html).not.toContain('Individual Level')
+    expect(html).toContain('40')
+    expect(html.replace(/<[^>]*>/g, '').replace(/\s/g, '')).toContain('(((3×2)+4)×4)=40pies')
+  })
+  it('reveals support/build and multiplication glossary content with their respective unlocks', () => {
+    const s = freshState()
+    const render = () => renderToStaticMarkup(createElement(Glossary, { state: s }))
+    expect(render()).not.toContain('>Build</strong>'); expect(render()).not.toContain('Types of Modifiers')
+    s.upgrades[UPGRADE.anotherOne] = 1
+    expect(render()).toContain('>Build</strong>')
+    // No modifier objects are supplied by the current content.
+    expect(render()).not.toContain('Types of Modifiers')
+  })
+  it('keeps a final global scale outside a chain ending in addition', () => {
+    const state = fullBuild(); state.loadout.supportWheelIds = ['add']
+    const samples = [0.3, 0, 0.3, 0.3]; let index = 0
+    const spin = acceptSpin(state, 0, () => samples[index++]).pending!
+    expect(spin.pies.value).toBe('30')
+    const text = renderToStaticMarkup(createElement(Breakdown, { spin })).replace(/<[^>]*>/g, '').replace(/\s/g, '')
+    expect(text).toContain('(((3×2)+4)×3)=30pies')
+  })
+  it('uses semantic identifiers rather than labels or fixed child indexes', () => {
+    const spin = acceptSpin(fullBuild(), 0, () => 0.3).pending!
+    const base = findTrace(spin.pies, t => t.term === 'slot.base')!
+    const key = selectionFor(spin, base)
+    const rename = (trace: typeof base) => { trace.label = 'A misleading arbitrary label'; trace.children.forEach(rename) }
+    rename(spin.pies); rename(spin.rotations); spin.landings.forEach(l => rename(l.calculation))
+    expect(categoryOf(base)).toBe('base')
+    expect(selectedTrace(spin, key)?.value).toBe('3')
+    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('10.225')
+    spin.rotations.children.reverse() // Isolated rendering fixture, never paid/saved.
+    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('10.225')
+    const html = renderToStaticMarkup(createElement(Breakdown, { spin }))
+    expect(html).not.toContain('misleading'); expect(html).toContain('Expand Wheel Travel')
+  })
+  it('renders the unreachable higher-tier boundary fixture as manual Prestige with Buy Max stopped', () => {
+    const state = freshState(); state.slots[0].tier = 2; state.slots[0].level = 100
+    state.rotations = state.lifetimeRotations = '10000'; state.pies = state.lifetimePies = '1e+100'
+    const html = renderToStaticMarkup(createElement(Inventory, { state, disabled: false, action: () => {}, selection: { kind: 'slot', id: 's1' }, select: () => {} }))
+    expect(html).toContain('Prestige</span>'); expect(html).toContain('10,000 rotations')
+    expect(html).toContain('Level 100 → 101'); expect(html).toContain('aria-valuemax="200"')
+    expect(html).toMatch(/<button disabled="">Buy Max<\/button>/)
+    expect(html).not.toContain('>Upgrade<')
+  })
+})

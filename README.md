@@ -1,75 +1,55 @@
-# React + TypeScript + Vite
+Your favorite spinner incremental game :)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Run locally
 
-Currently, two official plugins are available:
+Tested with Node 24 and npm:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd D:\Projects\SpinnerIncremental2
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Open **http://127.0.0.1:5173/**. On Play, click a noninteractive area or press Space/Enter. Controls, dragging, text selection, and other screens do not start spins.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- **Inventory:** inspect/filter owned Slots and Wheels, upgrade individual levels or Buy Max.
+- **Build:** unlock it with Another one? for 25 pies in Upgrades → Wheels. Choose Wheels, select the granted inactive support, and Add Support. Slot replacement/removal is free; inactive wheels retain mounted slots. Multipliers! costs 150 pies and grants the blue second support. Additional Wheel Slot increases active support capacity up to six.
+- **Upgrades:** Slots/Wheels global upgrades with Buy 1/10/100/Max and Hide Maxed. Costs sum consecutive levels. Completed one-time unlocks never grant twice.
+- **Glossary:** entity parameters, currencies, and calculations, with support/build details revealed by their unlocks.
+- **Slotcha:** unlock the intentionally blank screen with Spinning for Slots (10,000 pies); rolling comes later.
+- **Automatic:** Infinite Energy Glitch (10,000 rotations) reveals Manual/Automatic at the bottom right. Starts Manual; Automatic runs across tabs with a one-second gap after each saved result, without offline catch-up.
+- **Settings:** reduced motion, per-wheel result boxes, new-item notifications, and saved Standard/Scientific/Letters/Silly number display. Selecting each new item clears its own Inventory/Build source dot; parent dots persist until all sources are seen.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Individual wheels begin at Level 0, so their `2^level` bonus starts at ×1. The first individual wheel level costs 200 rotations; only that price curve gained ×100 after flooring. Global upgrades begin at 0. Fresh games start with no supports. Higher-tier slots use a manual Prestige purchase at each 100-level boundary; Buy Max stops before it. Wheels remain uncapped without prestige. Tier acquisition remains undefined; higher-tier prestige is verified through isolated fixtures. Opening base values/capacities and support level effects remain provisional.
 
+## Local-only tools
+
+On this working copy, npm run dev loads the Git-ignored .local-dev/ panel on loopback. It includes Exact Balances, text/file save transfer, and a two-click Reset Progress control. Reset archives the previous local checkpoints and starts fresh without touching cloud data. None of these private controls ships in production or clean Git checkouts.
+
+## Checks and production preview
+
+```powershell
+npm test
+npm run typecheck
+npm run lint
+npm run build
+npm run preview
 ```
+
+Production preview: **http://127.0.0.1:4173/**. Both ports are fixed. Different ports, hostnames, and browser profiles have separate saves. Output is `dist`.
+
+Gameplay and IndexedDB saves run locally, without per-spin network traffic. Schema 8 / encoding 1 uses compact JSON, canonical [mantissaString, exponentNumber] amounts, short owned fields, and permanent six-digit global upgrade IDs. Existing verbose schema-6/7 saves migrate without resetting progress; both checkpoints convert atomically with originals retained. Accepted spins keep frozen inputs/totals and settle once. Completed-spin explanations remain available only until refresh, without losing earned balances or counters. Released price refunds still use recorded payments and explicit rules migrations. Unknown/newer saves are protected; storage failures pause play. See [Save Schema](docs/SAVE_SCHEMA.md), [Save Compatibility](docs/SAVE_COMPATIBILITY.md) and [Upgrade Contract](docs/objects/UPGRADES.md).
+
+The expanded breakdown stays open and updates after each spin. Both views traverse the actual reward tree, using stable term IDs and explicit parentheses; only complete subtrees collapse, and independent flats/scales are not regrouped. Runtime start/stop disposes timers, listeners, channels, and lock requests, with HMR cleanup guarded against stale callbacks.
+
+Catalog validation runs once before loading progress and in automated tests. Missing/invalid prices disable purchases; free levels require an explicit declaration. Rejected actions show dismissible feedback. Storage failures, changed save revisions, and internal game/configuration failures have distinct paused states; none implies cheating.
+
+Shared presentation formatting keeps compact balances/prices consistent, with central currency names and honest nonzero fractions. Use balance/calculation titles for unrounded amounts and Exact Cost on rounded quotes. Exact Balances is now local-dev-only. Breakdown operands use six significant digits below one million and three from it; final totals round to whole quantities from 1. Play sector labels round from 100. Compact upgrade factors aggregate while details retain their original terms. Build navigation stays visible at the bottom while its content scrolls. Display options do not affect arithmetic or saves. See [Formatting Contract](docs/FORMATTING.md) for the pure API and future notation boundary.
+
+See [Formulas](docs/FORMULAS.md), [Slot Object](docs/objects/SLOTS.md), and [Wheel Object](docs/objects/WHEELS.md) for maintained math/parameter references. See [Prototype Status](docs/PROTOTYPE_STATUS.md) for verification, provisional rules, and limitations; [Game Design](docs/GAME_DESIGN.md) for gameplay decisions; and [Architecture](docs/ARCHITECTURE.md) for implementation contracts. No online services or deployment are required.
+
+## Cloud progress
+
+Discord sign-in and explicit Cloud Save / Cloud Load are implemented for the existing Cloudflare Pages project using D1. Local gameplay remains independent; the server enforces a shared one-hour cooldown, account isolation and revision conflicts. Unknown/newer snapshots are preserved. The cloud panel stays unconfigured until the owner binds D1 and supplies Discord credentials. Follow [Cloudflare/Discord Setup](docs/CLOUD_SETUP.md) for the SQL migration, exact binding/variable names and callback URL. No production service or secret was created by this change.
+
+For local Pages/D1: npm run cloud:db:local, npm run build, npm run cloud:dev (port 8788). npm run cloud:build verifies function bundling. Node 24 is tested. Current production build command/output remain npm run build / dist; Pages builds the repository functions automatically.
