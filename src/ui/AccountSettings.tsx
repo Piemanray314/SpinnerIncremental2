@@ -1,14 +1,15 @@
+import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useCloudAccount } from './useCloudAccount'
 import { changePlayerName, CloudRequestError } from '../services/cloudApi'
 import { normalizePlayerName, validPlayerName } from '../services/playerProfile'
 import type { CloudInfo } from '../services/cloudTypes'
 
-export function ProfileView({ account, now, busy, draft, setDraft, changeName }: { account: CloudInfo; now: number; busy: boolean; draft: string; setDraft(value: string): void; changeName(): void }) {
+export function ProfileView({ account, now, busy, draft, setDraft, changeName, actions }: { account: CloudInfo; now: number; busy: boolean; draft: string; setDraft(value: string): void; changeName(): void; actions?: ReactNode }) {
   const available = now >= account.nextNameChangeAt
   const hint = available ? 'Name change available' : 'Wait a day before name changing again'
   return <>
-    <div className="player-profile"><img src={account.avatarUrl} width={80} height={80} alt="Your Discord profile picture" referrerPolicy="no-referrer" /><div><h3>{account.displayName}</h3><p>Player ID: {account.playerId}</p><p>Discord Linked</p></div></div>
+    <div className="account-overview"><div className="player-profile"><img src={account.avatarUrl} width={80} height={80} alt="Your Discord profile picture" referrerPolicy="no-referrer" /><div><h3>{account.displayName}</h3><p>Player ID: {account.playerId}</p><p>Discord Linked</p></div></div>{actions}</div>
     <form className="player-name-form" onSubmit={e => { e.preventDefault(); changeName() }}>
       <label htmlFor="player-name">New Name</label><input id="player-name" type="text" autoComplete="off" maxLength={96} placeholder={hint} aria-describedby="player-name-rule" disabled={busy || !available} value={draft} onChange={e => setDraft(e.target.value)} />
       <button type="submit" disabled={busy || !available || !validPlayerName(normalizePlayerName(draft))}>Change Name</button>
@@ -40,10 +41,11 @@ export function AccountSettings() {
     catch (error) { if (!controller.signal.aborted) { setMessage(error instanceof CloudRequestError ? error.message : 'Account update did not finish. Refresh account status before retrying.'); if (error instanceof CloudRequestError && error.code === 'authentication') clearAccount(); else if (error instanceof CloudRequestError && error.code === 'name_cooldown') await refresh(controller.signal).catch(() => {}) } }
     finally { running.current = false; if (!controller.signal.aborted) { setBusy(false); setNow(Date.now()) } }
   }
-  return <article className="item-detail account-settings" aria-label="Discord Account"><h2>Discord Account</h2>
+  return <article className="item-detail account-settings" aria-label="Account Settings"><h2>Account Settings</h2>
     {!session ? <p>Checking Discord account…</p> : !session.available ? <p>Discord sign-in is not configured on this address. Local play remains available.</p> : !account ? <><p>Link Discord for your player profile and cloud progress.</p><a className="cloud-sign-in" href="/api/cloud/login">Sign In with Discord</a></> : <>
-      <ProfileView account={account} now={now} busy={busy} draft={draft} setDraft={setDraft} changeName={() => void run(async signal => { const result = await changePlayerName(account.accountId, draft, signal); if (!signal.aborted) { updateAccount(result.account); setDraft(''); setMessage('Name saved.') } })} />
-      <div className="cloud-actions"><button disabled={busy} onClick={() => void run(async signal => { await refresh(signal); setMessage('Account status refreshed.') })}>Refresh Account</button><button disabled={busy} onClick={() => void run(async signal => { await signOut(signal); if (!signal.aborted) { setDraft(''); setMessage('Signed out. Local progress is unchanged.') } })}>Sign Out</button></div>
+      <ProfileView account={account} now={now} busy={busy} draft={draft} setDraft={setDraft} changeName={() => void run(async signal => { const result = await changePlayerName(account.accountId, draft, signal); if (!signal.aborted) { updateAccount(result.account); setDraft(''); setMessage('Name saved.') } })} actions={
+        <div className="account-actions" role="group" aria-label="Account Actions"><button disabled={busy} onClick={() => void run(async signal => { await refresh(signal); setMessage('Account status refreshed.') })}>Refresh Account</button><button disabled={busy} onClick={() => void run(async signal => { await signOut(signal); if (!signal.aborted) { setDraft(''); setMessage('Signed out. Local progress is unchanged.') } })}>Sign Out</button></div>
+      } />
     </>}
     {message && <p role="status">{message}</p>}
   </article>
