@@ -12,7 +12,10 @@
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json",
     "cloud:build": "wrangler deploy --dry-run --outdir .cloud-build",
     "cloud:dev": "wrangler dev --config wrangler.local.jsonc --ip 127.0.0.1 --port 8788",
-    "cloud:db:local": "wrangler d1 migrations apply spinner-incremental-local --local --config wrangler.local.jsonc"
+    "cloud:db:local": "wrangler d1 migrations apply spinner-incremental-local --local --config wrangler.local.jsonc",
+    "cloud:build:staging": "wrangler deploy --config wrangler.staging.jsonc --dry-run --outdir .cloud-build/staging",
+    "cloud:deploy:staging": "npm run build && wrangler deploy --config wrangler.staging.jsonc",
+    "cloud:db:staging": "wrangler d1 migrations apply spinnerincremental-staging --remote --config wrangler.staging.jsonc"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

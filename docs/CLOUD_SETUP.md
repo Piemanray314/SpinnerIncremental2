@@ -1,8 +1,31 @@
 # Cloud Progress: Existing Worker, Discord and D1
 
-The confirmed deployment is **Workers Static Assets**, Worker **`spinnerincremental2`**, connected to GitHub with deploy command **`npx wrangler deploy`**. Keep that existing Worker and custom domain. `wrangler.jsonc` now declares `server/worker.ts` as its entrypoint, binds `dist` as ASSETS, preserves dashboard variables, and runs `/api/cloud` paths before SPA fallback. No second service, domain, database or OAuth application was provisioned.
+The confirmed deployment is **Workers Static Assets**, Worker **`spinnerincremental2`**, connected to GitHub with deploy command **`npx wrangler deploy`**, with production deployments now manually approved/performed by the owner. Keep that existing Worker and custom domain. `wrangler.jsonc` now declares `server/worker.ts` as its entrypoint, binds `dist` as ASSETS, preserves dashboard variables, and runs `/api/cloud` paths before SPA fallback. The owner has also supplied the staging Worker and separate database described below; no new service or OAuth application was provisioned by this change.
 
 Gameplay continues to save locally in IndexedDB without per-spin network traffic. Settings provides Discord sign-in and player-profile editing; the right sidebar retains explicit Cloud Save / Cloud Load.
+
+## Staging workflow and isolation
+
+Work and push on the **staging** Git branch. The owner controls production releases; a staging push does not update main. The staging Worker is **spinnerincremental2-staging**, URL https://spinnerincremental2-staging.piemanray.workers.dev, D1 **spinnerincremental-staging**, ID **2fbb402e-c1ee-49df-ae91-42ef0ec1c171**. Its dedicated **wrangler.staging.jsonc** sets that exact Worker/database/origin. Never use the production config with just --name staging: that retains production's D1 binding. Initial inspection found exactly this unsafe binding on the owner's new staging Worker; it has been replaced without touching production.
+
+Commands:
+
+- npm run cloud:build:staging: dry-run staging bundle.
+- npm run cloud:db:staging: additive remote migrations against staging only (0001/0002 already applied).
+- npm run cloud:deploy:staging: build the app then deploy staging only.
+- git push origin staging: publish reviewable staging code; do not push main without owner instruction.
+
+For Cloudflare Git integration, use staging as this Worker's deploy branch, npm run build as build command, and npx wrangler deploy --config wrangler.staging.jsonc as deploy command. The current checkout cannot verify dashboard build-branch configuration; explicit CLI staging deployment is tested. Production remains spinnerincremental2 with its existing config/domain and owner-controlled manual deployment.
+
+Runtime variables are independent per Worker. Staging needs CLOUD_ORIGIN=https://spinnerincremental2-staging.piemanray.workers.dev (no trailing slash; declared in config), DISCORD_CLIENT_ID, OWNER_DISCORD_ID, and secret DISCORD_CLIENT_SECRET. The owner configured them. keep_vars preserves dashboard values on deployment; secrets never enter source or browser bundles. Discord's application must allow this additional redirect exactly: https://spinnerincremental2-staging.piemanray.workers.dev/api/cloud/callback. Production's redirect remains registered separately. No production credentials were copied by tooling.
+
+Staging accounts, numeric IDs, rename/cloud cooldowns and cloud snapshots are independent from production. Host-only OAuth/session cookies and origin-specific IndexedDB keep browser progress isolated. Do not load production snapshots or create fixture routes on the public Worker. Synthetic staging D1 tests may leave gaps in monotonically increasing player numbers; fixture rows are removed without resetting/reusing IDs. Player 1 remains reserved for the configured owner.
+
+## Callback failure and safe diagnostics
+
+The reported generic storage error was reproduced in native workerd with a deliberately invalid fixture OAuth code. The default dependency object stored native fetch directly and invoked it as dependencies.fetch, causing Illegal invocation before Discord could respond. Default dispatch now wraps globalThis.fetch(input, init), preserving the native receiver. Receiver-sensitive regression tests cover both provider calls; the same native fixture now correctly returns the expected OAuth rejection rather than a storage failure. Injected fetch remains supported for deterministic provider tests.
+
+Unexpected failures still preserve local/cloud progress. Responses include a random reference; server diagnostics contain only that reference, the allowlisted action and a coarse category (schema, bindings, constraints, D1 storage, network, native invocation, internal). Raw exceptions, SQL, credentials, callback query strings, cookies and snapshots are not application-logged. Known rule/OAuth errors retain their existing codes. Staging observability is enabled; inspect console diagnostic entries without copying request URLs or headers, which can contain OAuth codes/cookies. Unauthenticated session availability confirms configuration only, not a successful account write.
 
 ## Connected production resources
 

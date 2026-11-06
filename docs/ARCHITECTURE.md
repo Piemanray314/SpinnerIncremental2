@@ -16,7 +16,7 @@ Keep TypeScript, React, Vite, npm, and the existing ESLint configuration. Preser
 
 Use SVG for the small number of interactive wheels. Keep geometry separate from payout logic and make designer frame art replaceable through asset mapping. No full game engine, SSR framework, 3D pipeline, or custom rendering framework is necessary.
 
-Build output remains dist. Preserve existing Cloudflare files and integration. Do not provision Workers, D1, Discord applications, paid services, or another deployment. Do not commit, push, or deploy unless instructed.
+Build output remains dist. Production releases are manually controlled by the owner; staging branch/deploys/tests are authorized. Staging uses its own explicit wrangler.staging.jsonc and D1 binding; never override only the production Worker name. See CLOUD_SETUP.md. Preserve existing Cloudflare files and integration. Do not provision Workers, D1, Discord applications, paid services, or another deployment. Do not commit, push, or deploy unless instructed.
 
 ## Understandable modules
 
