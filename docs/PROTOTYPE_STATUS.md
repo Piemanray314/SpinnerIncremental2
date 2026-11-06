@@ -2,6 +2,13 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 6, 2026.
 
+## Settings layout and Cloud Save verification
+
+- Account Settings now sizes to content; Refresh Account/Sign Out sit beside the profile and wrap on narrow screens. General Settings (formerly Presentation) and Local Progress use the full available card width. A focused Settings component keeps the screen layout out of App's main branch; existing preference actions/locks are unchanged.
+- In-app Chromium verified signed-in cards at 1680×900 and 390×844 without card overflow, working Refresh Account/Sign Out, and no warning/error console messages. Developer tools were confirmed visible on the local Vite screen; the owner reaffirmed that these remain local-only and Git-excluded, independent of Discord identity.
+- Browser Cloud Save against real staging D1 succeeded from a separate localhost origin/disposable account. After a local spin, Cloud Load restored the saved zero balances/lifetimes/spin count and survived reload. Shared cooldown controls correctly disabled; only the synthetic account's deadline was expired to continue testing. Fixture records and temporary localhost routes were removed; no owner save/profile/cooldown was changed. API/restore regressions still cover backup/CAS/retry/rollback/pending semantics.
+- Verification: 335 tests (323 public / 12 ignored), strict typechecks, lint and app/staging Worker builds. Production/main remain unchanged; no economic, authentication, save-schema or dependency changes.
+
 ## Isolated staging and OAuth callback fix
 
 - Owner-provided staging Worker/database are configured independently in wrangler.staging.jsonc; staging branch pushes/deploys/tests are authorized, production releases remain the owner's manual decision. Initial staging inspection found a production D1 binding; staging now binds only spinnerincremental-staging. Additive migrations 0001/0002 applied to staging without production access.

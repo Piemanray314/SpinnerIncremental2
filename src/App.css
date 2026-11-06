@@ -142,7 +142,9 @@ main:focus-visible { outline: none; }
 .glossary-screen .item-row { align-items: center; font-size: 20px; }
 .glossary-screen .item-row .item-icon { width: 65px; }
 .schematic { border: 3px solid var(--stroke); background: var(--card); padding: 18px; font-size: 23px; text-align: center; }
-.settings-card { width: 100%; max-width: 780px; padding: 24px; }
+.settings-screen { height: auto; gap: 16px; }
+.settings-screen > article { flex: 0 0 auto; width: 100%; min-height: 0; overflow: visible; }
+.settings-card { padding: 24px; }
 .settings-card h2 { margin-top: 15px; }
 .checkbox { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
 .attention { border: 3px solid var(--stroke); background: var(--surface); color: color-mix(in srgb, var(--stroke) 70%, black); padding: 15px; margin-bottom: 12px; }
@@ -320,8 +322,11 @@ nav button[aria-current]::after { opacity: 0; }
 .cloud-panel button, .cloud-sign-in { font-size: .85rem; padding: .4rem .5rem; }
 .cloud-sign-in { display: inline-block; color: inherit; }
 
-.account-settings { margin-bottom: 1rem; }
-.player-profile { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.account-settings { padding: clamp(12px, 2vw, 24px); }
+.account-overview { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 1rem; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.account-actions button { max-width: 100%; overflow-wrap: anywhere; }
+.player-profile { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .player-profile img { border: 3px solid var(--stroke); border-radius: 12px; object-fit: cover; }
 .player-profile h3, .player-profile p { margin: .25rem 0; }
 .player-name-form { display: grid; gap: .5rem; max-width: 34rem; }

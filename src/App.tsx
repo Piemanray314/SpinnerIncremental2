@@ -1,7 +1,7 @@
 import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
 import { CloudAccountProvider } from './ui/CloudAccountProvider'
-import { AccountSettings } from './ui/AccountSettings'
+import { Settings } from './ui/Settings'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { activeWheels } from './game/entities'
 import { buildUnlocked } from './game/progression'
@@ -9,7 +9,6 @@ import { orderedCurrencies } from './presentation/currencies'
 import { useFormatting } from './ui/useFormatting'
 import { FormatContext } from './ui/formatContext'
 import { NOTATIONS } from './presentation/notations'
-import { NUMBER_FORMATS } from './content/numberFormats'
 import { CurrencyStat } from './ui/CurrencyStats'
 import LocalDevPanel from 'virtual:spinner-local-dev'
 import { game, takeControl } from './runtime/browser'
@@ -72,7 +71,7 @@ function GameScreen() {
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <section className="screen slotcha-screen" aria-label="Slotcha" />}
         {screen === 'Glossary' && <Glossary state={state} />}
-        {screen === 'Settings' && <section className="screen"><div className="screen-heading"><h1>Settings</h1></div><AccountSettings /><article className="item-detail settings-card"><h2>Presentation</h2><label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label><p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p><label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'wheel-results', enabled: e.target.checked })} /> Show Results on Wheels</label><label className="checkbox"><input type="checkbox" checked={state.showNotifications} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'notifications', enabled: e.target.checked })} /> Show New Item Notifications</label><div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div><h2>Local Progress</h2><p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p><p>Refreshing during an accepted spin resumes its chosen outcome once. Other tabs need to take control before playing.</p><p className="small-note">Opening content, capacity values, and support level effects remain provisional.</p></article></section>}
+        {screen === 'Settings' && <Settings state={state} disabled={view.mode !== 'active'} action={a => void action(a)} />}
         {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Edits and upgrades pause until this spin finishes.</p>}
       </>}
     </main>
