@@ -106,3 +106,5 @@ Full numeric rules and source references are in FORMULAS.md; GAME_DESIGN.md owns
 - Finite decimal precision can discard tiny changes relative to enormous balances. Exponent/safe-integer/owned-count limits are engineering guards, not approved progression caps.
 - Saves remain browser/profile/origin-specific and subject to storage clearing/eviction; backup recovery may lose one transition. Reload clock changes affect only one accepted spin's remaining time.
 - Browser checks use Chromium viewports, not native mobile hardware, Firefox/Safari, physical power-loss/disk exhaustion, or a long real suspend.
+
+Public routing verification: the existing spinnerincremental2 Worker now returns application/json with available=false at /api/cloud/session, as expected before D1/OAuth setup. The former server-bundle static URL returns app HTML instead of server source. GitHub main is synchronized; real database binding, SQL migration and Discord credentials remain owner setup. No production gameplay snapshot was uploaded or loaded during this check.
