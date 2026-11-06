@@ -187,3 +187,12 @@ The schema-8/encoding-1 change alters serialization and permanent upgrade identi
 - Operational guards (not gameplay): session expiry = 7 days; OAuth state expiry = 600 s; Discord request timeout = 10 s; cloud client timeout = 15 s; canonical snapshot ≤256 KiB UTF-8 with 4 KiB request-envelope allowance. These change no spin timing, arithmetic, price, prestige or progression rule.
 
 Sources: server/cloud/saves.ts, server/cloud/auth.ts, server/cloud/http.ts, src/services/cloudApi.ts, src/runtime/cloudLoad.ts, src/persistence/cloudRestore.ts. Configuration and storage contract: [CLOUD_SETUP.md](CLOUD_SETUP.md).
+
+## Player identities, avatars and name changes
+
+- D1 AUTOINCREMENT assigns positive increasing player IDs. Reserve 1 at migration time; only verified OWNER_DISCORD_ID can claim it. Others allocate from 2; IDs are never reused. Default name = "Player " + full decimal player ID.
+- Custom display name = NFKC(input).trim(); length is 1–24 Unicode code points, not UTF-16 units. Unique key = normalized name.toLowerCase(). Player N forms are reserved for the corresponding assigned ID. Control characters and bidi overrides are refused; there is no invented moderation/profanity system.
+- Rename interval = 24 × 60 × 60 × 1000 = 86,400,000 ms. First change is available while name_changed_at is null; otherwise require serverNow ≥ name_changed_at + interval. A successful change sets name_changed_at=serverNow. Exact same-name retries, validation/duplicate/reserved-name failures and failed writes leave it unchanged. No owner exemption. This is separate from the one-hour cloud-save cooldown.
+- Discord custom avatar = canonical CDN avatars/discordId/avatarHash.png?size=128. Default avatar index = (BigInt(discordId) >> 22) mod 6 for new usernames, or discriminator mod 5 for legacy usernames; use embed/avatars/index.png. Static PNG supports animated hashes without introducing animation preferences. Only verified OAuth input constructs these URLs.
+
+Sources: src/services/playerProfile.ts, server/cloud/players.ts, migrations/0002_player_profiles.sql. Contract: [PLAYERS.md](objects/PLAYERS.md). No economic, reward, price or spin formula changed.

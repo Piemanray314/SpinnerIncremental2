@@ -2,6 +2,7 @@ import type { GameState } from '../game/types'
 import { encodeSave } from '../persistence/codec'
 import { CLOUD_MAX_BYTES } from './cloudTypes'
 import type { CloudInfo, CloudOperation, CloudReceipt, CloudSession } from './cloudTypes'
+import { validDiscordAvatarUrl } from './playerProfile'
 export class CloudRequestError extends Error {
   readonly code: string; readonly retryAt?: number
   constructor(code: string, message: string, retryAt?: number) { super(message); this.code = code; this.retryAt = retryAt }
@@ -16,6 +17,7 @@ async function call(path: string, signal: AbortSignal, body?: unknown): Promise<
 }
 const record = (raw: unknown): raw is Record<string, unknown> => raw !== null && typeof raw === 'object' && !Array.isArray(raw)
 function account(raw: unknown): CloudInfo {
+  if (!record(raw) || !Number.isSafeInteger(raw.playerId) || Number(raw.playerId) < 1 || !validDiscordAvatarUrl(raw.avatarUrl) || !Number.isSafeInteger(raw.nextNameChangeAt) || Number(raw.nextNameChangeAt) < 0) throw new CloudRequestError('protocol', 'Cloud storage returned an invalid player profile.')
   if (!record(raw) || typeof raw.accountId !== 'string' || !/^\d{17,20}$/.test(raw.accountId) || typeof raw.displayName !== 'string' || raw.displayName.length > 100 || typeof raw.hasSave !== 'boolean' || !Number.isSafeInteger(raw.revision) || Number(raw.revision) < 0 || !(raw.savedAt === null || Number.isSafeInteger(raw.savedAt) && Number(raw.savedAt) >= 0) || !Number.isSafeInteger(raw.nextAllowedAt) || Number(raw.nextAllowedAt) < 0 || typeof raw.ownerExempt !== 'boolean') throw new CloudRequestError('protocol', 'Cloud storage returned an invalid status. Local progress is unchanged.')
   return raw as unknown as CloudInfo
 }
@@ -38,3 +40,4 @@ export function cloudSave(input: CloudOperation, state: GameState, signal: Abort
   return receipt(call('save', signal, { ...input, snapshot }), input.accountId)
 }
 export const cloudLoad = (input: CloudOperation, signal: AbortSignal) => receipt(call('load', signal, input), input.accountId)
+export const changePlayerName = (accountId: string, name: string, signal: AbortSignal) => receipt(call('profile', signal, { accountId, name }), accountId)

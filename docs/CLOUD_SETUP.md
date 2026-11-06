@@ -2,57 +2,27 @@
 
 The confirmed deployment is **Workers Static Assets**, Worker **`spinnerincremental2`**, connected to GitHub with deploy command **`npx wrangler deploy`**. Keep that existing Worker and custom domain. `wrangler.jsonc` now declares `server/worker.ts` as its entrypoint, binds `dist` as ASSETS, preserves dashboard variables, and runs `/api/cloud` paths before SPA fallback. No second service, domain, database or OAuth application was provisioned.
 
-Gameplay continues to save locally in IndexedDB without per-spin network traffic. The right sidebar provides Discord sign-in and explicit Cloud Save / Cloud Load. Cloud controls stay unconfigured until the owner supplies the resources below.
+Gameplay continues to save locally in IndexedDB without per-spin network traffic. Settings provides Discord sign-in and player-profile editing; the right sidebar retains explicit Cloud Save / Cloud Load.
 
-## Owner setup
+## Connected production resources
 
-1. Create a D1 database named **`spinner-incremental-saves`** in Cloudflare. Copy its database ID, or the generated D1 binding snippet. This ID is not a secret; you can send the snippet to the implementer to finish the repository config.
+The owner supplied D1 database **spinnerincremental-production**, ID **612480c5-d1d0-4325-8ada-29385c0515d7**. Its SPINNER_DB binding is now declared in wrangler.jsonc. Migrations 0001_cloud_saves.sql and 0002_player_profiles.sql were applied non-destructively to this exact database. Inspection found no gameplay tables before initialization; afterwards Player 1 was reserved with no Discord identity and zero cloud accounts. No synthetic profile or gameplay data was written to production.
 
-2. Add the database to **`wrangler.jsonc`** using its real ID (or have the implementer do it):
+The owner has created the Discord application and configured runtime CLOUD_ORIGIN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and OWNER_DISCORD_ID. Keep the client secret in Cloudflare, never in Git or VITE_* variables. OWNER_DISCORD_ID is now required to guarantee the Player 1 reservation and still controls only the separate cloud-save cooldown exemption; it does not bypass rename cooldowns.
 
-   ```json
-   "d1_databases": [{
-     "binding": "SPINNER_DB",
-     "database_name": "spinner-incremental-saves",
-     "database_id": "REPLACE_WITH_THE_REAL_DATABASE_ID",
-     "migrations_dir": "migrations"
-   }]
-   ```
+Confirm the application's OAuth2 redirect is exactly:
 
-   The shipped config deliberately omits this block until a real database exists. Do not deploy the placeholder or omit the ID to trigger automatic provisioning. The binding must remain in repository configuration: a dashboard-only D1 binding can be removed by later Wrangler deployments. No existing cloud save is created or overwritten by the unconfigured Worker.
+`https://spinner.piemanray314.com/api/cloud/callback`
 
-3. Apply [migrations/0001_cloud_saves.sql](../migrations/0001_cloud_saves.sql) to that database using its console, or after adding the real binding and running `npx wrangler login`:
+Only identify scope is requested. The existing Worker spinnerincremental2 and custom domain remain. Build is npm run build; deploy is npx wrangler deploy. keep_vars retains runtime dashboard variables and secrets remain server-side. No competing service or database was created. Future D1 changes use reviewed versioned migrations; never replace the production ID with the disposable local ID. Use isolated resources for previews.
 
-   ```powershell
-   npx wrangler d1 migrations apply spinner-incremental-saves --remote
-   ```
+Open **Settings → Discord Account → Sign In with Discord**. After consent, Settings displays the persistent player number, game name and verified avatar. The configured owner claims reserved Player 1 regardless of when other players join. Names default to Player N; editing is unique, normalized, 1–24 Unicode code points, once per rolling 24 hours including the owner. Full fields and concurrency rules are in [PLAYERS.md](objects/PLAYERS.md). Sign-in does not upload or replace gameplay progress.
 
-   This is a deliberate remote operation for the owner. Do not use `wrangler.local.jsonc` for it: that configuration identifies a disposable local database only.
+The sidebar retains manual Cloud Save / Cloud Load and opens Settings for account access. The shared one-hour save/load cooldown remains unchanged. The profile and its rename cooldown are not part of local/cloud gameplay snapshots or resets.
 
-4. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Register this exact OAuth2 redirect URL:
+Smoke check: /api/cloud/session returns JSON; available=true/account=null is expected before sign-in when all runtime settings exist. Missing settings return available=false. Live Discord consent belongs to the player; provider exchanges are tested with fixtures. No account was impersonated to verify production.
 
-   ```text
-   https://spinner.piemanray314.com/api/cloud/callback
-   ```
-
-   Only `identify` is requested. No bot, email, guild or message permissions are needed.
-
-5. In the existing Worker's runtime **Settings → Variables and Secrets**, configure:
-
-   | Variable | Value |
-   | --- | --- |
-   | `CLOUD_ORIGIN` | `https://spinner.piemanray314.com` (exact origin, no trailing slash) |
-   | `DISCORD_CLIENT_ID` | Application's client ID |
-   | `DISCORD_CLIENT_SECRET` | Application's client secret, stored as a Cloudflare secret |
-   | `OWNER_DISCORD_ID` | Optional: your numeric Discord user ID, for the cooldown exemption |
-
-   These are Worker runtime variables, not `VITE_*` variables or build-only environment values. Secrets stay in Cloudflare/ignored `.dev.vars`, never source or chat. `keep_vars:true` retains dashboard text variables; Wrangler retains secrets. The exemption checks the verified account ID on the server.
-
-6. Keep build command **`npm run build`**, deploy command **`npx wrangler deploy`**, Node **24**, and the existing custom-domain configuration. The config targets the owner-confirmed Worker name. Deploy the updated config after the real binding and runtime variables exist. No new Pages project or Worker is necessary. Use isolated D1/OAuth settings for preview branches; never attach previews to production player data.
-
-Smoke check: `/api/cloud/session` must return JSON (`{"available":false}` before setup). HTML means the API is still reaching SPA/static fallback. After setup it returns available=true with account=null until sign-in. Sign-in itself neither uploads nor replaces local progress. Your configured owner ID can test Save then Load immediately; other players share the approved one-hour cooldown.
-
-Official references: [Worker static assets routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2).
+Official references: [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2), [Discord avatar formats](https://docs.discord.com/developers/reference#image-formatting).
 
 ## Save and recovery contract
 
@@ -84,7 +54,7 @@ npm run cloud:dev
 
 For actual local Discord consent, register the local callback and put matching local `CLOUD_ORIGIN`, client ID/secret in ignored `.dev.vars`. Without them, the endpoint returns available=false. Do not use production player data for fixtures.
 
-Tests execute shipped SQL with real SQLite and stub the Discord provider. Disposable workerd/D1 HTTP verification exercises session/save/retry/cooldown/load, pending outcomes and static fallback. Live Discord consent and production D1 still require owner setup; browser UI automation was unavailable. `public/.assetsignore` excludes stray server bundles from static uploads, while the native Worker bundle is built outside `dist`.
+Tests execute shipped SQL with real SQLite and stub the Discord provider. Disposable workerd/D1 HTTP verification exercises session/save/retry/cooldown/load, pending outcomes and static fallback. The production binding/schema are connected; real Discord consent is not automated. Browser app approval timed out, so Settings markup and Worker HTTP verification are reported separately. `public/.assetsignore` excludes stray server bundles from static uploads, while the native Worker bundle is built outside `dist`.
 
 ## Dev reset
 

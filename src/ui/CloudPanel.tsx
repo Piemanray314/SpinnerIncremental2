@@ -3,8 +3,9 @@ import { game, startBrowserRuntime, stopBrowserRuntime } from '../runtime/browse
 import { restoreFromCloud } from '../runtime/cloudLoad'
 import { replaceCloudCheckpoint } from '../persistence/cloudRestore'
 import { RevisionConflict, SaveProblem } from '../persistence/errors'
-import { cloudLoad, cloudLogout, cloudSave, cloudSession, CloudRequestError } from '../services/cloudApi'
-import type { CloudInfo, CloudOperation, CloudSession } from '../services/cloudTypes'
+import { cloudLoad, cloudSave, CloudRequestError } from '../services/cloudApi'
+import type { CloudInfo, CloudOperation } from '../services/cloudTypes'
+import { useCloudAccount } from './useCloudAccount'
 import type { GameState } from '../game/types'
 import type { View } from '../runtime/controller'
 
@@ -15,8 +16,9 @@ const runtime = {
     if (!lock) throw new RevisionConflict('Another tab controls local progress.'); return work()
   }) : Promise.reject(new RevisionConflict('This browser cannot safely replace local progress.')),
 }
-export function CloudPanel({ view }: { view: View }) {
-  const [session, setSession] = useState<CloudSession | null>(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
+export function CloudPanel({ view, openSettings }: { view: View; openSettings(): void }) {
+  const { session, refresh: refreshAccount, updateAccount, clearAccount } = useCloudAccount()
+  const [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<'save' | 'load' | null>(null), [clock, setClock] = useState(0), [retry, setRetry] = useState<'save' | 'load' | null>(null)
   const lifetime = useRef<AbortController | null>(null), running = useRef(false), attempt = useRef<Attempt | null>(null)
   const account: CloudInfo | null = session?.available ? session.account : null
@@ -24,12 +26,11 @@ export function CloudPanel({ view }: { view: View }) {
     const life = new AbortController(); lifetime.current = life
     const cancel = () => life.abort()
     window.addEventListener('pagehide', cancel)
-    void cloudSession(life.signal).then(value => { if (!life.signal.aborted) { setSession(value); setClock(Date.now()) } }).catch(() => { if (!life.signal.aborted) setSession({ available: false }) })
     return () => { cancel(); window.removeEventListener('pagehide', cancel) }
   }, [])
   useEffect(() => {
-    if (!account || account.nextAllowedAt <= Date.now()) return
-    const timer = window.setTimeout(() => setClock(Date.now()), Math.min(2147483647, account.nextAllowedAt - Date.now() + 50))
+    if (!account) return
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.min(2147483647, Math.max(0, account.nextAllowedAt - Date.now()) + 50))
     return () => window.clearTimeout(timer)
   }, [account])
   const run = async (work: (signal: AbortSignal) => Promise<void>) => {
@@ -40,13 +41,13 @@ export function CloudPanel({ view }: { view: View }) {
     catch (error) {
       if (!life.signal.aborted) {
         setMessage(error instanceof CloudRequestError || error instanceof RevisionConflict ? error.message : error instanceof SaveProblem ? 'The cloud save could not be validated. Local progress is unchanged.' : 'Cloud operation did not finish. Check local progress before retrying the same action.')
-        if (error instanceof CloudRequestError && error.code === 'authentication') setSession({ available: true, account: null })
+        if (error instanceof CloudRequestError && error.code === 'authentication') clearAccount()
         if (error instanceof CloudRequestError && !['storage', 'unavailable'].includes(error.code)) { attempt.current = null; setRetry(null) }
         else if (attempt.current) setRetry(attempt.current.kind)
       }
     } finally { running.current = false; if (!life.signal.aborted) { setBusy(false); setClock(Date.now()) } }
   }
-  const refresh = (signal: AbortSignal) => cloudSession(signal).then(value => { if (!signal.aborted) { setSession(value); setConfirm(null); attempt.current = null; setRetry(null) } })
+  const refresh = (signal: AbortSignal) => refreshAccount(signal).then(() => { if (!signal.aborted) { setConfirm(null); attempt.current = null; setRetry(null) } })
   const execute = (kind: 'save' | 'load', signal: AbortSignal) => {
     const current = game.getSnapshot()
     if (!account || current.mode !== 'active' || current.busy || !current.saved || !current.state) throw new RevisionConflict('Wait for this tab to be active and finish saving.')
@@ -58,7 +59,7 @@ export function CloudPanel({ view }: { view: View }) {
       if (result.account.accountId !== pending.input.accountId) throw new CloudRequestError('account_changed', 'The signed-in account changed. Refresh cloud status.')
       return result
     }, (state, revision, abort) => replaceCloudCheckpoint(indexedDB, state, revision, abort), signal)).then(result => {
-      if (!signal.aborted) { setSession({ available: true, account: result.account }); setMessage(kind === 'save' ? 'Progress saved to cloud.' : 'Cloud progress restored and saved locally.'); setConfirm(null); attempt.current = null; setRetry(null) }
+      if (!signal.aborted) { updateAccount(result.account); setMessage(kind === 'save' ? 'Progress saved to cloud.' : 'Cloud progress restored and saved locally.'); setConfirm(null); attempt.current = null; setRetry(null) }
     })
   }
   if (!session) return <section className="cloud-panel"><p>Checking Cloud Save…</p></section>
@@ -66,12 +67,12 @@ export function CloudPanel({ view }: { view: View }) {
   const disabled = busy || view.mode !== 'active' || view.busy, cooldown = !!account && !account.ownerExempt && account.nextAllowedAt > clock
   return <section className="cloud-panel" aria-label="Cloud Progress" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
     <h2>Cloud Progress</h2>
-    {!account ? <a className="cloud-sign-in" href="/api/cloud/login">Sign in with Discord</a> : <>
+    {!account ? <><p>Sign in through Settings to use cloud progress.</p><button onClick={openSettings}>Open Settings</button></> : <>
       <p>Signed in as {account.displayName}</p><p>{account.savedAt === null ? 'No cloud save yet.' : 'Cloud saved: ' + new Date(account.savedAt).toLocaleString()}</p>
       {cooldown && <p>Cloud Save / Load available at {new Date(account.nextAllowedAt).toLocaleTimeString()}.</p>}
       <div className="cloud-actions"><button disabled={disabled || cooldown && retry !== 'save'} onClick={() => setConfirm('save')}>{retry === 'save' ? 'Retry Cloud Save' : 'Cloud Save'}</button><button disabled={disabled || !account.hasSave || cooldown && retry !== 'load'} onClick={() => setConfirm('load')}>{retry === 'load' ? 'Retry Cloud Load' : 'Cloud Load'}</button></div>
       {confirm && <div role="group" aria-label="Confirm Cloud Action"><p>{retry === confirm ? 'Retry the same cloud request? A retried save uses its original snapshot.' : confirm === 'load' ? 'Replace local progress with this cloud save? Current local checkpoints will be archived.' : 'Save current local progress to this account? The previous cloud snapshot will be kept as a backup.'}</p><button disabled={disabled} onClick={() => void run(signal => execute(confirm, signal))}>Confirm Cloud {confirm === 'save' ? 'Save' : 'Load'}</button><button disabled={busy} onClick={() => setConfirm(null)}>Cancel</button></div>}
-      <div className="cloud-actions"><button disabled={busy} onClick={() => void run(refresh)}>Refresh Cloud Status</button><button disabled={busy} onClick={() => void run(async signal => { await cloudLogout(signal); await refresh(signal); setMessage('Signed out. Local progress is unchanged.') })}>Sign Out</button></div>
+      <div className="cloud-actions"><button disabled={busy} onClick={() => void run(refresh)}>Refresh Cloud Status</button><button onClick={openSettings}>Account Settings</button></div>
     </>}
     {message && <p role="status">{message}</p>}
   </section>

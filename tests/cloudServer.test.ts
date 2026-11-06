@@ -153,7 +153,7 @@ describe('Discord authorization-code sessions', () => {
       const mockFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'ephemeral-oauth', token_type: 'Bearer' }))).mockResolvedValueOnce(new Response(JSON.stringify({ id: other, username: 'Verified', global_name: 'Verified Player' })))
       f.deps.fetch = mockFetch
       const result = await f.call('callback?state=' + state + '&code=fixture-code', undefined, { Cookie: '__Host-spinner_oauth=' + state })
-      expect(result.status).toBe(303); expect(result.headers.get('Location')).toBe(origin + '/')
+      expect(result.status).toBe(303); expect(result.headers.get('Location')).toBe(origin + '/?cloud=signed-in')
       const sessionCookie = result.headers.get('Set-Cookie')!, opaque = /__Host-spinner_session=([a-f0-9]{64})/.exec(sessionCookie)![1]
       const stored = f.sqlite.prepare('SELECT * FROM cloud_sessions WHERE token_hash=?').get(await hash(opaque))!
       expect(stored.discord_id).toBe(other); expect(stored.token_hash).not.toBe(opaque)

@@ -10,7 +10,7 @@ import { SaveRepository } from '../src/persistence/repository'
 import { cloudLoad, cloudSave, cloudSession } from '../src/services/cloudApi'
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const signal = () => new AbortController().signal
-const info = { accountId: '123456789012345678', displayName: 'Fixture', hasSave: true, revision: 1, savedAt: 1000, nextAllowedAt: 3601000, ownerExempt: false }
+const info = { accountId: '123456789012345678', displayName: 'Fixture', playerId: 2, avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', nextNameChangeAt: 0, hasSave: true, revision: 1, savedAt: 1000, nextAllowedAt: 3601000, ownerExempt: false }
 async function fixture() {
   const factory = new IDBFactory(), repo = new SaveRepository(factory)
   const local = freshState(); local.pies = local.lifetimePies = '100'

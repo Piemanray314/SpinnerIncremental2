@@ -1,5 +1,7 @@
 import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
+import { CloudAccountProvider } from './ui/CloudAccountProvider'
+import { AccountSettings } from './ui/AccountSettings'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { activeWheels } from './game/entities'
 import { buildUnlocked } from './game/progression'
@@ -31,7 +33,7 @@ const interactive = (target: EventTarget | null) => target instanceof Element &&
 function GameScreen() {
   const { formatCurrency, formatNumber } = useFormatting()
   const view = useSyncExternalStore(game.subscribe, game.getSnapshot)
-  const [screen, setScreen] = useState<Screen>('Play')
+  const [screen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
   const [selection, select] = useState<ItemSelection>(null)
   const [systemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const pointer = useRef({ x: 0, y: 0, moved: false })
@@ -43,6 +45,10 @@ function GameScreen() {
   const elapsed = game.getSpinElapsed()
   const action = game.action.bind(game)
   useEffect(() => { if (screen === 'Play' && ready) mainRef.current?.focus({ preventScroll: true }) }, [screen, ready])
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (['signed-in', 'signin-failed'].includes(url.searchParams.get('cloud') ?? '')) { url.searchParams.delete('cloud'); history.replaceState(null, '', url.pathname + url.search + url.hash) }
+  }, [])
   const openItem = (kind: 'slot' | 'wheel', id: string) => { select({ kind, id }); setScreen('Inventory') }
   return <div className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
@@ -66,7 +72,7 @@ function GameScreen() {
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <section className="screen slotcha-screen" aria-label="Slotcha" />}
         {screen === 'Glossary' && <Glossary state={state} />}
-        {screen === 'Settings' && <section className="screen"><div className="screen-heading"><h1>Settings</h1></div><article className="item-detail settings-card"><h2>Presentation</h2><label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label><p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p><label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'wheel-results', enabled: e.target.checked })} /> Show Results on Wheels</label><label className="checkbox"><input type="checkbox" checked={state.showNotifications} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'notifications', enabled: e.target.checked })} /> Show New Item Notifications</label><div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div><h2>Local Progress</h2><p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p><p>Refreshing during an accepted spin resumes its chosen outcome once. Other tabs need to take control before playing.</p><p className="small-note">Opening content, capacity values, and support level effects remain provisional.</p></article></section>}
+        {screen === 'Settings' && <section className="screen"><div className="screen-heading"><h1>Settings</h1></div><AccountSettings /><article className="item-detail settings-card"><h2>Presentation</h2><label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label><p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p><label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'wheel-results', enabled: e.target.checked })} /> Show Results on Wheels</label><label className="checkbox"><input type="checkbox" checked={state.showNotifications} disabled={view.mode !== 'active'} onChange={e => void action({ type: 'notifications', enabled: e.target.checked })} /> Show New Item Notifications</label><div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div><h2>Local Progress</h2><p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p><p>Refreshing during an accepted spin resumes its chosen outcome once. Other tabs need to take control before playing.</p><p className="small-note">Opening content, capacity values, and support level effects remain provisional.</p></article></section>}
         {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Edits and upgrades pause until this spin finishes.</p>}
       </>}
     </main>
@@ -74,11 +80,11 @@ function GameScreen() {
       {orderedCurrencies().map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
       {orderedCurrencies().map(currency => <CurrencyStat key={'lifetime-' + currency} value={{ pies: state.lifetimePies, rotations: state.lifetimeRotations }[currency]} currency={currency} lifetime />)}
       <div className="stat-line minor"><strong data-testid="completed-spins">{formatNumber(state.settled)}</strong> <span>Completed Spins</span></div>
-    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}<CloudPanel view={view} /><LocalDevPanel view={view} /></aside>
+    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}<CloudPanel view={view} openSettings={() => setScreen('Settings')} /><LocalDevPanel view={view} /></aside>
   </div>
 }
 function App() {
   const { state } = useSyncExternalStore(game.subscribe, game.getSnapshot)
-  return <FormatContext.Provider value={{ notation: NOTATIONS[state?.numberFormat ?? 'standard'] }}><GameScreen /></FormatContext.Provider>
+  return <CloudAccountProvider><FormatContext.Provider value={{ notation: NOTATIONS[state?.numberFormat ?? 'standard'] }}><GameScreen /></FormatContext.Provider></CloudAccountProvider>
 }
 export default App

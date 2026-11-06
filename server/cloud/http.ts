@@ -12,7 +12,7 @@ export function origin(env: CloudEnv): string | null {
     return u.origin === env.CLOUD_ORIGIN && (u.protocol === 'https:' || u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) ? u.origin : null
   } catch { return null }
 }
-export const configured = (env: CloudEnv) => !!(env.SPINNER_DB && origin(env) && /^\d{17,20}$/.test(env.DISCORD_CLIENT_ID ?? '') && env.DISCORD_CLIENT_SECRET && (!env.OWNER_DISCORD_ID || /^\d{17,20}$/.test(env.OWNER_DISCORD_ID)))
+export const configured = (env: CloudEnv) => !!(env.SPINNER_DB && origin(env) && /^\d{17,20}$/.test(env.DISCORD_CLIENT_ID ?? '') && env.DISCORD_CLIENT_SECRET && /^\d{17,20}$/.test(env.OWNER_DISCORD_ID ?? ''))
 export function sameOrigin(request: Request, env: CloudEnv) {
   const expected = origin(env)
   if (!expected || new URL(request.url).origin !== expected) throw new CloudError('origin', 403, 'Use the configured game address for cloud progress.')
