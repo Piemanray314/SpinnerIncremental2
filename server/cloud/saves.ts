@@ -6,11 +6,12 @@ import { validateCatalog } from '../../src/content/validation'
 import type { CloudDependencies, CloudEnv, Profile } from './types'
 import { CloudError, hash, json, readJson } from './http'
 import { profile } from './auth'
+import { NAME_CHANGE_MS } from '../../src/services/playerProfile'
 export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
 let catalogChecked = false
 const size = (s: string) => new TextEncoder().encode(s).length
 export function info(row: Profile, env: CloudEnv): CloudInfo {
-  return { accountId: row.discord_id, displayName: row.display_name, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
+  return { accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
 function snapshot(raw: unknown, stored: boolean) {
   try {
@@ -71,5 +72,6 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
     allowed(row, input, env, deps.now())
     throw new CloudError('conflict', 409, 'Cloud progress changed. Refresh cloud status before trying again.')
   }
-  return json({ account: info(updated, env), ...(loaded ? { snapshot: loaded.canonical } : {}) })
+  const latest = await profile(env, account)
+  return json({ account: info({ ...updated, player_id: latest.player_id, player_name: latest.player_name, avatar_url: latest.avatar_url, name_changed_at: latest.name_changed_at }, env), ...(loaded ? { snapshot: loaded.canonical } : {}) })
 }
