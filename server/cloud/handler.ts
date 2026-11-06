@@ -3,10 +3,13 @@ import { callback, identity, login, logout, profile } from './auth'
 import { CloudError, configured, json, sameOrigin } from './http'
 import { info, saveOrLoad } from './saves'
 import { renamePlayer } from './players'
-export async function handleCloud(request: Request, env: CloudEnv, dependencies: CloudDependencies = { fetch, now: Date.now }): Promise<Response> {
+import { cloudFailureCategory } from './diagnostics'
+export async function handleCloud(request: Request, env: CloudEnv, dependencies: CloudDependencies = { fetch: (input, init) => globalThis.fetch(input, init), now: Date.now }): Promise<Response> {
+  let action = 'unknown'
   try {
     const route = new URL(request.url).pathname.replace(/\/$/, '').slice('/api/cloud/'.length)
     if (!['session', 'login', 'callback', 'logout', 'save', 'load', 'profile'].includes(route)) return json({ error: { code: 'not_found', message: 'Unknown cloud action.' } }, 404)
+    action = route
     if (!configured(env)) return route === 'session' ? json({ available: false }) : json({ error: { code: 'unavailable', message: 'Cloud saving is not configured on this deployment.' } }, 503)
     sameOrigin(request, env)
     if (['session', 'login', 'callback'].includes(route) ? request.method !== 'GET' : request.method !== 'POST') return json({ error: { code: 'method', message: 'Unsupported cloud request method.' } }, 405)
@@ -22,7 +25,8 @@ export async function handleCloud(request: Request, env: CloudEnv, dependencies:
   } catch (error) {
     if (error instanceof CloudError) return json({ error: { code: error.code, message: error.message, ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }) } }, error.status)
     // Never log OAuth codes, cookies, tokens, snapshots, or credential values.
-    console.error('Spinner cloud request failed', error instanceof Error ? error.name : 'UnknownError')
-    return json({ error: { code: 'storage', message: 'Cloud storage is unavailable. Local progress is unchanged. Retry the same action.' } }, 503)
+    const reference = crypto.randomUUID()
+    console.error('Spinner cloud request failed', { reference, action, category: cloudFailureCategory(error) })
+    return json({ error: { code: 'storage', message: 'Cloud storage is unavailable. Local progress is unchanged. Retry the same action.', reference } }, 503)
   }
 }
