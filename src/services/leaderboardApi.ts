@@ -2,7 +2,7 @@ import { CloudRequestError } from './cloudApi'
 import { decodeLeaderboard, encodeLeaderboardTotals } from './leaderboardCodec'
 import type { LeaderboardSnapshot, LeaderboardTotals } from './leaderboardTypes'
 export interface LeaderboardReply {snapshot:LeaderboardSnapshot;nextAllowedAt?:number}
-export interface LeaderboardApi {read(signal:AbortSignal):Promise<LeaderboardReply>;submit(accountId:string,totals:LeaderboardTotals,signal:AbortSignal):Promise<LeaderboardReply>}
+export interface LeaderboardApi {read(signal:AbortSignal):Promise<LeaderboardReply>;submit(accountId:string,totals:LeaderboardTotals,signal:AbortSignal,progressEpoch?:number):Promise<LeaderboardReply>}
 async function request(signal:AbortSignal,body?:unknown):Promise<LeaderboardReply> {
   const response=await fetch('/api/cloud/leaderboards',{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),...(body?{headers:{'Content-Type':'application/json','X-Spinner-Request':'1'},body:JSON.stringify(body)}:{})})
   if(!response.headers.get('Content-Type')?.includes('application/json'))throw new CloudRequestError('unavailable','Leaderboards are available on the configured hosted game.')
@@ -17,4 +17,4 @@ async function request(signal:AbortSignal,body?:unknown):Promise<LeaderboardRepl
     return {snapshot:decodeLeaderboard(raw?.snapshot),...(raw?.nextAllowedAt===undefined?{}:{nextAllowedAt:raw.nextAllowedAt})}
   }catch{throw new CloudRequestError('protocol','Leaderboards returned invalid data. Your local progress is unchanged.')}
 }
-export const leaderboardApi:LeaderboardApi={read:signal=>request(signal),submit:(accountId,totals,signal)=>request(signal,{version:1,accountId,totals:encodeLeaderboardTotals(totals)})}
+export const leaderboardApi:LeaderboardApi={read:signal=>request(signal),submit:(accountId,totals,signal,progressEpoch=0)=>request(signal,{version:1,accountId,progressEpoch,totals:encodeLeaderboardTotals(totals)})}

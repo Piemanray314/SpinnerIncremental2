@@ -23,6 +23,8 @@ export function Slotcha({ view, elapsed, rollSlot, reduced, chooseSlot, action }
   const state = view.state!, pending = state.slotcha.pending, offer=state.slotcha.offer
   const { formatNumber, slotText, options } = useFormatting()
   const [clock,setClock]=useState({id:0,segment:0,remaining:0})
+  const [preview,setPreview]=useState({key:'',stage:3})
+  const resultKey=offer?[offer.id,offer.startedAt,offer.version===4?offer.attempt:0].join(':'):''
   // A render on navigation seeks the accepted clock; rAF updates only boundaries.
   const phase=pending?slotchaPhase(pending,elapsed()):null
   useEffect(()=>{
@@ -37,7 +39,8 @@ export function Slotcha({ view, elapsed, rollSlot, reduced, chooseSlot, action }
     frame=requestAnimationFrame(update)
     return()=>cancelAnimationFrame(frame)
   },[pending,state.slotcha.readyAt,elapsed])
-  const stage=phase?.stage??(offer?3:0),draw=pending?[pending.type,pending.quality,pending.purity,pending.base][stage]:offer?offer.base:idle
+  const stage=phase?.stage??(offer&&preview.key===resultKey?preview.stage:offer?3:0),result=pending??offer
+  const draw=result?[result.type,result.quality,result.purity,result.base][stage]:idle
   const last=offer?createRolledSlot('preview',offer):state.slots.find(slot=>slot.id===state.slotcha.lastSlotId)
   const lastKind=last && Object.entries(SLOTCHA_DEFINITIONS).find(([,id])=>id===last.definitionId)?.[0] as keyof typeof SLOTCHA_NAMES | undefined
   const labels=draw.entries.map(e=>stage===0 || !pending && !offer ? SLOTCHA_NAMES[e.value as keyof typeof SLOTCHA_NAMES] : formatNumber(e.value,EFFECT_FORMAT))
@@ -47,7 +50,7 @@ export function Slotcha({ view, elapsed, rollSlot, reduced, chooseSlot, action }
   const rerollPrice=offer?.version===4?slotchaRerollPrice(offer.attempt):null
   const disabled=view.mode!=='active'||view.busy
   return <section className="screen slotcha-screen" aria-label="Slotcha"><div className="screen-heading"><h1>Slotcha</h1></div><div className="slotcha-layout">
-    <div className="slotcha-machine"><h2>{pending ? names[stage] : offer?'Your Slot':'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={!pending || stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />}
+    <div className="slotcha-machine"><h2>{result ? names[stage] : 'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <div className="slotcha-wheel-stage"><SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />{offer&&<><button className="slotcha-preview-arrow previous" aria-label="Previous Wheel Result" disabled={stage===0} onClick={()=>setPreview({key:resultKey,stage:stage-1})}>←</button><button className="slotcha-preview-arrow next" aria-label="Next Wheel Result" disabled={stage===3} onClick={()=>setPreview({key:resultKey,stage:stage+1})}>→</button></>}</div>}
       {offer ? <div className="slotcha-choice"><button disabled={disabled} onClick={()=>chooseSlot?.('claim')}>Claim</button><button disabled={disabled||!rerollPrice||!canAfford(state,priceCosts(rerollPrice))} onClick={()=>chooseSlot?.('reroll')}>Reroll? {rerollPrice&&formatCosts(rerollPrice,options)}</button></div> : <button className="slotcha-purchase" disabled={disabled || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+formatCosts(price,options)}<GuideBadge state={state} target="slotcha:purchase" /></button>}
       {!state.slotcha.giftGranted&&<div className="slotcha-gift"><p>Your four starter slots are waiting. Make room for four slots.</p><button disabled={disabled||!slotchaGiftFits(state)} onClick={()=>action?.({type:'claim-slotcha-gift'})}>Claim Starter Slots</button></div>}
       <LocalDevPanel view={view} mode="slotcha" />

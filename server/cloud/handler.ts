@@ -1,3 +1,4 @@
+import { resetRequest } from './reset'
 import { leaderboardSnapshot, submitLeaderboard } from './leaderboards'
 import type { CloudDependencies, CloudEnv } from './types'
 import { callback, identity, login, logout, profile } from './auth'
@@ -9,8 +10,9 @@ export async function handleCloud(request: Request, env: CloudEnv, dependencies:
   let action = 'unknown'
   try {
     const route = new URL(request.url).pathname.replace(/\/$/, '').slice('/api/cloud/'.length)
-    if (!['session', 'login', 'callback', 'logout', 'save', 'load', 'profile', 'leaderboards'].includes(route)) return json({ error: { code: 'not_found', message: 'Unknown cloud action.' } }, 404)
+    if (!['session', 'login', 'callback', 'logout', 'save', 'load', 'profile', 'leaderboards', 'reset-challenge', 'reset-verify', 'reset'].includes(route)) return json({ error: { code: 'not_found', message: 'Unknown cloud action.' } }, 404)
     action = route
+    if (['reset-challenge', 'reset-verify', 'reset'].includes(route)) { sameOrigin(request, env); if (request.method !== 'POST') return json({ error: { code: 'method', message: 'Use POST for progress reset.' } }, 405); return await resetRequest(request, env, dependencies, route) }
     if (!configured(env)) return route === 'session' ? json({ available: false }) : json({ error: { code: 'unavailable', message: 'Cloud saving is not configured on this deployment.' } }, 503)
     sameOrigin(request, env)
     if (route === 'leaderboards' ? !['GET','POST'].includes(request.method) : ['session', 'login', 'callback'].includes(route) ? request.method !== 'GET' : request.method !== 'POST') return json({ error: { code: 'method', message: 'Unsupported cloud request method.' } }, 405)

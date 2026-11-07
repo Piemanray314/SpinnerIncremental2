@@ -121,7 +121,7 @@ function clientFixture(storage=new Map<string,string>()){
 describe('leaderboard browser-client lifecycle',()=>{
  it('submits initially and every 15 minutes with current totals; manual refresh submits too',async()=>{
   const f=clientFixture();f.client.start(user,true);await f.flush();expect(f.api.submit).toHaveBeenCalledTimes(1);expect(f.interval()).toBe(900000)
-  f.advance(LEADERBOARD_AUTOMATIC_MS);f.setTotals(totals('9','8','7'));f.tick();await f.flush();expect(f.api.submit).toHaveBeenLastCalledWith(user,totals('9','8','7'),expect.any(AbortSignal))
+  f.advance(LEADERBOARD_AUTOMATIC_MS);f.setTotals(totals('9','8','7'));f.tick();await f.flush();expect(f.api.submit).toHaveBeenLastCalledWith(user,totals('9','8','7'),expect.any(AbortSignal),0)
   f.advance(60000);await f.client.refresh();expect(f.api.submit).toHaveBeenCalledTimes(3);f.client.stop();expect(f.cancelled()).toBeGreaterThan(0)
  })
  it('lets signed-out viewers read and preserves refresh cooldown and data across reload/navigation',async()=>{

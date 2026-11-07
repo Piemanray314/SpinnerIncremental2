@@ -15,3 +15,5 @@ Time commits use the same revision/lock/repository path as gameplay, without cha
 First-start and counters belong to the gameplay snapshot, not Discord identity, profile name or session metadata. Explicit cloud restoration is not a time merge across devices. Future leaderboard trust, offline clock manipulation and multi-device reconciliation need an owner/server policy. The approved schema-13 reset begins measurement now; no historical active time is invented.
 
 Sources: src/game/playtime.ts, src/runtime/controller.ts, src/runtime/lifecycle.ts, src/ui/Stats.tsx, src/presentation/playtime.ts, src/runtime/cloudLoad.ts, src/persistence/codec.ts and schema.ts.
+
+Explicit pi-confirmed reset creates fresh playtime at the local Confirm/preparation timestamp and retains no previous active/total history. The validated fresh candidate is durable while server confirmation is pending; actual gameplay resumes only after local completion/recovery. See PROGRESS_RESET.md; this is an explicit reset, not an automatic migration.

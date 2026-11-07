@@ -34,3 +34,5 @@ Sources: [players.ts](../../server/cloud/players.ts), [auth.ts](../../server/clo
 ## Leaderboard publication
 
 Discord-linked profiles with a stats report may now appear in the three public lifetime lists, using current game name/Player ID/avatar rather than cloud_profiles.display_name. The reserved unlinked row and profiles without reports are excluded. Canonical avatar URLs may contain the Discord provider ID; no separate account IDs, tokens, private payloads or cooldown fields are exposed. Reported lifetime totals live in leaderboard_stats and do not alter this profile/name contract. See LEADERBOARDS.md for the full API, ranking and refresh rules.
+
+The explicitly confirmed pi reset erases gameplay/cloud saves and leaderboard stats while retaining Discord link/session, Player ID, name, avatar and name-change cooldown. progress_epoch belongs to progress lifecycle metadata, not player identity. No identity reallocation or profile deletion occurs. See PROGRESS_RESET.md.

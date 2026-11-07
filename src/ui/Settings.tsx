@@ -1,5 +1,6 @@
 import type { Action, GameState } from '../game/types'
 import { NUMBER_FORMATS } from '../content/numberFormats'
+import { ResetProgress } from './ResetProgress'
 import { AccountSettings } from './AccountSettings'
 
 export function Settings({ state, disabled, action }: { state: GameState; disabled: boolean; action(a: Action): void }) {
@@ -17,7 +18,7 @@ export function Settings({ state, disabled, action }: { state: GameState; disabl
       <h2>Local Progress</h2>
       <p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p>
       <p>Refreshing during an accepted spin resumes its chosen outcome once. Other tabs need to take control before playing.</p>
-      <p className="small-note">Opening content, capacity values, and support level effects remain provisional.</p>
+      <ResetProgress disabled={disabled} />
     </article>
   </section>
 }

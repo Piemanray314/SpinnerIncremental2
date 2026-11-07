@@ -39,17 +39,16 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section(currencyName('scraps', undefined, 'title'), 'Scraps are the next currency you unlock, and have no features yet. Be patient, bud (or pal or friend or guy or gal or person or human or individual or entity or being or creature or life form or organism or whatever you want to call yourself).'),
   ] },
   { id: 'calculations', name: 'Nerdy nerd nerd', icon: '#739db4', sections: [
-    section('Slot Effects', '(Base + Flat) × Upgrades × Modifiers. Each category expands into its actual terms. Neutral +0 and ×1 terms are omitted from the display.'),
-    section('Ordered Supports', 'Resolve the main resource, then supports in order. Addition remains inside the correct parentheses. Empty landings have no slot effect.', 'support'),
-    section('Criticals', 'Every active wheel rolls independently, including empty wheels. Each 100% chance guarantees one hit; the remainder rolls once. Their combined scaling applies after the resource chain. The starting critical is ×2; Power Wheels scales it by 1.1 per level.'),
-    section('Color Combos', 'Matching a wheel’s previous landed color adds one combo; the first color establishes the streak. Empty landings or unequipping reset it. Active reordering preserves it. Each wheel contributes (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero. All combo factors scale resource totals after criticals, while travel rotations remain separate.', 'combo'),
+    section('Spin Breakdown', 'The Spin Breakdown is found at the bottom left after each spin. The main visible terms are aggregated, but clicking any text field reveals the full calculation breakdown. Terms that do not affect the current spin value are ommited.'),
+    section('Criticals', 'Critical hits are a luck-based roll that happens on each wheel indepedently. When a critical lands, the critical multiplier (default ×2) is applied to the wheel’s total. Empty slots cannot proc crits. The critical multiplier procs for every multiple of 100% the critical chance is (if it is above 100%), with an additional chance for the remainder.'),
+    section('Color Combos', 'Combos activate when a wheel lands on the same color consecutively. Empty landings or unequipping reset it, though reordering active wheels preserves it. I dont wanna explain it, so the formula is (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero.', 'combo'),
   ] },
   { id: 'slotcha', name: 'Slotcha', icon: '#d49c94', requires: 'slotcha', sections: [
     section('Leaderboards', 'TBA', 'slotcha'),
-    section('Unlock Gift', 'TBA', 'slotcha'),
-    section('Reroll & Claim', 'TBA', 'slotcha'),
+    section('Unlock Gift', 'Congrats on unlocking Slotcha! As a bonus, you received 4 slots, 1 of each currently unlocked type.', 'slotcha'),
     section('Acquisition', 'Slotcha is the main mechanism to earn new slots! Each attempt will generate a new slot of with random parameters and will automatically be added to your inventory.'),
     section('Weights', 'Each wheel has various weights it uses. The wheel reflects these weights, and they can be changed later through upgrades (not implemented). The weights are used to determine the type, base value, quality, and purity of the slot.'),
+    section('Reroll & Claim', 'If you are unhappy with the slot you rolled, use scraps to reroll. These get more expensive every reroll however.', 'slotcha'),
   ] },
   { id: 'build', name: 'Build', icon: '#b59970', requires: 'build', sections: [
     section('Slots', 'Build a wheel by selecting a slot in your inventory, selecting a spot on the wheel, then clicking "Replace." Make sure you place the slot in the right wheel!'),

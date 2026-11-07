@@ -33,3 +33,7 @@ D1 sorts nonzero before zero, then exponent descending, normalized positive mant
 No GameState schema/amount/save-compatibility change is required. The new screen does not add a saved guide-destination enum; its unlock is derived from the existing Slotcha upgrade. The glossary receives a Slotcha-gated Leaderboards section with TBA contents for the owner.
 
 Sources: migrations/0003_leaderboard_stats.sql; server/cloud/leaderboards.ts and handler.ts; services/leaderboardTypes.ts, leaderboardCodec.ts, leaderboardApi.ts, leaderboardClient.ts; ui/useLeaderboards.ts and Leaderboards.tsx.
+
+## Confirmed progress reset lifecycle
+
+Migration 0004 adds cloud_profiles.progress_epoch and shared leaderboard_cache_epoch. Reports accept progressEpoch (omitted legacy value=0) and require it to match the account in the actual SQL write predicate, including in-flight requests. The pi-confirmed reset deletes that player’s report atomically with both cloud payloads and advances the shared cache generation; cached snapshots in other isolates are rebuilt on their next read. Current UI caches refresh normally; reset clears this browser’s public cache. Old local browser scores remain bound to their old generation after session refresh/reload; only fresh progress, a successful reset or explicit Cloud Load adopts the new generation. The client does not auto-submit an entirely fresh all-zero save, so reset does not immediately recreate a leaderboard row. No changes to exact numeric ranking or regular refresh deadlines. See PROGRESS_RESET.md.

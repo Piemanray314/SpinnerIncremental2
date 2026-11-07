@@ -85,3 +85,5 @@ Interpretation 3 freezes paidRotations, a canonical Amount copied from the valid
 - The unclaimed result and reroll receipt survive navigation/reload/Cloud Save; storage failure retains the preceding whole checkpoint. Controller busy/lock/revision handling serializes repeated buttons. Private batch simulation refuses any pending or unclaimed result and advances no normal counter.
 
 Sources: game/slotchaGift.ts, slotchaChoice.ts, slotchaPricing.ts, runtime/controller.ts and persistence/slotchaCodec.ts. Wire keys and preserving transition: SAVE_SCHEMA.md / SAVE_COMPATIBILITY.md.
+
+The unclaimed-result view stays on the frozen Base Value wheel, keeping its landed angle, table and stage palette after settlement. Bottom-left/right arrows preview the four accepted wheel results at their saved landing angles, without replaying animation or changing the candidate. End arrows disable at Slot Type/Base Value; a new attempt starts its result view at Base Value again. Preview selection is UI-only and is not saved.

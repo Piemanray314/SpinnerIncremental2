@@ -1,3 +1,4 @@
+import { rememberProgressEpoch } from '../services/progressEpoch'
 import { useEffect, useRef, useState } from 'react'
 import { game, startBrowserRuntime, stopBrowserRuntime } from '../runtime/browser'
 import { restoreFromCloud } from '../runtime/cloudLoad'
@@ -59,7 +60,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       if (result.account.accountId !== pending.input.accountId) throw new CloudRequestError('account_changed', 'The signed-in account changed. Refresh cloud status.')
       return result
     }, (state, revision, abort) => replaceCloudCheckpoint(indexedDB, state, revision, abort), signal)).then(result => {
-      if (!signal.aborted) { updateAccount(result.account); setMessage(kind === 'save' ? 'Progress saved to cloud.' : 'Cloud progress restored and saved locally.'); setConfirm(null); attempt.current = null; setRetry(null) }
+      if (!signal.aborted) { if(kind==='load'){try{rememberProgressEpoch(localStorage,result.account.accountId,result.account.progressEpoch??0)}catch{/* Optional metadata. */}} updateAccount(result.account); setMessage(kind === 'save' ? 'Progress saved to cloud.' : 'Cloud progress restored and saved locally.'); setConfirm(null); attempt.current = null; setRetry(null) }
     })
   }
   if (!session) return <section className="cloud-panel"><p>Checking Cloud Save…</p></section>
