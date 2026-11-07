@@ -505,3 +505,22 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .slotcha-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 560px); margin-inline: auto; }
 .slotcha-choice button { min-height: 54px; font-size: 1.2rem; }
 .slotcha-gift { margin-top: 12px; }
+
+.theme-leaderboards { --bg: #f1e8bd; --surface: #faf2d3; --panel: #dfcf8e; --card: #cfba69; --stroke: #8a7740; --ink: #493d20; --strong: #c4aa56; }
+.leaderboard-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.leaderboard-columns h2 { font-size: 20px; margin: 10px 0; }
+.leaderboard-columns ol { padding-left: 26px; margin: 0; }
+.leaderboard-columns li { padding: 6px 0; font-size: 16px; }
+.leaderboard-columns li img { vertical-align: middle; border-radius: 50%; margin-right: 6px; }
+.leaderboard-name { overflow-wrap: anywhere; }
+.leaderboard-columns li strong { display: block; margin-left: 36px; font-variant-numeric: tabular-nums; }
+@media (max-width: 750px) { .leaderboard-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+
+.nav-leaderboards { --tab-tint: #d9bf49; }
+.leaderboard-caption { margin: 0 0 12px; font-size: 13px; }
+.leaderboard-row { display: flex; align-items: center; gap: 6px; }
+.leaderboard-row img { flex-shrink: 0; margin: 0; }
+.leaderboard-columns li strong { margin-left: auto; font-size: 15px; overflow-wrap: anywhere; }
+
+.leaderboard-row .leaderboard-name { flex: 1; min-width: 0; }
+.leaderboard-row strong { max-width: 45%; }

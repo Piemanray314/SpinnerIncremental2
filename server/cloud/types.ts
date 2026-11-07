@@ -2,6 +2,7 @@
 export interface Statement {
   bind(...values: (string | number | null)[]): Statement
   first<T>(): Promise<T | null>
+  all<T>(): Promise<{results:T[]}>
   run(): Promise<unknown>
 }
 export interface CloudDatabase { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<unknown> }

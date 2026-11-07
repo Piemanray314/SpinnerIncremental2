@@ -45,6 +45,7 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section('Color Combos', 'Matching a wheel’s previous landed color adds one combo; the first color establishes the streak. Empty landings or unequipping reset it. Active reordering preserves it. Each wheel contributes (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero. All combo factors scale resource totals after criticals, while travel rotations remain separate.', 'combo'),
   ] },
   { id: 'slotcha', name: 'Slotcha', icon: '#d49c94', requires: 'slotcha', sections: [
+    section('Leaderboards', 'TBA', 'slotcha'),
     section('Unlock Gift', 'TBA', 'slotcha'),
     section('Reroll & Claim', 'TBA', 'slotcha'),
     section('Acquisition', 'Slotcha is the main mechanism to earn new slots! Each attempt will generate a new slot of with random parameters and will automatically be added to your inventory.'),
