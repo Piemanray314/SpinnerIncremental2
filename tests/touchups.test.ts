@@ -118,9 +118,9 @@ describe('context-specific rounding and compact explanations', () => {
     const trace = factors.reduce((left, value) => operation('multiply', [left, leaf(value, 'factor', 's1', 'pies', 'factor', 'slot', 'slot.scrumptiousScale')], 'effect', 's1', 'pies', 'pies', 'slot', 'slot.scaleStep'), base)
     expect(slotSummary(trace).equivalent).toBe(false)
   })
-  it('puts wheel navigation outside the scrollable Build content', () => {
+  it('keeps wheel navigation within the workbench', () => {
     const html = renderToStaticMarkup(createElement(BuildEditor, { state: fullBuild(), disabled: false, action: () => {}, openItem: () => {} }))
-    expect(html).toMatch(/<\/article><\/div><\/div><\/div><div class="wheel-cycle">/)
+    expect(html).toMatch(/aria-label="Wheel Workbench">.*class="wheel-cycle">.*<\/article>/)
     expect(html).toContain('Previous Active Wheel'); expect(html).toContain('Next Active Wheel')
   })
 })

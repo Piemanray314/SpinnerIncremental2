@@ -31,7 +31,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
   const displayedAngle = isEditor ? 0 : landing ? reduced ? landing.to : landing.from : wheel.angle
   return <figure className={'wheel-figure ' + (main ? 'main-wheel' : 'support-wheel') + (isEditor ? ' editor-wheel' : '')} style={{ '--wheel-color': frame.color } as CSSProperties}>
     <figcaption>{wheel.name}</figcaption>
-    <svg viewBox="0 0 300 310" role={onSelect ? 'group' : 'img'} aria-label={wheel.name + ': ' + labels.map(v => v || 'Empty').join(', ') + (pending && !isEditor ? '. Spinning.' : last ? '. Last result: ' + (last.operation === 'none' ? 'Empty.' : formatNumber(last.value, { display: 'exact' }) + '.') : '. Spin!')}>
+    <div className="wheel-stage"><svg viewBox="0 0 300 310" role={onSelect ? 'group' : 'img'} aria-label={wheel.name + ': ' + labels.map(v => v || 'Empty').join(', ') + (pending && !isEditor ? '. Spinning.' : last ? '. Last result: ' + (last.operation === 'none' ? 'Empty.' : formatNumber(last.value, { display: 'exact' }) + '.') : main ? '. Spin!' : '.')}>
       <title>{wheel.name + ': ' + wheel.slots.map(id => id === null ? 'Empty' : slotText(state, id, wheel.id, { display: 'exact' })).join(', ')}</title>
       <circle cx="150" cy="150" r="142" className="wheel-rim" />
       <g ref={rotating} style={{ transformOrigin: '150px 150px', transform: 'rotate(' + displayedAngle + 'deg)' }}>
@@ -47,9 +47,10 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
         })}
       </g>
       <circle cx="150" cy="150" r="36" className="wheel-hub" />
-      <text x="150" y="154" textAnchor="middle" className="hub-label">{isEditor ? onSelect ? 'Select' : 'Wheel' : pending ? '' : 'Spin!'}</text>
-      {last && showResult && state.showWheelResults && !isEditor && <g key={state.last!.id} className="wheel-result"><rect x="85" y="124" width="130" height="48" rx="4" /><text x="150" y={last.critical.hits ? 146 : 154} textAnchor="middle">{last.operation === 'none' ? 'Empty' : last.operation === 'multiply' ? formatMultiplier(last.value) : '+' + formatNumber(last.value, EFFECT_FORMAT)}</text>{last.critical.hits > 0 && <text x="150" y="162" textAnchor="middle" className="result-critical">{formatMultiplier(last.critical.calculation.value)} Critical</text>}</g>}
+      <text x="150" y="154" textAnchor="middle" className="hub-label">{isEditor ? onSelect ? 'Select' : 'Wheel' : pending || !main ? '' : 'Spin!'}</text>
       {!isEditor && <path d="M138 3 L162 3 L150 28 Z" className="wheel-pointer" />}
     </svg>
+      {last && showResult && state.showWheelResults && !isEditor && <div key={state.last!.id} className="wheel-result"><strong>{last.operation === 'none' ? 'Empty' : last.operation === 'multiply' ? formatMultiplier(last.value) : '+' + formatNumber(last.value, EFFECT_FORMAT)}</strong>{last.critical.hits > 0 && <small className="result-critical">{formatMultiplier(last.critical.calculation.value)} Critical</small>}</div>}
+    </div>
   </figure>
 }

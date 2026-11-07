@@ -20,12 +20,12 @@ export function BuildEditor({ state, disabled, action, openItem }: { state: Game
   const supportIndex = state.loadout.supportWheelIds.indexOf(wheel.id), selectedWheel = state.wheels.find(w => w.id === ownedWheelId)
   const canAdd = selectedWheel && wheelDefinition(selectedWheel).roles.includes('support') && !wheels.some(w => w.id === selectedWheel.id)
   const cycle = (direction: number) => { setWheelId(wheels[(wheelIndex + direction + wheels.length) % wheels.length].id); setPosition(null) }
-  return <section className="screen build-screen"><div className="build-scroll"><div className="screen-heading"><h1>Build</h1></div>
+  return <section className="screen build-screen"><div className="screen-heading"><h1>Build</h1></div>
     <ItemTabs state={state} context="Build" kind={kind} select={setKind} />
     <div className="collection-panel"><div className="split-screen build-columns">
 
       {kind === 'slot' ? <SlotList state={state} selectedId={inventoryId} onSelect={id => { setInventoryId(id); if (state.notifications.buildSlots.includes(id)) action({ type: 'seen-item', group: 'buildSlots', id }) }} notificationContext="Build" compact availableOnly /> : <WheelList state={state} selectedId={ownedWheelId} onSelect={id => { setOwnedWheelId(id); if (state.notifications.buildWheels.includes(id)) action({ type: 'seen-item', group: 'buildWheels', id }) }} notificationContext="Build" compact />}
-      <article className="wheel-workbench">
+      <article className="wheel-workbench" aria-label="Wheel Workbench">
         <div className="build-actions"><button disabled={disabled || !!problem} title={problem ?? 'Replace the loaded selection.'} onClick={() => {
           if (kind === 'slot') action({ type: 'swap', wheelId: wheel.id, position: position!, inventorySlotId: inventoryId! })
           else { action({ type: 'swap-wheel', activeWheelId: wheel.id, selectedWheelId: ownedWheelId! }); setWheelId(ownedWheelId!); setPosition(null) }
@@ -36,8 +36,8 @@ export function BuildEditor({ state, disabled, action, openItem }: { state: Game
         {kind === 'wheel' && canAdd && <button className="add-support" disabled={disabled || state.loadout.supportWheelIds.length >= supportCapacity(state.upgrades)} onClick={() => { action({ type: 'add-wheel', wheelId: selectedWheel!.id }); setWheelId(selectedWheel!.id) }}>Add Support</button>}
         <p className="support-capacity">Active Supports: {formatNumber(state.loadout.supportWheelIds.length)} / {formatNumber(supportCapacity(state.upgrades))}</p>
         {supportIndex >= 0 && <div className="support-order"><span>Support Order: {formatNumber(supportIndex + 1)}</span><button disabled={disabled || supportIndex === 0} onClick={() => action({ type: 'reorder', wheelId: wheel.id, direction: -1 })}>Move Earlier</button><button disabled={disabled || supportIndex === state.loadout.supportWheelIds.length - 1} onClick={() => action({ type: 'reorder', wheelId: wheel.id, direction: 1 })}>Move Later</button></div>}
-      </article>
-    </div></div></div>
         <div className="wheel-cycle"><button onClick={() => cycle(-1)} aria-label="Previous Active Wheel">◀ Previous</button><span>{formatNumber(wheelIndex + 1)} / {formatNumber(wheels.length)}</span><button onClick={() => cycle(1)} aria-label="Next Active Wheel">Next ▶</button></div>
+      </article>
+    </div></div>
   </section>
 }
