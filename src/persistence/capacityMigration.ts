@@ -1,5 +1,5 @@
 import { decimal } from '../game/numbers'
-import { getSlot,slotEffect,slotCapacity,wheelDefinition } from '../game/entities'
+import { getSlot,slotEffect,slotCapacity } from '../game/entities'
 import { assertNever } from '../game/errors'
 import type { GameState,WheelInstance,SlotInstance } from '../game/types'
 // Frozen consumed-capacity rule for schemas 6..10. Current state never uses it.
@@ -15,7 +15,7 @@ export function reconcileCapacity(state:GameState):GameState {
   const next=structuredClone(state)
   for(const wheel of next.wheels){
     let used=0
-    const maximum=wheelDefinition(wheel).maxCapacity
+    const maximum=wheel.definitionId==='pie-frame'?4:1
     wheel.slots=wheel.slots.map(id=>{
       if(id===null)return null
       const capacity=slotCapacity(getSlot(next,id))

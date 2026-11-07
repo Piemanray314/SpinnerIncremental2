@@ -1,3 +1,4 @@
+import { GuideBadge } from './GuideBadge'
 import {canAfford} from '../game/costs'
 import {priceCosts} from '../game/prices'
 import {slotchaPrice} from '../game/slotchaPricing'
@@ -42,7 +43,7 @@ export function Slotcha({ view, elapsed, rollSlot, reduced }: { view: View; elap
   const remaining=clock.remaining, full=state.slots.length>=256
   return <section className="screen slotcha-screen" aria-label="Slotcha"><div className="screen-heading"><h1>Slotcha</h1></div><div className="slotcha-layout">
     <div className="slotcha-machine"><h2>{pending ? names[stage] : 'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={!pending || stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />}
-      <button className="slotcha-purchase" disabled={view.mode!=='active' || view.busy || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+formatCosts(price,options)}</button>
+      <button className="slotcha-purchase" disabled={view.mode!=='active' || view.busy || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+formatCosts(price,options)}<GuideBadge state={state} target="slotcha:purchase" /></button>
       <LocalDevPanel view={view} mode="slotcha" />
     </div>
     <aside className="slotcha-details" aria-label="Slot Roll Results"><dl>{names.map((name,i)=><div key={name} className={pending && stage===i ? 'current-parameter' : ''}><dt>{name}</dt><dd data-testid={'slotcha-result-'+i}>{pending && phase!.completed<=i ? '—' : values[i]}</dd></div>)}</dl><p className="slotcha-status" role="status">{pending ? phase!.finished ? 'Saving Your Slot…' : (phase!.holding?'Landed: ':'Rolling ')+names[stage]+' ('+(stage+1)+'/4)' : last ? 'Added to Inventory: '+last.name : 'Roll a New Slot'}</p>{!pending && last && <p>{slotText(state,last.id)}</p>}<p className="slotcha-testing">First Roll Free / No Cooldown While Testing</p></aside>

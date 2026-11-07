@@ -12,6 +12,7 @@ export function Settings({ state, disabled, action }: { state: GameState; disabl
       <p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p>
       <label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={disabled} onChange={e => action({ type: 'wheel-results', enabled: e.target.checked })} /> Show Results on Wheels</label>
       <label className="checkbox"><input type="checkbox" checked={state.showNotifications} disabled={disabled} onChange={e => action({ type: 'notifications', enabled: e.target.checked })} /> Show New Item Notifications</label>
+      <label className="checkbox"><input type="checkbox" checked={state.guide.hideHighlights??false} disabled={disabled} onChange={e=>action({type:"hide-quest-highlights",enabled:e.target.checked})} /> Hide Quest Highlights</label>
       <div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={disabled} onClick={() => action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div>
       <h2>Local Progress</h2>
       <p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p>

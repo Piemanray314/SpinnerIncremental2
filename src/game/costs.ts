@@ -37,7 +37,7 @@ export function assertUpgradeHandler(id: UpgradeId): void {
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
     case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
     case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
-    case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: return
+    case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: case UPGRADE.comboGamer: case UPGRADE.strongoCombo: case UPGRADE.comboCongo: case UPGRADE.scalingCombo: return
     default: return assertNever(id, 'Upgrade behavior')
   }
 }
@@ -58,6 +58,9 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
         case 'faster': value = decimal(5).pow(level); currency = 'pies'; break
         case 'lucky': value = level === 0 ? decimal(3) : decimal(10).pow(level).div(decimal(3).pow(level - 1)); currency = 'pies'; break
         case 'power': value = decimal(100).times(decimal(10).pow(level)); currency = 'rotations'; break
+        case 'strongo': value=decimal('1e6').times(decimal(10).pow(level));currency='pies';break
+        case 'congo': value=decimal('1e12').times(decimal('2.8').pow(level));currency='pies';break
+        case 'scaling': {const x=decimal(level).plus(1);value=decimal('1e9').times(x.pow(2)).times(x.pow(x.pow(x.div(100))));currency='pies';break}
         default: return assertNever(rule, 'Price formula')
       }
       // Owner convention: formula fractions below one million are floored.

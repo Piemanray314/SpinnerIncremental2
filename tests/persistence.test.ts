@@ -1,5 +1,5 @@
 import { UPGRADE } from '../src/content/upgradeIds'
-import { fullBuild as freshState } from './fixtures/build'
+import { fullBuild as freshState , payingRandom } from './fixtures/build'
 import { encodeSave } from '../src/persistence/codec'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
@@ -22,7 +22,7 @@ describe('validated local storage and recovery', () => {
   it('round-trips a pending outcome and settles it once after refresh', async () => {
     const state = freshState()
     await repository.save(state, null)
-    const pending = acceptSpin(state, 1000, () => 0.3)
+    const pending = acceptSpin(state, 1000, payingRandom())
     await repository.save(pending, state.revision)
     repository.close()
     const reloaded = await repository.load()
@@ -61,7 +61,7 @@ describe('validated local storage and recovery', () => {
   it('offers last-good recovery without silently resetting malformed progress', async () => {
     const state = freshState()
     await repository.save(state, null)
-    const pending = acceptSpin(state, 1000, () => 0.3)
+    const pending = acceptSpin(state, 1000, payingRandom())
     await repository.save(pending, 0)
     await repository.save(settleSpin(pending, 3000), 1)
     await put('current', { version: 1, pies: 'broken' })
@@ -160,7 +160,7 @@ describe('schema and integrity diagnostics', () => {
     expect(JSON.stringify(state)).toBe(before)
   })
   it('rejects changed pending rewards, geometry and missing fields', () => {
-    const pending = acceptSpin(freshState(), 0, () => 0.3)
+    const pending = acceptSpin(freshState(), 0, payingRandom())
     const geometry = structuredClone(pending); geometry.pending!.landings[0].to = 0
     expect(() => validateSave(geometry)).toThrow()
     const trace = structuredClone(pending); trace.pending!.pies.value = '9000'

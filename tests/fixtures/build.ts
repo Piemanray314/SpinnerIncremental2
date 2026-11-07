@@ -21,3 +21,6 @@ export function fullBuild() {
   state.nextSlot = 8
   return state
 }
+
+// Select an occupied support sector explicitly now that grants include empty positions.
+export function payingRandom(sample=.3,critical=sample){let draw=0;return()=>{const i=draw++%6;return i%2?critical:i===0?sample:.05}}

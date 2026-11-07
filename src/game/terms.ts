@@ -1,5 +1,13 @@
 // Stable calculation meaning. Labels are replaceable presentation copy.
 export const TERMS = {
+  'combo.start':{category:'global',label:'Starting Combos'},
+  'combo.count':{category:'global',label:'Effective Combo Count'},
+  'combo.coefficient':{category:'global',label:'Combo Coefficient'},
+  'combo.exponent':{category:'global',label:'Combo Exponent'},
+  'combo.growth':{category:'global',label:'Combo Growth'},
+  'combo.scale':{category:'global',label:'Wheel Color Combo'},
+  'combo.step':{category:'global',label:'Combos'},
+  'global.combo':{category:'global',label:'Criticals & Combos'},
   literal: { category: 'literal', label: 'Value' },
   'slot.intrinsic': { category: 'base', label: 'Base, Quality and Level' },
   'slot.base': { category: 'base', label: 'Base' },

@@ -17,9 +17,9 @@ function levelInput(level: number, minimum: number) { if (!Number.isSafeInteger(
 export function slotPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 1)
   const b = inputs(base, quality, purity), x = decimal(level)
-  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor())
+  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor().times(decimal(10).pow(purity+quality-2)))
 }
-export function wheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
+export function previousWheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 0)
   const b = inputs(base, quality, purity), x = decimal(level)
   return amount(b.sqrt().times(x.pow(3).plus(3)).times(x.plus(100).div(100).pow(x.pow(2).times(decimal(5 + quality).div(5 + purity)))).floor().times(100))
@@ -51,4 +51,12 @@ export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply',
   const capacity = decimal(quality).times(purity).sqrt().times(logged).ceil().clamp(1, Infinity).toNumber()
   if (!Number.isSafeInteger(capacity)) throw new NumericRangeError()
   return capacity
+}
+
+// Current individual prices multiply only after the owner's existing floor/scaling.
+export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(decimal(10).pow(purity+quality-2)))}
+export function capacityBonusAtLevel(level:number):number {
+ levelInput(level,0);const result=decimal(level).plus(1).pow(2).div(4).floor().toNumber()
+ if(!Number.isSafeInteger(result))throw new NumericRangeError()
+ return result
 }

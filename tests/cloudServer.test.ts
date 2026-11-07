@@ -7,7 +7,7 @@ import { CLOUD_MAX_BYTES } from '../src/services/cloudTypes'
 import { acceptSlotcha, settleSlotcha } from '../src/game/slotcha'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
-import { encodeSave, decodeSave, decodeArchivedSave } from '../src/persistence/codec'
+import { encodeSave, decodeSave } from '../src/persistence/codec'
 import type { CloudDependencies, CloudEnv } from '../server/cloud/types'
 import type { CloudReceipt, CloudSession } from '../src/services/cloudTypes'
 import v10 from './fixtures/v10.json'
@@ -199,7 +199,7 @@ describe('approved cloud development reset boundary',()=>{
  it('refuses discarded uploads and loads without changing cooldown, then archives the old payload on an explicit current Save',async()=>{
   const f=await fixture()
   try{
-   const converted=encodeSave(decodeArchivedSave(v10.pending)),previous={...converted,version:12};Reflect.deleteProperty(previous,'guide');Reflect.deleteProperty(previous,'playtime');const raw=JSON.stringify(previous)
+   const previous=v10.pending,raw=JSON.stringify(previous)
    expect((await f.call('save',{...f.op(),snapshot:previous})).status).toBe(422)
    await f.db.prepare('UPDATE cloud_profiles SET payload=?1, cloud_revision=1 WHERE discord_id=?2').bind(raw,user).run()
    expect((await f.call('load',f.op(1))).status).toBe(409);expect(f.row().next_allowed_at).toBe(0);expect(f.row().payload).toBe(raw)

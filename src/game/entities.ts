@@ -1,10 +1,11 @@
+import { freshCombo } from './combos'
 import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
 import { SLOT_COLORS } from '../content/slotColors'
 import { TUNING } from '../content/tuning'
 import { initialAngle } from './geometry'
-import { capacityFor } from './itemMath'
+import { capacityFor,capacityBonusAtLevel } from './itemMath'
 import { effectType } from './effects'
-import { ConfigurationError, RuleRejection } from './errors'
+import { ConfigurationError, RuleRejection, NumericRangeError } from './errors'
 import type { GameState, SlotInstance, WheelInstance, ItemType, SlotEffect } from './types'
 
 export function slotDefinition(slot: Pick<SlotInstance, 'definitionId'>) {
@@ -38,7 +39,7 @@ export function createSlot(id: string, definitionId: string): SlotInstance {
 }
 export function createWheel(id: string, definitionId: string): WheelInstance {
   const definition = wheelDefinition({ definitionId })
-  return { id, definitionId, name: definition.name, level: 0, quality: 1, purity: 1, priceRevision: 'wheel-3', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
+  return { combo:freshCombo(), id, definitionId, name: definition.name, level: 0, quality: 1, purity: 1, priceRevision: 'wheel-4', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
 }
 export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPerTier
 export const slotAtMax = (slot: SlotInstance) => slot.level >= maxSlotLevel(slot)
@@ -59,7 +60,7 @@ export function replacementProblem(state: GameState, wheel: WheelInstance, posit
   if (!definition.compatibleTypes.includes(slotType(slot))) return 'This slot does not fit this wheel.'
   const previousId = wheel.slots[position]
   const previousCost = previousId === null ? 0 : slotCapacity(getSlot(state, previousId))
-  if (usedCapacity(state, wheel) - previousCost + slotCapacity(slot) > definition.maxCapacity) return 'This replacement would exceed wheel capacity.'
+  if (usedCapacity(state, wheel) - previousCost + slotCapacity(slot) > wheelCapacity(wheel)) return 'This replacement would exceed wheel capacity.'
   return null
 }
 export function wheelSwapProblem(state: GameState, activeId: string, selectedId: string) {
@@ -74,3 +75,5 @@ export function wheelSwapProblem(state: GameState, activeId: string, selectedId:
 }
 
 export const slotColor = (slot: SlotInstance) => SLOT_COLORS[slot.color]
+
+export function wheelCapacity(wheel:WheelInstance):number{const total=wheelDefinition(wheel).maxCapacity+capacityBonusAtLevel(wheel.level);if(!Number.isSafeInteger(total))throw new NumericRangeError();return total}

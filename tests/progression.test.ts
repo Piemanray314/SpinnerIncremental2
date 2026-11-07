@@ -30,7 +30,7 @@ describe('support unlock progression', () => {
     expect(next.pies).toBe('0'); expect(next.lifetimePies).toBe('100')
     expect(buildUnlocked(next)).toBe(true); expect(supportCapacity(next.upgrades)).toBe(1)
     expect(next.wheels).toHaveLength(2); expect(next.slots).toHaveLength(6)
-    expect(next.wheels[1].slots).toEqual(['s6']); expect(next.inventory).toEqual(['s5'])
+    expect(next.wheels[1].slots).toEqual(['s6',null,null,null,null]); expect(next.inventory).toEqual(['s5'])
     expect(next.loadout.supportWheelIds).toEqual([])
     expect(() => transact(next, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })).toThrow('Maximum')
     const equipped = transact(next, { type: 'add-wheel', wheelId: next.wheels[1].id })
@@ -53,9 +53,9 @@ describe('support unlock progression', () => {
     s.slots.push(createSlot('s6', 'pie1')); s.inventory.push('s6'); s.nextSlot = 7
     expect(s.inventory).toContain('s6')
     s = transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
-    expect(s.wheels[1].slots).toEqual(['s7'])
+    expect(s.wheels[1].slots).toEqual(['s7',null,null,null,null])
     s = transact(s, { type: 'buy-global', upgradeId: UPGRADE.multipliers, mode: 1 })
-    expect(s.wheels[2].slots).toEqual(['s8'])
+    expect(s.wheels[2].slots).toEqual(['s8',null,null,null,null,null])
     expect(s.nextSlot).toBe(9); expect(validateSave(s)).toEqual(s)
   })
   it('does not charge or grant anything on insufficient funds or owned-item limits', () => {

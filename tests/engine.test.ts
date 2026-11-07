@@ -1,7 +1,7 @@
 import { UPGRADE } from '../src/content/upgradeIds'
 import { expression } from '../src/presentation/calculations'
 import { formatNumber } from '../src/presentation/numbers'
-import { fullBuild as freshState } from './fixtures/build'
+import { fullBuild as freshState , payingRandom } from './fixtures/build'
 import { describe, expect, it, vi } from 'vitest'
 import { acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { amount, decimal, isAmount, plus } from '../src/game/numbers'
@@ -11,7 +11,7 @@ import * as costs from '../src/game/costs'
 import { validateSave } from '../src/persistence/schema'
 import { freshUpgrades } from '../src/content/upgrades'
 
-const spin = (sample = 0.3) => settleSpin(acceptSpin(freshState(), 1000, () => sample), 3000)
+const spin = (sample = 0.3) => settleSpin(acceptSpin(freshState(), 1000, payingRandom(sample)), 3000)
 function rich() {
   const s = freshState()
   s.pies = s.lifetimePies = '1e+100'
@@ -25,11 +25,11 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(slotValue(s, 's2', 'main')).toBe('6')
     expect(s.inventory).toEqual(['s5'])
     expect(s.wheels.map(w => w.level)).toEqual([1, 1, 1])
-    expect(Object.values(s.upgrades).slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0])
+    expect([UPGRADE.tastyPies,UPGRADE.scrumptiousPies,UPGRADE.economicBoom,UPGRADE.fasterWheels,UPGRADE.luckyWheels,UPGRADE.powerWheels].map(id=>s.upgrades[id])).toEqual([0, 0, 0, 0, 0, 0])
     expect(validateSave(s)).toEqual(s)
   })
   it('rejects overlapping spins and never awards early or twice', () => {
-    const pending = acceptSpin(freshState(), 1000, () => 0.3)
+    const pending = acceptSpin(freshState(), 1000, payingRandom())
     expect(() => acceptSpin(pending, 9000, () => 0)).toThrow('already running')
     expect(settleSpin(pending, 2999.999)).toBe(pending)
     const done = settleSpin(pending, 3000)
@@ -39,7 +39,7 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(done.settled).toBe(1)
   })
   it('snapshots outcomes while permitting upgrades and blocking active loadout changes', () => {
-    const state = acceptSpin(rich(), 1000, () => 0.3), before = JSON.stringify(state)
+    const state = acceptSpin(rich(), 1000, payingRandom()), before = JSON.stringify(state)
     for (const action of [{ type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'upgrade-wheel', wheelId: 'main' }, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'remove-wheel', wheelId: 'add' }] as const) {if(action.type==='remove-wheel')expect(()=>transact(state,action)).toThrow('Finish the spin');else expect(transact(state,action).pending).toEqual(state.pending)}
     expect(JSON.stringify(state)).toBe(before)
     const setting = transact(state, { type: 'wheel-results', enabled: false })
@@ -49,15 +49,15 @@ describe('atomic gameplay and independent bonuses', () => {
   it('pays rotations from exact actual travel, independent of criticals', () => {
     const done = spin(), travel = done.last!.landings.reduce((n, l) => n.plus(l.travel), decimal(0))
     expect(done.rotations).toBe(amount(travel.div(360)))
-    expect(done.rotations).toBe('10.225')
+    expect(done.rotations).toBe('9.908333333333333333333333333333333333333')
     expect(done.last!.landings[0].travel).toBe(1377)
-    const critical = acceptSpin(freshState(), 0, (() => { let i = 0; return () => i++ % 2 ? 0 : 0.3 })())
+    const critical = acceptSpin(freshState(), 0, payingRandom(.3,0))
     expect(settleSpin(critical, 3000).rotations).toBe(done.rotations)
-    expect(settleSpin(critical, 3000).pies).toBe('849.1392')
+    expect(settleSpin(critical, 3000).pies).toBe('251.5968')
   })
   it('applies supports in loadout order', () => {
     const reordered = transact(freshState(), { type: 'reorder', wheelId: 'multiply', direction: -1 })
-    const done = settleSpin(acceptSpin(reordered, 0, () => 0.3), 3000)
+    const done = settleSpin(acceptSpin(reordered, 0, payingRandom()), 3000)
     expect(spin().pies).toBe('31.4496')
     expect(done.pies).toBe('23.52')
     expect(done.rotations).toBe(spin().rotations)
@@ -120,7 +120,7 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(() => acceptSpin(freshState(), 0, () => calls++ === 0 ? 0.3 : NaN)).toThrow('Random')
   })
   it('checks wheel snapshots, critical metadata and payout trees before settlement', () => {
-    const pending = acceptSpin(freshState(), 0, () => 0.3)
+    const pending = acceptSpin(freshState(), 0, payingRandom())
     const badTrace = structuredClone(pending); badTrace.pending!.pies.value = '100'
     expect(() => settleSpin(badTrace, 3000)).toThrow('REWARD_TRACE')
     const badSlot = structuredClone(pending); badSlot.pending!.landings[0].value = '100'
@@ -198,18 +198,18 @@ describe('critical probabilities and spin duration', () => {
   it.each([[0, 0, 0], [1, 0.009, 1], [1, 0.01, 0], [100, 0.999, 1], [250, 0.499, 3], [250, 0.5, 2], [300, 0.9, 3]])('resolves %s%% at roll %s into %s hits', (level, roll, hits) => {
     const result = criticalCalculation('wheel', level, freshUpgrades(), roll)
     expect(result.hits).toBe(hits)
-    expect(result.calculation.value).toBe(amount(decimal(3).pow(hits)))
+    expect(result.calculation.value).toBe(amount(decimal(2).pow(hits)))
   })
   it('adds wheel and Lucky chance, compounds Power and stacks independent wheel factors', () => {
     const upgrades = { ...freshUpgrades(), [UPGRADE.luckyWheels]: 50, [UPGRADE.powerWheels]: 2 }
     const critical = criticalCalculation('w', 100, upgrades, 0.49)
     expect(critical.chance).toBe(150); expect(critical.hits).toBe(2)
-    expect(critical.calculation.value).toBe('13.1769')
+    expect(critical.calculation.value).toBe('5.8564')
     const s = freshState(); s.upgrades = upgrades
-    const pending = acceptSpin(s, 0, () => 0.3)
+    const pending = acceptSpin(s, 0, payingRandom())
     const done = settleSpin(pending, 3000)
-    expect(done.last!.globalMultiplier.value).toBe('47.832147')
-    expect(done.pies).toBe('1504.3018902912')
+    expect(done.last!.globalMultiplier.value).toBe('14.172488')
+    expect(done.pies).toBe('445.7190786048')
   })
   it('reaches the one-second floor first at Level 22 and snapshots duration', () => {
     const u = freshUpgrades()
@@ -217,7 +217,7 @@ describe('critical probabilities and spin duration', () => {
     u[UPGRADE.fasterWheels] = 21; expect(spinDuration(u)).toBeGreaterThan(1000)
     u[UPGRADE.fasterWheels] = 22; expect(spinDuration(u)).toBe(1000)
     const s = rich(); s.upgrades[UPGRADE.fasterWheels] = 22
-    expect(acceptSpin(s, 0, () => 0.3).pending!.durationMs).toBe(1000)
+    expect(acceptSpin(s, 0, payingRandom()).pending!.durationMs).toBe(1000)
   })
 })
 describe('large amounts and display', () => {
@@ -233,6 +233,6 @@ describe('large amounts and display', () => {
     expect(formatNumber('999999.6')).toBe('1.00e+6')
     expect(formatNumber('1234567')).toBe('1.23e+6')
     expect(formatNumber('123456789e+1000')).toBe('1.23e+1008')
-    expect(spin().rotations).toBe('10.225')
+    expect(spin().rotations).toBe('9.908333333333333333333333333333333333333')
   })
 })

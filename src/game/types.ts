@@ -1,3 +1,5 @@
+import type { SpinResultMode } from './spinResults'
+import type { GuideDestination } from './guideHints'
 import type { Playtime } from './playtime'
 import type { UpgradeId } from '../content/upgradeIds'
 import type { NumberFormat } from '../content/numberFormats'
@@ -25,7 +27,10 @@ export type WheelDefinition = Readonly<{
   roles: readonly ('main' | 'support')[]; defaultCurrency: Currency
 }>
 export interface SlotInstance { id: string; definitionId: string; name: string; level: number; tier: number; baseValue: Amount; quality: number; purity: number; color: SlotColor }
-export interface WheelInstance { id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' }
+export interface WheelCombo {color:SlotColor|null;count:number}
+export interface ComboInputs {unlocked:boolean;strongo:number;congo:number;scaling:number}
+export interface ComboResult {previous:WheelCombo;color:SlotColor|null;count:number;calculation:Trace}
+export interface WheelInstance {combo:WheelCombo; id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' | 'wheel-4' }
 export interface Loadout { mainWheelId: string; supportWheelIds: string[] }
 export { UPGRADE_IDS } from '../content/upgradeIds'
 export type { UpgradeId } from '../content/upgradeIds'
@@ -55,26 +60,32 @@ export interface Landing {
   slotQuality?: number; slotPurity?: number; wheelQuality?: number; wheelPurity?: number; wheelType?: ItemType
   index: number; from: number; travel: number; to: number
   operation: EffectKind | 'none'; currency: Currency; base: Amount; value: Amount
+  slotColor?:SlotColor|null;combo?:ComboResult
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7; mainCurrency: Currency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8; comboUpgrades?:ComboInputs; mainCurrency: Currency
   upgrades: SpinUpgrades; landings: Landing[]; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 13; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 14; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
-  guide:{step:number;welcomeDismissed:boolean}; playtime:Playtime
+  guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
   slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
-  hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
+  spinResultsMode?:SpinResultMode; hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
 export type Action =
   | { type:'dismiss-welcome' }
+  | { type:'spin-results'; mode:SpinResultMode }
+  | { type:'seen-upgrade'; upgradeId:UpgradeId }
+  | { type:'seen-quest'; step:number }
+  | { type:'hide-quest-highlights'; enabled:boolean }
+  | { type:'seen-guide'; targets:readonly GuideDestination[] }
   | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }

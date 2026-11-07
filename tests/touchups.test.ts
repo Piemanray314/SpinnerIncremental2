@@ -18,7 +18,7 @@ import { WheelView } from '../src/ui/WheelView'
 import { PurchaseButton } from '../src/ui/Purchase'
 import { CurrencyStat } from '../src/ui/CurrencyStats'
 import { quotePurchase } from '../src/game/costs'
-import { fullBuild } from './fixtures/build'
+import { fullBuild , payingRandom } from './fixtures/build'
 import v7 from './fixtures/v7.json'
 
 describe('approved notation modes', () => {
@@ -78,10 +78,10 @@ describe('context-specific rounding and compact explanations', () => {
     expect(formatCurrency('1.4', 'pies', rewardOptions('1.4'))).toBe('1 pie')
     expect(formatCurrency('1.5', 'rotations', rewardOptions('1.5'))).toBe('2 rotations')
     expect(formatNumber('0.12345678', rewardOptions('0.12345678'))).toBe('0.123457')
-    const spin = acceptSpin(fullBuild(), 0, () => 0.3).pending!
+    const spin = acceptSpin(fullBuild(), 0, payingRandom()).pending!
     const html = renderToStaticMarkup(createElement(Breakdown, { spin }))
     expect(html).toContain('10 rotations</strong>')
-    expect(html).toContain('10.225') // source value remains accessible
+    expect(html).toContain('9.908333333333333333333333333333333333333') // source value remains accessible
   })
   it('rounds Play sector labels from 100, leaving editor previews precise', () => {
     expect(formatNumber('99.1234', wheelLabelOptions('99.1234'))).toBe('99.123')
@@ -97,7 +97,7 @@ describe('context-specific rounding and compact explanations', () => {
   it('aggregates eligible factors and flat subtrees with all original terms in details', () => {
     const s = fullBuild(); s.slots[1].level = 6
     s.upgrades[UPGRADE.tastyPies] = 3; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.economicBoom] = 2
-    const spin = acceptSpin(s, 0, () => 0.3).pending!, before = structuredClone(spin)
+    const spin = acceptSpin(s, 0, payingRandom()).pending!, before = structuredClone(spin)
     const summary = slotSummary(spin.landings[0].calculation)
     expect(summary).toMatchObject({ base: { value: '21' }, scale: '5.6', equivalent: true })
     expect(summary.factors.map(t => t.value)).toEqual(['2', '1.4', '2'])
@@ -110,7 +110,7 @@ describe('context-specific rounding and compact explanations', () => {
     rename(spin.landings[0].calculation)
     expect(slotSummary(spin.landings[0].calculation).scale).toBe('5.6')
     s.loadout.supportWheelIds.reverse()
-    expect(acceptSpin(s, 0, () => 0.3).pending!.pies.value).toBe('398.496') // 117.6 ×3.36 +3.36
+    expect(acceptSpin(s, 0, payingRandom()).pending!.pies.value).toBe('398.496') // 117.6 ×3.36 +3.36
   })
   it('falls back when Decimal regrouping would change the accepted effect', () => {
     const base = leaf('1.23456789012345678901234567890123456789', 'base', 's1')
@@ -127,7 +127,7 @@ describe('context-specific rounding and compact explanations', () => {
 
 describe('saved display preference compatibility', () => {
   it('defaults missing schema-7 preference without a reset and round-trips every supported choice', () => {
-    const s = acceptSpin(freshState(), 100, () => 0.3)
+    const s = acceptSpin(freshState(), 100, payingRandom())
     const old = structuredClone(v7.fresh) as unknown as Record<string, unknown>; delete old.numberFormat
     expect(decodeSave(old)).toEqual(decodeSave(v7.fresh))
     const missingCurrent = encodeSave(s) as unknown as Record<string, unknown>; delete missingCurrent.numberFormat
