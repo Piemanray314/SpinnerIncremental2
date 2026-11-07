@@ -27,7 +27,7 @@ describe('Inventory upgrade quotes and effect previews', () => {
     expect(state).toEqual(before)
   })
   it('shows the cumulative max wheel price, exponential effect and critical chance matching the bought levels', () => {
-    const state = freshState(); state.rotations = state.lifetimeRotations = '700'
+    const state = freshState(); state.guide.step = 10; state.rotations = state.lifetimeRotations = '700'
     const before = encodeSave(state)
     const html = renderToStaticMarkup(<Inventory state={state} disabled={false} action={() => {}} selection={{ kind: 'wheel', id: 'main' }} select={() => {}} />)
     expect(text(html)).toContain('Buy 1300 rotationsLevel 0 → 1×1 → ×2 to All Eligible SlotsCritical Chance: 0% → 1%')

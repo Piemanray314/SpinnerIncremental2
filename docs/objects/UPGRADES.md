@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 12 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 13 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -66,3 +66,5 @@ Sources: [upgrades.ts](../../src/content/upgrades.ts), [types.ts](../../src/game
 Hide Maxed is a saved presentation preference (GameState.hideMaxed), default true for new and earlier saves. It survives navigation/reload and is independent of purchased levels, spending and price migrations. Quality/purity and new individual formulas do not change global prices or reset policy; slot/wheel contracts and FORMULAS.md own that separate progression.
 
 Scraps is registered as a third cost/spending/refund currency in schema 12. No current upgrade price changes or uses it. Shared quotes/payments and actual-spending serialization include it; older s-coded maps are refused. Scrapping a granted item does not reset the granting upgrade, refund payments or allow repurchase. Grant-reset retention decisions remain required.
+
+UpgradeDefinition.visibility is optional readonly {minGuideStep}, integer 0..10. Default means no guide condition. UI and purchase dispatch share the predicate; prerequisites are separate. Current Slots visibility: Tasty 2, other Slots 3; Wheels: Another one? 6, others 7. Wheels categories appear at guide step 6. Another one? now costs 100 pies. The owner approved resetting all pre-13 development gameplay rather than refunding/resetting this grant upgrade in place. Released global refund/retention policy remains unchanged. Levels/global purchases and individual upgrades are allowed during accepted Play; their effects apply to later spins.

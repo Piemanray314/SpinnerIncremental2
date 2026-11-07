@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 7, 2026 / state schema 12 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
+Current rules: November 7, 2026 / state schema 13 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -34,7 +34,7 @@ Resource effect = (V_r + applicable Tasty Pies flat) × Scrumptious Pies × Econ
 | Support wheel scaling | 1.4^Lw, including multiplier magnitude |
 | Unspecified modifier level scaling | 1 in isolated previews; playable modifier handlers require owner rules |
 
-A base-2 support slot at Level 1 / q=1 has intrinsic magnitude 2.4; on a Level 1 support wheel this is 3.36. Purity affects prices/capacity, not intrinsic production. No global flat boost is defined.
+A base-2 addition slot at Level 1 / q=1 has intrinsic magnitude 2.4; on a Level 1 support wheel this is 3.36. The first multiplier now has base 1.5, intrinsic 1.8 and Level-1 wheel magnitude 2.52. Purity affects prices/capacity, not intrinsic production. No global flat boost is defined.
 
 Derived capacity is independent of current level; log means **log10**:
 
@@ -44,7 +44,7 @@ Derived capacity is independent of current level; log means **log10**:
 | Addition C_a | ceil(sqrt(q×p) × L), L = 1 if b ≤ 2, otherwise max(1, floor(2×log10(b−2))) |
 | Multiplication C_m | ceil(sqrt(q×p) × L), L = 1 if b ≤ 2, otherwise max(1, floor(4×log10(b−2))) |
 
-Current bases 1/3/2/2 at q=p=1 consume 1 each. Clamp the entire floored logarithmic term to at least 1 before multiplying by sqrt(q×p), then ceil. Thus even b=0.1 or support b≤2 costs ceil(sqrt(q×p)); q=4,p=9 costs 6. The approved schema-11 transition returns overflow slots to inventory in position order; accepted rewards stay frozen. Schemas 6..10 are first validated against their frozen old consumed-capacity rule (final clamp only, support b≤2 capacity 1). All slots occupy one position. Modifier capacity remains undefined and fails configuration validation until designed.
+Current bases 1/3/2/2 at q=p=1 consume 1 each. Clamp the entire floored logarithmic term to at least 1 before multiplying by sqrt(q×p), then ceil. Thus even b=0.1 or support b≤2 costs ceil(sqrt(q×p)); q=4,p=9 costs 6. The approved schema-11 transition returns overflow slots to inventory in position order; accepted rewards stay frozen. Historical archive schemas 6..10 are first validated against their frozen old consumed-capacity rule (final clamp only, support b≤2 capacity 1). All slots occupy one position. Modifier capacity remains undefined and fails configuration validation until designed.
 
 Retained formats 5/6 use their frozen original arithmetic: resource base + (Ls−1) + Tasty flat, support base × (1+0.1×(Ls−1)), then original type factors and 2^Lw for all wheels. They are used only for already accepted spins, never new actions.
 
@@ -77,8 +77,8 @@ Supports do not scale physical rotations. Different additive and multiplicative 
 
 Fresh Level 0 noncritical main-only 3-pie example: 3 × 1 = 3 pies.
 Current paid Level 1 main/support examples (slot levels 1, q=p=1):
-Addition then multiplication: (3 × 2 + 2.4 × 1.4) × (2.4 × 1.4) = 31.4496 pies.
-Reversed supports: (3 × 2) × (2.4 × 1.4) + 2.4 × 1.4 = 23.52 pies.
+Addition then multiplication: (3 × 2 + 2.4 × 1.4) × (1.8 × 1.4) = 23.5872 pies.
+Reversed supports: (3 × 2) × (1.8 × 1.4) + 2.4 × 1.4 = 18.48 pies. Isolated base-2 multiplier fixtures retain the prior 31.4496/23.52 examples; they are not the current grant.
 Retained format-5/6 accepted examples remain 40 and 28 pies respectively, without recomputation under format 7.
 
 Source: [calculationV1.ts](../src/game/calculationV1.ts) / [current trace wrapper](../src/game/trace.ts), [engine.ts](../src/game/engine.ts).
@@ -110,7 +110,7 @@ Prices are per consecutive level, not cumulative totals. Formula x is the curren
 
 | Upgrade | Maximum | Next-Level Price |
 | --- | --- | --- |
-| Another one? | 1 | 25 pies |
+| Another one? | 1 | 100 pies |
 | Multipliers! | 1 | 150 pies; requires Another one? |
 | Additional Wheel Slot | 4 | 10^9, 10^40, 10^1000, 10^150000 pies; requires Multipliers! |
 | Tasty Pies | 3 | 5, 50, 250 pies |
@@ -221,15 +221,15 @@ Schema 9 preserves existing progress and assigns quality/purity 1 and Hide Maxed
 - Type weights: Pies 5, Rotations 1, Addition 3, Multiplier 2. P(type) = weight / 11. Weighted sector [start,end) = [360×priorWeight/totalWeight, 360×cumulativeWeight/totalWeight). Select from one uniform continuous angle; three full clockwise turns plus landing correction, with geometry checked against the selected sector. Slotcha travel does not earn rotations.
 - Available quality and purity maxima are independently 5. For maximum N, entry i=1..N has weight 2^(N−i), so P(i)=2^(N−i)/(2^N−1). At N=5 weights are 16/8/4/2/1; the highest has weight 1. Separate copied tables permit later independent quality/purity upgrades; no such upgrades exist yet. Interpretation guard N≤20.
 - Uniform base tables (10 entries, each weight 1): Pies b=1+i; Rotations b=0.1+0.1i; Addition b=0.5+0.5i; Multiplier b=1.6+0.1i; i=0..9. Construct using Decimal, never accumulated native fractions. Each conditional P(base)=1/10. Rolls use independent random samples.
-- New Slotcha interpretation 2: four stages ×(3000 ms spin +1000 ms landing hold) =16000 ms total. For t=max(0,acceptedElapsed), stage=min(3,floor(t/4000)), start=4000×stage, completed=min(4,floor((t+1000)/4000)); holding iff t−start≥3000. Reveal at each landing, hold the landed wheel for one second, then advance; final hold precedes the atomic grant. Retained interpretation 1 uses 0-ms holds/12000-ms total. Faster Wheels/reduced motion do not change accepted durations.
-- Testing acquisition price =explicit { free:true }. Intended cooldown=60000 ms after the accepted sequence; current frozen cooldown=0. Next allowed time is 0 in testing, otherwise acceptedStart+4×(stageMs+pauseMs)+cooldown (pauseMs=0 for interpretation 1). An active cooldown replaces the wheel with ceil((readyAt−wallNow)/1000) remaining seconds, formatted minutes:seconds.
-- Grant exactly one individually owned slot at Level 1/Tier 1, rolled quality/purity/baseValue, unequipped. Balance/lifetimes and Play spin counters are unchanged. Both accepted/granted states save atomically; accepted=settled+1 while pending.
+- Slotcha interpretations 2/3: four stages ×(3000 ms spin +1000 ms landing hold) =16000 ms total. For t=max(0,acceptedElapsed), stage=min(3,floor(t/4000)), start=4000×stage, completed=min(4,floor((t+1000)/4000)); holding iff t−start≥3000. Reveal at each landing, hold the landed wheel for one second, then advance; final hold precedes the atomic grant. Retained interpretation 1 uses 0-ms holds/12000-ms total. Faster Wheels/reduced motion do not change accepted durations.
+- Current acquisition price: first normal accepted purchase is explicitly { free:true }; subsequent prices use the interpretation-3 curve below. Intended cooldown=60000 ms after the accepted sequence; current frozen cooldown=0. Next allowed time is 0 in testing, otherwise acceptedStart+4×(stageMs+pauseMs)+cooldown (pauseMs=0 for interpretation 1). An active cooldown replaces the wheel with ceil((readyAt−wallNow)/1000) remaining seconds, formatted minutes:seconds.
+- Grant exactly one individually owned slot at Level 1/Tier 1, rolled quality/purity/baseValue, unequipped. Settlement changes no balances/lifetimes or Play spin counters; acceptance pays the price below. Both accepted/granted states save atomically; accepted=settled+1 while pending.
 - Current owned slot baseValue replaces the old definition-only b source. Existing slots retain b=1/3/2/2 through explicit frozen schema-6..9 defaults; formulas and accepted Play format 5/6/7 are unchanged. Some new positive fractional bases make P_s floor to 0; such computed levels explicitly return {free:true}, never an implicit empty/missing price. Example b=0.1,q=p=1: current levels 1 and 2 cost 0; at level 3 the next costs 1 pie.
 - The local-only 100-result batch samples six values per slot (600 samples: four parameter draws, color and color-word choice), grants all 100 or none, and leaves lifetime earnings, Play/Slotcha counters and cooldown unchanged. Requires existing inventory/ID space; no batch action ships in the production engine.
 
 Sources: content/slotcha.ts, game/weightedWheel.ts, game/slotcha.ts, game/slotchaValidation.ts, runtime/controller.ts, ui/Slotcha.tsx. Object/state contract: [SLOTCHA.md](objects/SLOTCHA.md).
 
-### Slotcha appearance and naming (interpretation 2)
+### Slotcha appearance and naming (interpretations 2/3)
 
 After the four parameter draws, sample color with weights Red/Orange/Yellow/Green/Blue/Purple/Brown=10 each, Gray=4, White=1, Black=1 (total 76). P(color)=weight/76. Sample one of its five approved words uniformly with index=floor(5r), r∈[0,1). These cosmetic outcomes are frozen at acceptance; they add no fifth animation wheel.
 
@@ -247,3 +247,15 @@ Rating filters compare both selected values using the shared Exactly (=), At Lea
 - Private local dev editor: balance(c)=requested canonical nonnegative amount; lifetime(c)=max(oldLifetime(c), max(0,requested−creditedRefunds(c))). Other currencies, payments, refunds and accepted counters are unchanged. No production action exposes this test-fixture operation. It requires no pending spins, archives/replaces both checkpoints under the existing lock/revision/cancellation path, and changes no cloud data. Scientific inputs such as 1e1000 stay Decimal amounts.
 
 Sources: game/scrapping.ts, game/currencies.ts, game/engine.ts, presentation/currencies.ts, persistence/codec.ts and schema.ts. Currency contracts: objects/CURRENCIES.md. The balance editor implementation and tests remain Git-ignored under .local-dev/.
+
+## Opening guide, purchase access and loaded time (schema 13)
+
+Guide step is an integer 0..10 and advances in order through: completed spin; current pies ≥5; Tasty Pies level >0; current pies ≥25; any slot level >1; current pies ≥100; Another one? level >0; active supports >0; current pies ≥10000; Spinning for Slots level >0. Each satisfied step is sticky. No milestone uses formatted or lifetime amounts; no quest reward is invented. Visibility = guideStep≥optional minimum, plus existing prerequisite/unlock rules. Exact copy/unlocks: PROGRESSION_GUIDE.md.
+
+For purchased normal Slotcha count k: price(k=0)=explicit Free; for k≥1 set n=k−1 and price=1000+100×n(n+1)/2 rotations, calculated with Decimal. Sequence Free/1000/1100/1300/1600/2000. Accept once, deduct once, increment accepted purchase counter, freeze paidRotations in interpretation 3; settlement does not charge again. New paid receipt at ID i equals price(i−1). Private +100 does not advance counters or pay this curve. Accepted v3 pricing must remain frozen if a future version changes prices. Each roll still takes four ×(3000+1000)=16000 ms; testing cooldown remains 0.
+
+Playtime fields are native bounded safe-integer milliseconds, not economic Amounts. activeMs += floor(max(0,controlling monotonic time−last committed anchor)); carry fractional milliseconds between ordinary commits. totalMs=max(previousTotal, activeMs, floor(wallNow−startedAt),0). Offline time increases total only; wall rollback never reduces either counter. The controlling loaded tab counts background time; standby tabs add no active credit. Save time with actions and normally every 15000 ms of loaded time; release/pagehide/HMR attempts a final drained checkpoint before unlocking. Abrupt termination or suspended browser timers can lose unsaved active time; no offline active reconstruction. Total is also projected from first-start on display and the next commit. These clocks never award currencies or change spin timing.
+
+Duration display: floor(ms/1000), split into days/hours/minutes/seconds using 86400/3600/60, omitting zero larger units. Stats displays all lifetime currency totals, completed spins, normal rolls, owned counts and support count; right bar retains only current active currencies plus Quests. Scraps appears when its unlock is owned or its balance is positive.
+
+Sources: content/guide.ts, game/guide.ts, game/actionRules.ts, game/playtime.ts, game/slotchaPricing.ts, runtime/controller.ts, presentation/playtime.ts. Owner explicitly approved resetting pre-13 development progress rather than refunding the 25→100 pie grant-price change or transforming old owned multiplier bases. The reset creates the current zero-spending baseline; future released price revisions still follow the actual-paid global refund policy.

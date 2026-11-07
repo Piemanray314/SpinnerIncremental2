@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 12 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 13 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -22,7 +22,7 @@ Definitions, nested effect data, and trait lists are readonly in TypeScript. Sta
 | --- | --- | --- |
 | resource | type, currency, value | Adds its evaluated value to that currency. Pie defaults 1/3, rotation default 0.1; owned baseValue can be rolled independently. |
 | add | type, target, value | Adds evaluated magnitude to the target. Current base 2; target main. |
-| multiply | type, target, value | Multiplies the target total by evaluated magnitude. Current base 2; target main. |
+| multiply | type, target, value | Multiplies the target total by evaluated magnitude. Current grant base 1.5; target main. |
 | modifier | type, value | Reserved typed preview variant with no level scaling. Catalog/reward dispatch rejects it until behavior is defined and implemented; it cannot silently consume a playable landing. Ask for each new modifier's behavior. |
 
 Playable slot currency is currently pies or rotations; scraps is disposal-only. Support target is main or an explicit supported currency. “Main” follows the main landed resource, with frame default currency for an empty landing.
@@ -52,7 +52,7 @@ There is no separate mutable prestige or location field. Prestige is derived fro
 - Exactly one location: inventory reference or one wheel position, including positions on inactive owned wheels. Placement text distinguishes inactive and active wheels by instance name.
 - Replacement/removal is free, checks compatibility/capacity atomically, and preserves ID/name/level/tier/quality/purity.
 - Fresh slots: four mounted 1/3/1/3 pie slots plus one spare base-1 slot. Support unlocks grant new uniquely allocated slots mounted to newly owned inactive support wheels. The old repeatable 5-pie spare purchase is removed; the initial spare remains. Spinning for Slots unlocks four-stage Slotcha acquisition. The 256-owned-slot limit is an engineering guard.
-- Build actions and economic purchases pause during an accepted spin. Presentation settings remain changeable.
+- Individual/global upgrades may proceed during an accepted spin; accepted operands stay frozen. Active placement changes wait; inactive-wheel contents may be edited.
 
 ## Persistence and Snapshots
 
@@ -80,4 +80,6 @@ The shared Inventory/Build filter area has Sort/Direction above a 3-column ×2-r
 
 Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings. With owner approval, old supported saves are validated under their original capacity rule, then positions are scanned in order: keep each fitting slot, replace overflow references with null and append those IDs to inventory. Every owned parameter, accepted outcome and balance is retained. Current schema-11 over-capacity data is rejected, not silently repaired. See SAVE_COMPATIBILITY.md.
 
-Inventory’s bottom-right Scrap button is enabled only for an unequipped slot and outside accepted Play. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
+Inventory’s bottom-left Scrap button is enabled only for an unequipped slot and outside accepted Play. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
+
+Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheels remain unscrappable until a future earning unlock. The first unlocked multiplier now has owned base 1.5 (intrinsic 1.8 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.

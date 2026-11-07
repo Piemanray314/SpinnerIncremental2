@@ -1,6 +1,6 @@
 import type { SlotColor } from './slotColors'
 import type { WeightedEntry, SlotchaKind } from '../game/slotchaTypes'
-// Frozen cosmetic interpretation for Slotcha version 2. Preserve for accepted rolls.
+// Frozen cosmetic interpretation shared by Slotcha versions 2/3. Preserve for accepted rolls.
 export const SLOT_COLOR_WEIGHTS: readonly WeightedEntry<SlotColor>[] = Object.freeze([
   {value:'red',weight:10},{value:'orange',weight:10},{value:'yellow',weight:10},{value:'green',weight:10},{value:'blue',weight:10},{value:'purple',weight:10},{value:'brown',weight:10},{value:'gray',weight:4},{value:'white',weight:1},{value:'black',weight:1},
 ])

@@ -1,3 +1,4 @@
+import type { Playtime } from './playtime'
 import type { UpgradeId } from '../content/upgradeIds'
 import type { NumberFormat } from '../content/numberFormats'
 import type { Amount } from './numbers'
@@ -64,14 +65,16 @@ export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 12; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 13; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
+  guide:{step:number;welcomeDismissed:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
   slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
   hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
 export type Action =
+  | { type:'dismiss-welcome' }
   | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }

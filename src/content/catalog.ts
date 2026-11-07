@@ -6,7 +6,7 @@ export const SLOT_DEFINITIONS: Readonly<Record<string, SlotDefinition>> = {
   pie3: { id: 'pie3', name: 'Pie Slot', description: 'Awards pies when the pointer lands here.', color: 'white', effect: { type: 'resource', currency: 'pies', value: '3' }, traits: ['Resource', 'Pies'], levelRule: 'quality-level' },
   rotation: { id: 'rotation', name: 'Rotation Slot', description: 'Awards rotations when the pointer lands here.', color: 'gray', effect: { type: 'resource', currency: 'rotations', value: '0.1' }, traits: ['Resource', 'Rotations'], levelRule: 'quality-level' },
   add2: { id: 'add2', name: 'Addition Slot', description: 'Adds items to the main wheel’s running resource total.', color: 'green', effect: { type: 'add', target: 'main', value: '2' }, traits: ['Support', 'Add'], levelRule: 'quality-level' },
-  times2: { id: 'times2', name: 'Multiplier Slot', description: 'Multiplies the main wheel’s running resource total.', color: 'blue', effect: { type: 'multiply', target: 'main', value: '2' }, traits: ['Support', 'Multiply'], levelRule: 'quality-level' },
+  times2: { id: 'times2', name: 'Multiplier Slot', description: 'Multiplies the main wheel’s running resource total.', color: 'blue', effect: { type: 'multiply', target: 'main', value: '1.5' }, traits: ['Support', 'Multiply'], levelRule: 'quality-level' },
 }
 export const WHEEL_DEFINITIONS: Readonly<Record<string, WheelDefinition>> = {
   'pie-frame': { id: 'pie-frame', name: 'Basic Wheel', description: 'A four-position resource wheel.', color: '#b69a70', type: 'Resource', baseValue: '1', maxSlots: 4, maxCapacity: TUNING.mainCapacity, compatibleTypes: ['Resource'], roles: ['main'], defaultCurrency: 'pies' },

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
+// Pre-guide local migration assertions were replaced by guideFoundation reset coverage.
+import { describe, expect, it } from 'vitest'
 import v7 from './fixtures/v7.json'
 import { UPGRADE, UPGRADE_IDS, LEGACY_UPGRADE_MAP } from '../src/content/upgradeIds'
 import { CATALOG, validateCatalog } from '../src/content/validation'
@@ -7,10 +7,9 @@ import { UPGRADES } from '../src/content/upgrades'
 import { acceptSpin, freshState, settleSpin, transact } from '../src/game/engine'
 import { createSlot } from '../src/game/entities'
 import { amount, plus } from '../src/game/numbers'
-import { encodeAmount, decodeAmount, encodeSave, decodeSave } from '../src/persistence/codec'
+import { encodeAmount, decodeAmount, encodeSave, decodeArchivedSave as decodeSave } from '../src/persistence/codec'
 import type { UpgradeId } from '../src/game/types'
 import { fullBuild } from './fixtures/build'
-import { SaveRepository } from '../src/persistence/repository'
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
 
@@ -23,7 +22,7 @@ describe('permanent six-digit upgrade identities', () => {
       expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : '01')
     }
     expect(() => validateCatalog({ ...CATALOG, upgrades: [...UPGRADES].reverse().map(u => ({ ...u, name: 'Replaceable Copy' })) })).not.toThrow()
-    const state = freshState(); state.pies = state.lifetimePies = '5'
+    const state = freshState();state.guide.step=2; state.pies = state.lifetimePies = '5'
     expect(transact(state, { type: 'buy-global', upgradeId: '000000', mode: 1 }).upgrades['000000']).toBe(1)
     expect(() => transact(state, { type: 'buy-global', upgradeId: 'tastyPies' as UpgradeId, mode: 1 })).toThrow()
   })
@@ -48,7 +47,7 @@ describe('compact schema-8 encoding 1', () => {
   it('omits completed calculations while preserving every economic and ownership field', () => {
     const pending = acceptSpin(fullBuild(), 1000, () => 0.3)
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version: 12, encoding: 1 })
+    expect(wire).toMatchObject({ version: 13, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
@@ -88,7 +87,7 @@ describe('compact schema-8 encoding 1', () => {
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, () => 0.3))
-    for (const bad of [{ ...wire, version: 13 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    for (const bad of [{ ...wire, version: 14 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
     const future = structuredClone(wire); Object.assign(future.pending!, { v: 8 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
@@ -112,7 +111,7 @@ describe('preserved verbose schema-7 transition', () => {
       const expected = v7.owned.upgradeSpending[old as keyof typeof v7.owned.upgradeSpending]
       expect(loaded.upgradeSpending[id]).toEqual(Object.fromEntries(Object.entries(expected).map(([c, a]) => [c, amount(a.mantissa + 'e' + a.exponent)])))
     }
-    expect(loaded.revision).toBe(v7.owned.revision + 5)
+    expect(loaded.revision).toBe(v7.owned.revision + 6)
     expect(loaded.wheels.map(w => w.level)).toEqual(v7.owned.wheels.map(w => w.level))
     expect(loaded.loadout).toEqual(v7.owned.loadout); expect(loaded.creditedRefunds).toEqual({})
     expect(loaded.pies).toBe(amount(v7.owned.pies.mantissa + 'e' + v7.owned.pies.exponent))
@@ -124,43 +123,11 @@ describe('preserved verbose schema-7 transition', () => {
     expect(loaded.pending!.pies.value).toBe('80.8') // ((3+1)×2×1.2×4 + 2)×2.
     expect(loaded.pending!.rotations.value).toBe('10.182523')
     const done = settleSpin(loaded, 10000), oldDone = decodeSave(v7.completed)
-    expect({ ...done, revision: oldDone.revision, last: null }).toEqual(oldDone)
+    expect({ ...done, guide:oldDone.guide, revision: oldDone.revision, last: null }).toEqual(oldDone)
     expect(encodeSave(oldDone)).not.toHaveProperty('last')
     expect(decodeSave(encodeSave(oldDone))).toEqual(oldDone)
   })
   it('cuts representative three-wheel saves by over 90%, including pending spins', () => {
     for (const old of [v7.pending, v7.completed]) expect(bytes(encodeSave(decodeSave(old)))).toBeLessThan(bytes(old) / 10)
-  })
-  it('atomically converts mixed checkpoints, preserves originals on failure, and never repeats migration', async () => {
-    const factory = new IDBFactory(), repo = new SaveRepository(factory, 'compact-transition'); await repo.open()
-    const db = await new Promise<IDBDatabase>(resolve => { const request = factory.open('compact-transition', 1); request.onsuccess = () => resolve(request.result) })
-    const put = (key: string, value: unknown) => new Promise<void>(resolve => { const tx = db.transaction('saves', 'readwrite'); tx.objectStore('saves').put(value, key); tx.oncomplete = () => resolve() })
-    const read = (key: string) => new Promise<unknown>(resolve => { const tx = db.transaction('saves'), request = tx.objectStore('saves').get(key); tx.oncomplete = () => resolve(request.result) })
-    try {
-      const current = v7.pending, backup = encodeSave(decodeSave(v7.fresh))
-      await put('current', current); await put('backup', backup)
-      const originalPut = IDBObjectStore.prototype.put
-      const fault = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function(this: IDBObjectStore, value, key) { if (key === 'backup') throw new Error('Compact migration failure'); return originalPut.call(this, value, key) })
-      try { await expect(repo.load()).rejects.toThrow(/Compact migration failure/) } finally { fault.mockRestore() }
-      expect(await read('current')).toEqual(current); expect(await read('backup')).toEqual(backup)
-      expect(await read('pre-rules-migration')).toBeUndefined()
-      const loaded = await repo.load(); expect(loaded.kind).toBe('ready')
-      expect(await read('pre-rules-migration')).toEqual({ current, backup })
-      const compact = await read('current')
-      expect(compact).toEqual(encodeSave(decodeSave(current)))
-      expect(await read('backup')).toEqual(backup)
-      await repo.load(); expect(await read('current')).toEqual(compact)
-      await put('current', { malformed: true }); await put('backup', v7.pending)
-      expect((await repo.load()).kind).toBe('recovery'); await repo.recover()
-      const recovered = decodeSave(await read('current'))
-      expect(recovered.pending).toEqual(decodeSave(v7.pending).pending)
-      expect(await read('current')).toEqual(await read('backup'))
-      await expect(repo.recover()).rejects.toThrow(/readable again/)
-      const future = { ...encodeSave(recovered), encoding: 2 }
-      await put('backup', future)
-      expect((await repo.load()).kind).toBe('blocked')
-      await expect(repo.recover()).rejects.toThrow()
-      expect(await read('backup')).toEqual(future)
-    } finally { repo.close(); db.close() }
   })
 })

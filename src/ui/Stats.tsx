@@ -1,0 +1,15 @@
+import {useEffect,useState} from 'react'
+import type {GameState} from '../game/types'
+import type {Playtime} from '../game/playtime'
+import {orderedCurrencies,currencyName} from '../presentation/currencies'
+import {LIFETIME_KEYS} from '../game/currencies'
+import {formatPlaytime} from '../presentation/playtime'
+import {supportCapacity} from '../game/progression'
+import {useFormatting} from './useFormatting'
+export function Stats({state,getPlaytime}:{state:GameState;getPlaytime:()=>Playtime|null}){
+ const [,refresh]=useState(0),{formatCurrency,formatNumber}=useFormatting()
+ useEffect(()=>{const timer=window.setInterval(()=>refresh(n=>n+1),1000);return()=>window.clearInterval(timer)},[])
+ const time=getPlaytime()??state.playtime
+ const rows=[['Active Playtime',formatPlaytime(time.activeMs)],['Total Time',formatPlaytime(time.totalMs)],...orderedCurrencies().map(c=>['Lifetime '+currencyName(c,undefined,'title'),formatCurrency(state[LIFETIME_KEYS[c]],c)]),['Completed Spins',formatNumber(state.settled)],['Slots Rolled',formatNumber(state.slotcha.settled)],['Owned Slots',formatNumber(state.slots.length)],['Owned Wheels',formatNumber(state.wheels.length)],['Active Supports',formatNumber(state.loadout.supportWheelIds.length)+' / '+formatNumber(supportCapacity(state.upgrades))]]
+ return <section className="screen stats-screen"><div className="screen-heading"><h1>Stats</h1></div><dl className="stats-list">{rows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></section>
+}

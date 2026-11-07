@@ -1,3 +1,4 @@
+// Pre-guide local migration assertions were replaced by guideFoundation reset coverage.
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
@@ -5,7 +6,7 @@ import { intrinsicSlotValue, slotPriceAt, wheelPriceAt, capacityFor, validItemRa
 import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { createSlot, createWheel, slotCapacity } from '../src/game/entities'
 import { wheelMultiplier } from '../src/game/trace'
-import { encodeSave, decodeSave } from '../src/persistence/codec'
+import { encodeSave, decodeArchivedSave as decodeSave } from '../src/persistence/codec'
 import { SaveRepository } from '../src/persistence/repository'
 import { buildFocus } from '../src/ui/itemSelection'
 import { BuildEditor } from '../src/ui/BuildEditor'
@@ -60,7 +61,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(12); expect(state.revision).toBe(v8.pending.revision + 4)
+    expect(state.version).toBe(13); expect(state.revision).toBe(v8.pending.revision + 5)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)
@@ -132,23 +133,6 @@ async function record(factory: IDBFactory, key: string) {
   return request!.result as unknown
 }
 describe('atomic rating/preference checkpoint migration and local diagnostics', () => {
-  it('archives both schema-8 checkpoints, upgrades them together, and never repeats the transition', async () => {
-    const factory = new IDBFactory(), repository = new SaveRepository(factory, 'ratings')
-    await repository.open()
-    await records(factory, store => { store.put(v8.pending, 'current'); store.put(v8.fresh, 'backup') })
-    try {
-      const first = await repository.load()
-      expect(first).toEqual({ kind: 'ready', state: decodeSave(v8.pending) })
-      expect(await record(factory, 'pre-rules-migration')).toEqual({ current: v8.pending, backup: v8.fresh })
-      expect(await record(factory, 'current')).toEqual(encodeSave(decodeSave(v8.pending)))
-      expect(await record(factory, 'backup')).toEqual(encodeSave(decodeSave(v8.fresh)))
-      expect(await repository.load()).toEqual(first)
-      const done = settleSpin(decodeSave(await record(factory, 'current')), 99999)
-      await repository.save(done, decodeSave(v8.pending).revision)
-      expect((await repository.load())).toEqual({ kind: 'ready', state: { ...done, last: null } })
-      expect(done.pies).toBe('40')
-    } finally { repository.close() }
-  })
   it('rolls back all migration writes on storage failure, preserving both original saves', async () => {
     const factory = new IDBFactory(), repository = new SaveRepository(factory, 'ratings')
     await repository.open()
@@ -178,9 +162,9 @@ describe('atomic rating/preference checkpoint migration and local diagnostics', 
     const factory = new IDBFactory(), repository = new SaveRepository(factory, 'ratings')
     await repository.open()
     const malformed = encodeSave(freshState()); malformed.slots[0].q = 21
-    await records(factory, store => { store.put(malformed, 'current'); store.put(v8.pending, 'backup') })
+    await records(factory, store => { store.put(malformed, 'current'); store.put(encodeSave(decodeSave(v8.pending)), 'backup') })
     try {
-      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 12 } })
+      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 13 } })
       expect(await record(factory, 'current')).toEqual(malformed)
       expect(await record(factory, 'integrity-diagnostic')).toEqual({ checkId: 'ITEM_QUALITY_PURITY', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
       await repository.recover()

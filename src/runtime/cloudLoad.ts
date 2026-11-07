@@ -18,7 +18,7 @@ export async function restoreFromCloud(runtime: CloudLoadRuntime, download: () =
     const receipt = await download()
     signal.throwIfAborted()
     const candidate = decodeSave(receipt.snapshot)
-    await runtime.exclusive(() => { signal.throwIfAborted(); return write(candidate, view.state!.revision, signal) })
+    await runtime.exclusive(() => { signal.throwIfAborted(); return write(candidate, runtime.snapshot().state!.revision, signal) })
     return receipt
   } finally { if (stopped && !signal.aborted) await runtime.start() }
 }

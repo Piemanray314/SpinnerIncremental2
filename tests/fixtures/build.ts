@@ -5,7 +5,10 @@ import { createSlot, createWheel } from '../../src/game/entities'
 // Isolated pre-unlocked build for regression cases; never used by normal startup.
 export function fullBuild() {
   const state = freshState()
+  state.guide={step:10,welcomeDismissed:true}
   const add = createSlot('s6', 'add2'), multiply = createSlot('s7', 'times2')
+  // Fixed base-2 worked fixture; normal new grants use base 1.5 and have separate tests.
+  multiply.baseValue='2'
   const addWheel = createWheel('add', 'add-frame'), multiplyWheel = createWheel('multiply', 'multiply-frame')
   addWheel.slots[0] = add.id; multiplyWheel.slots[0] = multiply.id
   state.slots.push(add, multiply); state.wheels.push(addWheel, multiplyWheel)

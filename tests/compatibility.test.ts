@@ -15,7 +15,7 @@ import { fullBuild } from './fixtures/build'
 
 afterEach(() => vi.restoreAllMocks())
 const policy: RulesPolicy = { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
-function rich() { const state = freshState(); state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].lastUpgradeCost = '300'; return state }
+function rich() { const state = freshState(); state.guide.step=10; state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].lastUpgradeCost = '300'; return state }
 const buy = (s: GameState, upgradeId: UpgradeId = UPGRADE.tastyPies, mode: 1 | 'max' = 1) => transact(s, { type: 'buy-global', upgradeId, mode })
 
 describe('actual paid accounting and explicit price revisions', () => {

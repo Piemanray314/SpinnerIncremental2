@@ -1,3 +1,6 @@
+import { freshGuide, advanceGuide, upgradeVisible } from './guide'
+import { freshPlaytime } from './playtime'
+import { spinEditProblem } from './actionRules'
 import { scrapItem } from './scrapping'
 import { CURRENCIES } from './types'
 import { freshSlotcha } from './slotchaTypes'
@@ -21,9 +24,9 @@ import { amount, decimal, minus, plus } from './numbers'
 import { calculate, criticalCalculation, leaf, slotCalculation, spinDuration } from './trace'
 import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
-export function freshState(): GameState {
+export function freshState(startedAt=0): GameState {
   return {
-    version: 12, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 13, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
@@ -62,12 +65,13 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
   if (!spin || !Number.isFinite(elapsedMs) || elapsedMs < spin.durationMs) return state
   if (spin.id !== state.settled + 1 || spin.id !== state.accepted) throw new CalculationError('SPIN_SEQUENCE', 'SPIN_SEQUENCE: inconsistent pending reward.')
   validateSpinSnapshot(spin)
-  return { ...state, revision: state.revision + 1, settled: spin.id, pending: null, last: spin,
+  return advanceGuide({ ...state, revision: state.revision + 1, settled: spin.id, pending: null, last: spin,
     pies: plus(state.pies, spin.pies.value), lifetimePies: plus(state.lifetimePies, spin.pies.value),
     rotations: plus(state.rotations, spin.rotations.value), lifetimeRotations: plus(state.lifetimeRotations, spin.rotations.value),
-    wheels: state.wheels.map(w => ({ ...w, angle: spin.landings.find(l => l.wheelId === w.id)?.to ?? w.angle })) }
+    wheels: state.wheels.map(w => ({ ...w, angle: spin.landings.find(l => l.wheelId === w.id)?.to ?? w.angle })) })
 }
 export function transact(state: GameState, action: Action): GameState {
+  if(action.type==='dismiss-welcome')return {...state,revision:state.revision+1,guide:{...state.guide,welcomeDismissed:true}}
   if(action.type==='clear-notifications'){
     if(action.context!=='Inventory'&&action.context!=='Build')throw new RuleRejection('Unknown notification context.')
     return {...state,revision:state.revision+1,notifications:{...state.notifications,...Object.fromEntries(notificationGroupsFor(action.context).map(group=>[group,[]]))}}
@@ -89,7 +93,8 @@ export function transact(state: GameState, action: Action): GameState {
   }
   if (action.type === 'reduced-motion') return { ...state, revision: state.revision + 1, reducedMotion: action.enabled }
   if (action.type === 'wheel-results') return { ...state, revision: state.revision + 1, showWheelResults: action.enabled }
-  if (state.pending) throw new RuleRejection('Finish the spin before changing your build or buying upgrades.')
+  const editProblem=spinEditProblem(state,action)
+  if(editProblem)throw new RuleRejection(editProblem)
   if (['swap', 'remove-slot', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(action.type) && !buildUnlocked(state)) throw new RuleRejection('Unlock Build with Another one? first.')
   const next = structuredClone(state)
   const pay = (costs: Costs, free = false) => {
@@ -129,6 +134,7 @@ export function transact(state: GameState, action: Action): GameState {
     case 'buy-global': {
       const definition = UPGRADES.find(u => u.id === action.upgradeId)
       if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade.')
+      if(!upgradeVisible(next,definition))throw new RuleRejection('This upgrade is not unlocked yet.')
       if (definition.requires && next.upgrades[definition.requires] === 0) throw new RuleRejection('Unlock the previous support upgrade first.')
       const quote = quotePurchase(next, next.upgrades[action.upgradeId], definition.maxLevel, action.mode, level => globalCost(action.upgradeId, level))
       const beforePayment = { pies: next.pies, rotations: next.rotations, scraps: next.scraps }
@@ -199,5 +205,5 @@ export function transact(state: GameState, action: Action): GameState {
   next.revision++
   for(const currency of CURRENCIES)amount(next[currency])
   if (next.wheels.some(w => decimal(w.lastUpgradeCost).gt(next.lifetimeRotations))) throw new CalculationError('WHEEL_LEVEL_COST', 'WHEEL_LEVEL_COST: purchased level exceeds lifetime rotations.')
-  return next
+  return advanceGuide(next)
 }

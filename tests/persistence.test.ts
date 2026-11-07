@@ -48,7 +48,7 @@ describe('validated local storage and recovery', () => {
     expect(loaded.kind === 'ready' && loaded.state?.revision).toBe(1)
   })
   it('persists a one-time support grant without granting or charging again on reload', async () => {
-    const state = lockedState(); state.pies = state.lifetimePies = '25'
+    const state = lockedState();state.guide.step=6; state.pies = state.lifetimePies = '100'
     await repository.save(state, null)
     const unlocked = transact(state, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
     await repository.save(unlocked, state.revision); repository.close()

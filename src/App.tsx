@@ -1,3 +1,8 @@
+import { Stats } from './ui/Stats'
+import { Quests } from './ui/Quests'
+import { Welcome } from './ui/Welcome'
+import {screenUnlocked} from './game/guide'
+import type {Screen} from './game/guide'
 import { Slotcha } from './ui/Slotcha'
 import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
@@ -26,26 +31,27 @@ import { screenUnread } from './game/notifications'
 import { editsDisabled } from './ui/controlState'
 import './App.css'
 
-type Screen = 'Play' | 'Upgrades' | 'Inventory' | 'Build' | 'Glossary' | 'Settings' | 'Slotcha'
-const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha', 'Glossary', 'Settings']
-const icons = ['◉', '↑', '▤', '◈', '◇', '≡', '⚙']
+const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha', 'Glossary', 'Stats', 'Settings']
+const icons = ['◉', '↑', '▤', '◈', '◇', '≡', '▥', '⚙']
 const interactive = (target: EventTarget | null) => target instanceof Element && !!target.closest('button,a,input,select,textarea,summary,[role="button"],[role="tab"],[contenteditable="true"]')
 function GameScreen() {
-  const { formatCurrency, formatNumber } = useFormatting()
+  const { formatCurrency } = useFormatting()
   const view = useSyncExternalStore(game.subscribe, game.getSnapshot)
-  const [screen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
+  const [requestedScreen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
   const [buildSelection, focusBuild] = useState<ItemSelection>(null)
   const [selection, select] = useState<ItemSelection>(null)
   const [systemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const pointer = useRef({ x: 0, y: 0, moved: false })
   const mainRef = useRef<HTMLElement>(null)
   const state = view.state, ready = !!state
-  const disabled = editsDisabled(view.mode, state?.pending)
+  const screen:Screen=state&&screenUnlocked(state,requestedScreen)?requestedScreen:'Play'
+  const welcomeOpen=!!state&&!state.guide.welcomeDismissed
+  const disabled = editsDisabled(view.mode)
   const wheels = state ? activeWheels(state) : []
   const reduced = systemReduced || !!state?.reducedMotion
   const elapsed = game.getSpinElapsed()
   const action = game.action.bind(game)
-  useEffect(() => { if (screen === 'Play' && ready) mainRef.current?.focus({ preventScroll: true }) }, [screen, ready])
+  useEffect(() => { if (screen === 'Play' && ready && !welcomeOpen) mainRef.current?.focus({ preventScroll: true }) }, [screen, ready, welcomeOpen])
   useEffect(() => {
     const url = new URL(location.href)
     if (['signed-in', 'signin-failed'].includes(url.searchParams.get('cloud') ?? '')) { url.searchParams.delete('cloud'); history.replaceState(null, '', url.pathname + url.search + url.hash) }
@@ -55,9 +61,9 @@ function GameScreen() {
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
     onPointerMoveCapture={e => { if (Math.hypot(e.clientX - pointer.current.x, e.clientY - pointer.current.y) > 8) pointer.current.moved = true }}
     onPointerCancelCapture={() => { pointer.current.moved = true }}
-    onClick={e => { if (screen === 'Play' && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
-    onKeyDown={e => { if (screen === 'Play' && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
-    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (item === 'Build' && (!state || !buildUnlocked(state)) || item === 'Slotcha' && !state?.upgrades[UPGRADE.spinningForSlots]) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { setScreen(item); if (item === 'Build') focusBuild(null); if (item === 'Slotcha' && state?.notifications.slotcha) void action({ type: 'seen-slotcha' }) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} /></button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
+    onClick={e => { if (screen === 'Play' && !welcomeOpen && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
+    onKeyDown={e => { if (screen === 'Play' && !welcomeOpen && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
+    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { setScreen(item); if (item === 'Build') focusBuild(null); if (item === 'Slotcha' && state?.notifications.slotcha) void action({ type: 'seen-slotcha' }) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} /></button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
     <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
       {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
@@ -73,15 +79,16 @@ function GameScreen() {
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <Slotcha view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} reduced={reduced} />}
         {screen === 'Glossary' && <Glossary state={state} />}
+        {screen === 'Stats' && <Stats state={state} getPlaytime={game.getPlaytime} />}
         {screen === 'Settings' && <Settings state={state} disabled={view.mode !== 'active'} action={a => void action(a)} />}
-        {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Edits and upgrades pause until this spin finishes.</p>}
+        {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Active build changes pause until this spin finishes; upgrades remain available.</p>}
       </>}
     </main>
     <aside className="right-sidebar" aria-label="Player statistics">{state ? <>
-      {orderedCurrencies().map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
-      {(['pies','rotations'] as const).map(currency => <CurrencyStat key={'lifetime-' + currency} value={{ pies: state.lifetimePies, rotations: state.lifetimeRotations }[currency]} currency={currency} lifetime />)}
-      <div className="stat-line minor"><strong data-testid="completed-spins">{formatNumber(state.settled)}</strong> <span>Completed Spins</span></div>
-    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}<CloudPanel view={view} openSettings={() => setScreen('Settings')} /><LocalDevPanel view={view} /></aside>
+      {orderedCurrencies().filter(c=>c!=='scraps'||state.upgrades[UPGRADE.spinningForSlots]>0||state.scraps!=='0').map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
+      <Quests state={state} />
+    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}{state&&screenUnlocked(state,'Settings')&&<CloudPanel view={view} openSettings={() => setScreen('Settings')} />}<LocalDevPanel view={view} /></aside>
+    {welcomeOpen&&<Welcome disabled={view.mode!=='active'||view.busy} close={()=>void action({type:'dismiss-welcome'})} />}
   </div>
 }
 function App() {

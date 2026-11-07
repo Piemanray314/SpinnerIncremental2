@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 12 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 13 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -80,4 +80,6 @@ Build uses equal-width list/workbench columns on wide content, retaining stacked
 
 Schema 11 applies the owner-approved consumed-capacity transition to old supported saves: validate the old complete build first, keep fitting slots in position order, and return overflow to inventory without changing owned stats or loadout wheel identities. Empty positions remain legal. Current frame budgets, maxSlots, wheel production/price formulas and accepted Play inputs are unchanged.
 
-Inventory’s bottom-right Scrap button consumes only inactive owned wheels, granting half the definition’s maximum capacity (not used capacity or position count). Fractional scraps are preserved. Return mounted slots unchanged to inventory, remove the wheel’s unread source IDs, and retain global grants/unlocks/payments. Active/main wheels cannot be scrapped. No individual upgrade refund or automatic replacement grant. Deleted UI selections resolve to current owned content; historical accepted snapshots are independent. See CURRENCIES.md and FORMULAS.md.
+The future wheel Scrap action consumes only inactive owned wheels, granting half the definition’s maximum capacity (not used capacity or position count). Fractional scraps are preserved. Return mounted slots unchanged to inventory, remove the wheel’s unread source IDs, and retain global grants/unlocks/payments. Active/main wheels cannot be scrapped. No individual upgrade refund or automatic replacement grant. Deleted UI selections resolve to current owned content; historical accepted snapshots are independent. See CURRENCIES.md and FORMULAS.md.
+
+Current wheel scrapping is locked: its future wheel-earning prerequisite is not implemented, so Inventory shows no wheel Scrap button and dispatch rejects it. Active wheel/slot levels can upgrade during accepted spins; active placement/loadout changes (including support order) wait. Inactive wheels’ mounted contents can change. Frozen accepted rewards/criticals/duration remain unchanged. Inventory Wheels category unlocks at guide step 6; Build follows Another one?, now 100 pies.

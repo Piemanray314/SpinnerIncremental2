@@ -22,10 +22,11 @@ export class SaveRepository {
   private name: string
   private policy: RulesPolicy
   private policyChecked = false
-  constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY) { this.factory = factory; this.name = name; this.policy = policy }
+  private now:()=>number
+  constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY, now:()=>number=()=>Date.now()) { this.now=now; this.factory = factory; this.name = name; this.policy = policy }
   private decode = (raw: unknown) => decodeSave(raw, this.policy)
   private encode = (state: GameState) => encodeSave(state, this.policy)
-  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11].includes((raw as { version: number }).version) || (raw as GameState).version === 12 && (raw as GameState).rulesRevision !== this.policy.current) }
+  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12].includes((raw as { version: number }).version) || (raw as GameState).version === 13 && (raw as GameState).rulesRevision !== this.policy.current) }
   async open() {
     if (!this.policyChecked) { migrationPath(this.policy.current, this.policy); this.policyChecked = true }
     if (this.db) return
@@ -54,8 +55,9 @@ export class SaveRepository {
     const { current, backup } = await this.readRecords()
     if (current === undefined && backup === undefined) return { kind: 'ready', state: null }
     try {
-      if (isDevelopmentSave(current)) return { kind: 'ready', state: await this.resetDevelopmentSave() }
+      if (isDevelopmentSave(current)||current===undefined&&isDevelopmentSave(backup)) return { kind: 'ready', state: await this.resetDevelopmentSave() }
       const state = this.decode(current)
+      if(isDevelopmentSave(backup))throw new SaveProblem('SAVE_RESET_CONFLICT','A pre-reset backup was preserved beside current progress. Resolve the mixed baseline before continuing.')
       try { if (backup !== undefined) this.decode(backup) } catch (error) { if (protectedFailure(error)) throw error }
       if (this.needsMigration(current) || this.needsMigration(backup)) return { kind: 'ready', state: await this.migrateRecords() }
       return { kind: 'ready', state }
@@ -65,7 +67,7 @@ export class SaveRepository {
       if (protectedFailure(error)) return { kind: 'blocked', message: error.message, checkId: error.checkId }
       if (['WHEEL_LEVEL_COST', 'ITEM_QUALITY_PURITY'].includes(error.checkId)) await this.recordIntegrity(error.checkId)
       let good: GameState | null = null
-      try { good = this.decode(backup) } catch (problem) { if (problem instanceof SaveProblem && protectedFailure(problem)) return { kind: 'blocked', message: problem.message, checkId: problem.checkId } }
+      try { if(!isDevelopmentSave(backup))good = this.decode(backup) } catch (problem) { if (problem instanceof SaveProblem && protectedFailure(problem)) return { kind: 'blocked', message: problem.message, checkId: problem.checkId } }
       return { kind: 'recovery', message: error.message, backup: good, checkId: error.checkId }
     }
   }
@@ -100,19 +102,19 @@ export class SaveRepository {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
       const current = store.get('current'), backup = store.get('backup')
-      const archive = store.get('pre-compatibility-reset-v6')
+      const archive = store.get('pre-guide-reset-v13')
       let state: GameState, failure: unknown
       archive.onsuccess = () => {
         try {
-          if (!isDevelopmentSave(current.result)) { state = this.decode(current.result); return }
+          if (!isDevelopmentSave(current.result)&&!(current.result===undefined&&isDevelopmentSave(backup.result))) { state = this.decode(current.result); return }
           if (backup.result !== undefined && !isDevelopmentSave(backup.result)) {
             try { this.decode(backup.result) } catch (error) { if (protectedFailure(error)) throw error }
             throw new SaveProblem('SAVE_RESET_CONFLICT', 'A different recovery revision was preserved. Resolve it before starting fresh.')
           }
-          state = freshState()
+          state = freshState(this.now())
           state.rulesRevision = this.policy.current
           const wire = this.encode(state)
-          if (archive.result === undefined) store.put({ current: current.result, backup: backup.result }, 'pre-compatibility-reset-v6')
+          if (archive.result === undefined) store.put({ current: current.result, backup: backup.result }, 'pre-guide-reset-v13')
           store.put(wire, 'current'); store.put(wire, 'backup')
         } catch (error) { failure = error; tx.abort() }
       }
@@ -157,6 +159,7 @@ export class SaveRepository {
             if (protectedFailure(error)) throw error
           }
           if (currentIsValid) throw new RevisionConflict('The local save is readable again. Reload to continue without rolling it back.')
+          if(isDevelopmentSave(backup.result))throw new SaveProblem('SAVE_RESET_CONFLICT','This backup predates the approved guide reset and was preserved.')
           const restored = this.decode(backup.result)
           if (this.needsMigration(backup.result)) store.put({ current: current.result, backup: backup.result }, 'pre-rules-migration')
           store.put(current.result ?? null, 'quarantine')
