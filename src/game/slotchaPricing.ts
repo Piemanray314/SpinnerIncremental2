@@ -8,4 +8,8 @@ export function slotchaPrice(purchased:number):Price {
  const n=decimal(purchased-1)
  return {rotations:amount(n.times(n.plus(1)).div(2).times(100).plus(1000))}
 }
+export function slotchaRerollPrice(attempt:number):Price {
+ if(!Number.isSafeInteger(attempt)||attempt<0)throw new CalculationError('SLOTCHA_PRICE','Invalid reroll counter.')
+ return {scraps:amount(decimal(2).pow(attempt))}
+}
 export const acceptedSlotchaPayment=(id:number)=>slotchaPrice(id-1).rotations??'0'
