@@ -2,6 +2,13 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 6, 2026.
 
+## Build and Play wheel layout
+
+- Previous/Next now belong to the right Build workbench, aligned to its lower corners. The wheel scales into remaining height; compact capacity/name/level/effect/support spacing keeps controls and text visible without an internal workbench scrollbar. The owned list can still scroll; narrow layouts stack it above the workbench and the outer mobile page scrolls normally.
+- Wide Play content has a large left main wheel and larger 220px supports stacked on the right; narrow content stacks supports below. Support Play hubs omit Spin!. Shared HTML result overlays measure 260×82px with 24px primary text on all wheels, including critical results, independently of SVG scale. Existing fade/preference/reward behavior is preserved.
+- Inventory's Min Capacity label/input/filter state are removed; name/capacity/level sorting, direction, availability and type filters remain.
+- Chromium checks used a separate funded localhost origin: 1920×1080/1680×900, short 1280×520, and 390×844, including support navigation, workbench bounds, normal/critical popup dimensions, mobile placement and inventory filters. No owner saves or cloud accounts were used. Temporary fixture files/server are removed after verification. Production/main stay unchanged; no gameplay, balance, save or dependency change.
+
 ## Settings layout and Cloud Save verification
 
 - Account Settings now sizes to content; Refresh Account/Sign Out sit beside the profile and wrap on narrow screens. General Settings (formerly Presentation) and Local Progress use the full available card width. A focused Settings component keeps the screen layout out of App's main branch; existing preference actions/locks are unchanged.
@@ -46,7 +53,7 @@ Local prototype in D:\Projects\SpinnerIncremental2, verified November 6, 2026.
 - Fresh games start with the main wheel only. With no active supports it renders substantially larger. Another one? costs 25 pies, unlocks Build and the first support position, and grants an inactive green addition wheel with its slot mounted.
 - Multipliers! requires the first unlock, costs 150 pies, grants the inactive blue multiplication wheel/slot, and opens support position 2. Additional Wheel Slot requires Multipliers! and raises support capacity to 3/4/5/6 at the supplied prices. Positions do not grant more wheels; the main wheel does not count.
 - Unlock grants, payment, and upgrade levels commit atomically. Repeated purchases/reloads cannot duplicate grants. The repeatable Buy Pie Slot action/UI is removed; starting spare ownership is retained.
-- Build remains free and reversible after unlock. Owned inactive wheels retain mounted slots; activating requires free unlocked support capacity. Main removal remains protected. Shared compact lists now have ascending/descending and availability controls instead of a minimum-capacity field. Inventory retains its capacity filter.
+- Build remains free and reversible after unlock. Owned inactive wheels retain mounted slots; activating requires free unlocked support capacity. Main removal remains protected. Shared compact lists now have ascending/descending and availability controls instead of a minimum-capacity field. Inventory no longer has a minimum-capacity field; capacity sorting/readouts remain.
 - Slot-only prestige: individual Buy Max stops at each 100-level boundary. A manual rotation-paid Prestige advances 100→101 / 200→201, preserves cumulative level effects, and is limited to tier-1 times. Tier 1 ends at 100; slot progress bars still use level / (tier × 100). Wheels remain uncapped with no tier/prestige.
 - Inventory purchase buttons show cost and level progression without an Upgrade caption. Eligible slot boundaries show Prestige. Green controls now have distinct fill/stroke colors.
 - Compact and expanded breakdowns traverse the accepted reward structure. Stable semantic term IDs/categories are separate from English labels. Source IDs, currency/units, targets, ordered operands, and explicit binary parentheses are retained. The accepted AST remains unchanged. Identities are omitted and the compact view aggregates flat subtotals/consecutive eligible factors only when exact Decimal recomposition matches the accepted result. Complete support/global/travel subtrees can collapse. No identity-only Modifiers placeholder is displayed or implied.
@@ -81,7 +88,7 @@ Full numeric rules and source references are in FORMULAS.md; GAME_DESIGN.md owns
 
 ## Latest UI and Notation Touchups
 
-- Build wheel navigation is outside scrolling content, visible at the lower left/right across desktop and narrow viewports. Level/effect/support margins are tighter.
+- Build wheel navigation is inside the right workbench, visible at its lower corners across desktop and narrow viewports. The wheel scales to fit without internal workbench scrolling. Level/effect/support margins are tighter.
 - Upgrades has three desktop columns with responsive two/one fallbacks. Glossary reserves more width for explanations. Blank Slotcha has a light red palette.
 - Shared notation implementations adapt Pattern’s suffix grouping, letter groups and full short-scale naming to Decimal. Settings cycles all four modes and retains the preference on reload; all balances, quotes, inventory/effect text and breakdown values use the scoped formatter. Existing economic/save amount representation is unchanged.
 - Final breakdown totals round to whole quantities from 1; Play sector labels round from 100. Compact effects aggregate flat subtotals and eligible factor products; details retain original terms, targeting and source identity. An exact Decimal recomposition check prevents misleading regrouping at precision limits.

@@ -63,8 +63,8 @@ function GameScreen() {
       {state && <>
         {screen === 'Play' && <section className={'play-screen' + (wheels.length === 1 ? ' solo-play' : '')}>
           <div className="overall-result" aria-live="polite" aria-busy={!!state.pending}><strong title={formatCurrency(state.last?.pies.value ?? '0', 'pies', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.pies.value ?? '0', 'pies', { nameCase: 'title' })}</strong><span title={formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { nameCase: 'title' })}</span></div>
-          <WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
-          <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}</div>
+          <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
+          <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}</div></div>
         </section>}
         {screen === 'Inventory' && <Inventory state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} />}

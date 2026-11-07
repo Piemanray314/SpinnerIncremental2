@@ -148,6 +148,7 @@ Source: [progression.ts](../src/game/progression.ts), [entities.ts](../src/game/
 - Initial orientation = norm(-180/N).
 - Actual rotations = sum of active wheel travel / 360.
 - Test-only center helper: target = norm(-(index + 0.5) × 360/N); normal gameplay uses continuous angles.
+- Wheel sizing/result overlays are presentation only: shared result boxes are 260 CSS pixels wide with an 82-pixel minimum height, 24-pixel primary text and 15-pixel critical text, independent of wheel SVG scale. App.css owns responsive fitting; the underlying 300 × 310 SVG viewBox, point/travel calculations, payout operands and saved angles are unchanged.
 - SVG point: radians = (degrees - 90)π/180; x = 150 + radius cos(radians), y = 150 + radius sin(radians). Sector labels use (index + 0.5) × 360/N; Build displays orientation 0 and upright text.
 - Settlement requires elapsed ≥ saved duration and pending ID = settled + 1 = accepted. Credit exactly once.
 - Active elapsed = resumed elapsed + max(0, monotonic now - anchor), clamped to duration for animation.
