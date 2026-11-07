@@ -1,6 +1,6 @@
 # Progress Reset Contract
 
-Owner-approved November 7, 2026. This is an explicit irreversible player action, separate from development migrations and account identity.
+Owner-approved November 7, 2026. This is an explicit irreversible player action, separate from development migrations and account identity. Migration 0004 is applied to staging and production under explicit owner authorization. Applying it does not erase progress; production challenge creation and correct/incorrect answer verification passed without submitting a reset.
 
 ## Settings and scope
 
