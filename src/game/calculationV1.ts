@@ -42,6 +42,7 @@ export function slotCalculationV1(slot: Pick<SlotInstance, 'id' | 'level'>, defi
   switch (definition.levelRule) {
     case 'resource-flat': individualFlat = amount(slot.level - 1); break
     case 'support-percent': supportFactor = amount(decimal(slot.level - 1).times(TUNING.supportLevelPercent).plus(1)); break
+    case 'quality-level': throw new ConfigurationError('LEVEL_INTERPRETATION', 'Quality level rules require calculation format 7.')
     case 'none': break
     default: return assertNever(definition.levelRule, 'Slot level rule')
   }

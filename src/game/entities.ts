@@ -2,6 +2,7 @@ import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
 import { SLOT_COLORS } from '../content/slotColors'
 import { TUNING } from '../content/tuning'
 import { initialAngle } from './geometry'
+import { capacityFor } from './itemMath'
 import { effectType } from './effects'
 import { ConfigurationError, RuleRejection } from './errors'
 import type { GameState, SlotInstance, WheelInstance, ItemType } from './types'
@@ -32,15 +33,20 @@ export const slotName = (slot: SlotInstance) => slot.name
 export const wheelName = (wheel: WheelInstance) => wheel.name
 export function createSlot(id: string, definitionId: string): SlotInstance {
   const definition = slotDefinition({ definitionId })
-  return { id, definitionId, name: definition.name, level: 1, tier: 1, color: definition.color }
+  return { id, definitionId, name: definition.name, level: 1, tier: 1, quality: 1, purity: 1, color: definition.color }
 }
 export function createWheel(id: string, definitionId: string): WheelInstance {
   const definition = wheelDefinition({ definitionId })
-  return { id, definitionId, name: definition.name, level: 0, priceRevision: 'wheel-2', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
+  return { id, definitionId, name: definition.name, level: 0, quality: 1, purity: 1, priceRevision: 'wheel-3', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
 }
 export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPerTier
 export const slotAtMax = (slot: SlotInstance) => slot.level >= maxSlotLevel(slot)
-export const usedCapacity = (state: GameState, wheel: WheelInstance) => wheel.slots.reduce<number>((total, id) => total + (id === null ? 0 : slotDefinition(getSlot(state, id)).capacityCost), 0)
+export function slotCapacity(slot: SlotInstance): number {
+  const effect = slotDefinition(slot).effect
+  if (effect.type === 'modifier') throw new ConfigurationError('CAPACITY_UNSUPPORTED', 'Modifier capacity is not defined.')
+  return capacityFor(effect.value, effect.type, slot.quality, slot.purity)
+}
+export const usedCapacity = (state: GameState, wheel: WheelInstance) => wheel.slots.reduce<number>((total, id) => total + (id === null ? 0 : slotCapacity(getSlot(state, id))), 0)
 export function slotPlacement(state: GameState, id: string) {
   const wheel = state.wheels.find(w => w.slots.includes(id))
   return wheel ? 'Equipped in ' + (activeWheels(state).some(w => w.id === wheel.id) ? 'Active Wheel: ' : 'Wheel: ') + wheelName(wheel) : 'Not Equipped'
@@ -51,8 +57,8 @@ export function replacementProblem(state: GameState, wheel: WheelInstance, posit
   const definition = wheelDefinition(wheel), slot = getSlot(state, slotId)
   if (!definition.compatibleTypes.includes(slotType(slot))) return 'This slot does not fit this wheel.'
   const previousId = wheel.slots[position]
-  const previousCost = previousId === null ? 0 : slotDefinition(getSlot(state, previousId)).capacityCost
-  if (usedCapacity(state, wheel) - previousCost + slotDefinition(slot).capacityCost > definition.maxCapacity) return 'This replacement would exceed wheel capacity.'
+  const previousCost = previousId === null ? 0 : slotCapacity(getSlot(state, previousId))
+  if (usedCapacity(state, wheel) - previousCost + slotCapacity(slot) > definition.maxCapacity) return 'This replacement would exceed wheel capacity.'
   return null
 }
 export function wheelSwapProblem(state: GameState, activeId: string, selectedId: string) {

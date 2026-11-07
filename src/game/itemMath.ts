@@ -1,0 +1,55 @@
+import { amount, decimal } from './numbers'
+import type { Amount } from './numbers'
+import { CalculationError, NumericRangeError, assertNever } from './errors'
+
+export const ITEM_RATINGS = Object.freeze(Array.from({ length: 20 }, (_, index) => index + 1))
+export const validItemRating = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 20
+export function assertItemRatings(quality: number, purity: number): void {
+  if (!validItemRating(quality) || !validItemRating(purity)) throw new CalculationError('ITEM_QUALITY_PURITY', 'Quality and purity must be integers from 1 to 20.')
+}
+function inputs(base: Amount, quality: number, purity: number) {
+  assertItemRatings(quality, purity)
+  const b = decimal(base)
+  if (!b.isFinite() || b.lte(0)) throw new CalculationError('ITEM_BASE', 'Item base value must be positive.')
+  return b
+}
+function levelInput(level: number, minimum: number) { if (!Number.isSafeInteger(level) || level < minimum) throw new CalculationError('ITEM_LEVEL', 'Invalid item level.') }
+export function slotPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
+  levelInput(level, 1)
+  const b = inputs(base, quality, purity), x = decimal(level)
+  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor())
+}
+export function wheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
+  levelInput(level, 0)
+  const b = inputs(base, quality, purity), x = decimal(level)
+  return amount(b.sqrt().times(x.pow(3).plus(3)).times(x.plus(100).div(100).pow(x.pow(2).times(decimal(5 + quality).div(5 + purity)))).floor().times(100))
+}
+export function intrinsicSlotValue(base: Amount, kind: 'resource' | 'add' | 'multiply', level: number, quality: number): Amount {
+  levelInput(level, 1)
+  const b = inputs(base, quality, 1), q = decimal(quality), x = decimal(level)
+  let denominator: number, power: string
+  switch (kind) {
+    case 'resource': denominator = 100; power = '1.5'; break
+    case 'add': denominator = 100; power = '1.2'; break
+    case 'multiply': denominator = 300; power = '2'; break
+    default: return assertNever(kind, 'Intrinsic slot formula')
+  }
+  const exponent = q.div(20).plus(power)
+  const growth = q.pow(q.div(8)).times(x).times(x.plus(denominator - 1).div(denominator).pow(exponent)).floor()
+  return amount(kind === 'resource' ? b.times(growth) : b.plus(q.times(b).div(5).times(growth)))
+}
+export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply', quality: number, purity: number): number {
+  const b = inputs(base, quality, purity)
+  let argument = b, factor: number
+  switch (kind) {
+    case 'resource': factor = 1; break
+    case 'add': argument = b.minus(2); factor = 2; break
+    case 'multiply': argument = b.minus(2); factor = 4; break
+    default: return assertNever(kind, 'Slot capacity formula')
+  }
+  if (kind !== 'resource' && b.lte(2)) return 1
+  const logged = argument.log(10).times(factor).floor()
+  const capacity = decimal(quality).times(purity).sqrt().times(logged).ceil().clamp(1, Infinity).toNumber()
+  if (!Number.isSafeInteger(capacity)) throw new NumericRangeError()
+  return capacity
+}

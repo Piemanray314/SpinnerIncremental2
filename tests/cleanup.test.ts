@@ -29,7 +29,7 @@ describe('approved cleanup and balancing', () => {
   it('starts wheels at zero, costs 100 times the floored individual price, and leaves global prices intact', () => {
     const s = freshState()
     expect(s.wheels[0].level).toBe(0)
-    expect([0, 1, 2, 3].map(level => wheelCost(level).rotations)).toEqual(['200', '300', '1000', '3700'])
+    expect([0, 1, 2, 3].map(level => wheelCost(level).rotations)).toEqual(['300', '400', '1100', '3900'])
     expect(globalCost(UPGRADE.powerWheels, 0)).toEqual({ rotations: '100' })
     expect(globalCost(UPGRADE.fasterWheels, 0)).toEqual({ pies: '1' })
     const result = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(8); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(9); expect(s.rulesRevision).toBe('rules-2')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -194,7 +194,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     const done = settleSpin(s, 3000)
     expect(done.pies).toBe('719'); expect(settleSpin(done, 99999)).toBe(done)
     const leveled = transact(done, { type: 'upgrade-wheel', wheelId: 'main' })
-    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-2', lastUpgradeCost: '300' })
+    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-3', lastUpgradeCost: '400' })
     expect(decodeSave(encodeSave(leveled))).toEqual({ ...leveled, last: null })
     const history = decodeSave(old.completed)
     expect(history.last).toBeNull(); expect(encodeSave(history)).not.toHaveProperty('last')
@@ -208,7 +208,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     expect(() => decodeSave(invalid)).toThrow(/previous wheel level/)
     expect(() => decodeSave({ ...old.fresh, version: 99 })).toThrow(/newer/)
     const future = encodeSave(acceptSpin(freshState(), 0, () => 0.3))
-    Object.assign(future.pending!, { v: 7 })
+    Object.assign(future.pending!, { v: 8 })
     expect(() => decodeSave(future)).toThrow(/newer/)
   })
   it('migrates current/backup atomically, archives originals, and retries without repeating level changes', async () => {
@@ -225,7 +225,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       expect((await repo.load()).kind).toBe('ready')
       expect(await read('pre-rules-migration')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(8)
+      expect((await read('backup') as { version: number }).version).toBe(9)
     } finally { repo.close(); db.close() }
   })
 })

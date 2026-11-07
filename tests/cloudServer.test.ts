@@ -9,6 +9,7 @@ import { encodeSave, decodeSave } from '../src/persistence/codec'
 import type { CloudDependencies, CloudEnv } from '../server/cloud/types'
 import type { CloudReceipt, CloudSession } from '../src/services/cloudTypes'
 import old from './fixtures/v7.json'
+import v8 from './fixtures/v8.json'
 
 afterEach(() => vi.restoreAllMocks())
 const user = '123456789012345678', other = '223456789012345678', owner = '323456789012345678'
@@ -127,6 +128,23 @@ describe('Cloudflare D1 snapshot API', () => {
       expect(decodeSave(receipt.snapshot)).toEqual(decodeSave(old.pending))
       expect(f.row().payload).toBe(JSON.stringify(old.pending)) // Original retained until explicit Save.
       expect(decodeSave(receipt.snapshot).pending!.pies.value).toBe('80.8')
+    } finally { f.close() }
+  })
+  it('preserves schema-8 accepted rewards on upload and new ratings/preferences through cloud Save/Load', async () => {
+    const f = await fixture()
+    try {
+      expect((await f.call('save', { ...f.op(), snapshot: v8.pending })).status).toBe(200)
+      const original = JSON.parse(String(f.row().payload))
+      expect(original.version).toBe(9)
+      expect(decodeSave(original)).toEqual(decodeSave(v8.pending))
+      expect(settleSpin(decodeSave(original), 99999).pies).toBe('40')
+      f.advance(CLOUD_COOLDOWN_MS)
+      const state = freshState(); state.hideMaxed = false; state.slots[0].quality = 16; state.slots[0].purity = 7; state.wheels[0].quality = 4; state.wheels[0].purity = 9
+      expect((await f.call('save', { ...f.op(1), snapshot: encodeSave(state) })).status).toBe(200)
+      expect(f.row().backup_payload).toBe(JSON.stringify(original))
+      f.advance(CLOUD_COOLDOWN_MS)
+      const response = await f.call('load', f.op(2)); expect(response.status).toBe(200)
+      expect(decodeSave((await response.json() as CloudReceipt).snapshot)).toEqual(state)
     } finally { f.close() }
   })
   it('preserves both snapshots and cooldown when D1 fails, without exposing technical details', async () => {

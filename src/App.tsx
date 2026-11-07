@@ -33,6 +33,7 @@ function GameScreen() {
   const { formatCurrency, formatNumber } = useFormatting()
   const view = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const [screen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
+  const [buildSelection, focusBuild] = useState<ItemSelection>(null)
   const [selection, select] = useState<ItemSelection>(null)
   const [systemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const pointer = useRef({ x: 0, y: 0, moved: false })
@@ -55,7 +56,7 @@ function GameScreen() {
     onPointerCancelCapture={() => { pointer.current.moved = true }}
     onClick={e => { if (screen === 'Play' && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
     onKeyDown={e => { if (screen === 'Play' && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
-    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (item === 'Build' && (!state || !buildUnlocked(state)) || item === 'Slotcha' && !state?.upgrades[UPGRADE.spinningForSlots]) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { setScreen(item); if (item === 'Slotcha' && state?.notifications.slotcha) void action({ type: 'seen-slotcha' }) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} /></button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
+    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (item === 'Build' && (!state || !buildUnlocked(state)) || item === 'Slotcha' && !state?.upgrades[UPGRADE.spinningForSlots]) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { setScreen(item); if (item === 'Build') focusBuild(null); if (item === 'Slotcha' && state?.notifications.slotcha) void action({ type: 'seen-slotcha' }) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} /></button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
     <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
       {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
@@ -66,8 +67,8 @@ function GameScreen() {
           <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
           <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}</div></div>
         </section>}
-        {screen === 'Inventory' && <Inventory state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} />}
-        {screen === 'Build' && buildUnlocked(state) && <BuildEditor state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} />}
+        {screen === 'Inventory' && <Inventory state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} openBuild={item => { focusBuild(item); setScreen('Build') }} />}
+        {screen === 'Build' && buildUnlocked(state) && <BuildEditor state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <section className="screen slotcha-screen" aria-label="Slotcha" />}
         {screen === 'Glossary' && <Glossary state={state} />}

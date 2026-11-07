@@ -25,7 +25,7 @@ export class SaveRepository {
   constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY) { this.factory = factory; this.name = name; this.policy = policy }
   private decode = (raw: unknown) => decodeSave(raw, this.policy)
   private encode = (state: GameState) => encodeSave(state, this.policy)
-  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7].includes((raw as { version: number }).version) || (raw as GameState).version === 8 && (raw as GameState).rulesRevision !== this.policy.current) }
+  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8].includes((raw as { version: number }).version) || (raw as GameState).version === 9 && (raw as GameState).rulesRevision !== this.policy.current) }
   async open() {
     if (!this.policyChecked) { migrationPath(this.policy.current, this.policy); this.policyChecked = true }
     if (this.db) return
@@ -63,7 +63,7 @@ export class SaveRepository {
       // Storage failures are retried; they never imply malformed progress.
       if (!(error instanceof SaveProblem)) throw error
       if (protectedFailure(error)) return { kind: 'blocked', message: error.message, checkId: error.checkId }
-      if (error.checkId === 'WHEEL_LEVEL_COST') await this.recordIntegrity(error.checkId)
+      if (['WHEEL_LEVEL_COST', 'ITEM_QUALITY_PURITY'].includes(error.checkId)) await this.recordIntegrity(error.checkId)
       let good: GameState | null = null
       try { good = this.decode(backup) } catch (problem) { if (problem instanceof SaveProblem && protectedFailure(problem)) return { kind: 'blocked', message: problem.message, checkId: problem.checkId } }
       return { kind: 'recovery', message: error.message, backup: good, checkId: error.checkId }
@@ -91,7 +91,7 @@ export class SaveRepository {
   private async recordIntegrity(checkId: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
-      store.put({ checkId, context: 'Local wheel-level inconsistency; no account flag or cheating conclusion.' }, 'integrity-diagnostic')
+      store.put({ checkId, context: 'Local item inconsistency; no account flag or cheating conclusion.' }, 'integrity-diagnostic')
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error ?? new Error('Could not record the local diagnostic.'))
     })

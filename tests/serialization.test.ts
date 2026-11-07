@@ -58,19 +58,19 @@ describe('explicit typed save contracts', () => {
     expect(loaded.pending!.pies.value).toBe(spin.pies.value)
     expect(expression(loaded.pending!.pies)).toBe(expression(spin.pies))
     expect(loaded.pending!.landings.map(l => [l.wheelId, l.currency, l.effect])).toEqual(spin.landings.map(l => [l.wheelId, l.currency, l.effect]))
-    expect(settleSpin(state, 3000).pies).toBe('40')
+    expect(settleSpin(state, 3000).pies).toBe('31.4496')
     const corrupt = structuredClone(state); corrupt.pending!.pies.children[0].currency = 'rotations'
     expect(() => validateSave(corrupt)).toThrow(/reward/)
   })
 })
 
 describe('hand-calculated reward examples', () => {
-  it.each([['add', 'multiply', '40'], ['multiply', 'add', '28']] as const)('preserves %s then %s ordering', (first, second, expected) => {
+  it.each([['add', 'multiply', '31.4496'], ['multiply', 'add', '23.52']] as const)('preserves %s then %s ordering', (first, second, expected) => {
     const s = fullBuild(); s.loadout.supportWheelIds = [first, second]
     const spin = acceptSpin(s, 0, () => 0.3).pending!
-    // Main 3×2 = 6; supports +2×2 = +4 and ×(2×2) = ×4.
+    // Main 3×2 = 6; supports +2.4×1.4 = +3.36 and ×(2.4×1.4) = ×3.36.
     expect(spin.pies.value).toBe(expected)
     expect(spin.rotations.value).toBe('10.225') // (1377 + 1152 + 1152) / 360.
-    expect(expression(compactTrace(spin.pies))).toBe(first === 'add' ? '(((3 × 2) + (2 × 2)) × (2 × 2))' : '(((3 × 2) × (2 × 2)) + (2 × 2))')
+    expect(expression(compactTrace(spin.pies))).toBe(first === 'add' ? '(((3 × 2) + (2.4 × 1.4)) × (2.4 × 1.4))' : '(((3 × 2) × (2.4 × 1.4)) + (2.4 × 1.4))')
   })
 })

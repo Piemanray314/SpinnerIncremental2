@@ -20,8 +20,8 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(): GameState {
   return {
-    version: 8, tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
-    notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
+    version: 9, tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', lifetimePies: '0', lifetimeRotations: '0',
     slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
     wheels: STARTER.wheels.map(recipe => ({ ...createWheel(recipe.id, recipe.definitionId), slots: [...recipe.slots] })),
@@ -45,14 +45,14 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
     if (order === 0 && effect?.type === 'resource') mainCurrency = effect.currency
     if (effect) assertRewardEffect(effect.type)
     const currency = effect ? effectCurrency(effect, mainCurrency) : mainCurrency
-    const calculation = slot ? slotCalculation(slot, wheel.level, state.upgrades, currency) : leaf('0', 'Empty Position', wheel.id, currency, currency, 'slot', 'slot.empty')
+    const calculation = slot ? slotCalculation(slot, wheel.level, state.upgrades, currency, frame.type) : leaf('0', 'Empty Position', wheel.id, currency, currency, 'slot', 'slot.empty')
     return { positionCount: wheel.slots.length, effect: effect ? { ...effect } : null, levelRule: definition?.levelRule ?? 'none', wheelId: wheel.id, wheelDefinitionId: wheel.definitionId, wheelName: wheel.name, wheelColor: frame.color, wheelLevel: wheel.level,
-      slotId, slotDefinitionId: slot?.definitionId ?? null, slotName: slot?.name ?? 'Empty', slotLevel: slot?.level ?? 0, slotTier: slot?.tier ?? 0,
+      slotId, slotDefinitionId: slot?.definitionId ?? null, slotName: slot?.name ?? 'Empty', slotLevel: slot?.level ?? 0, slotTier: slot?.tier ?? 0, slotQuality: slot?.quality ?? 0, slotPurity: slot?.purity ?? 0, wheelQuality: wheel.quality, wheelPurity: wheel.purity, wheelType: frame.type,
       index, ...travel, currency, operation: effect?.type ?? 'none', value: calculation.value, base: effect?.value ?? '0', calculation,
       critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random()) }
   })
   return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
-    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 6, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculate(landings) } }
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 7, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculate(landings) } }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
   const spin = state.pending
@@ -65,6 +65,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     wheels: state.wheels.map(w => ({ ...w, angle: spin.landings.find(l => l.wheelId === w.id)?.to ?? w.angle })) }
 }
 export function transact(state: GameState, action: Action): GameState {
+  if (action.type === 'hide-maxed') return { ...state, revision: state.revision + 1, hideMaxed: action.enabled }
   if (action.type === 'number-format') {
     if (!isNumberFormat(action.mode)) throw new RuleRejection('Choose a supported number display.')
     return { ...state, revision: state.revision + 1, numberFormat: action.mode }
@@ -112,9 +113,9 @@ export function transact(state: GameState, action: Action): GameState {
     }
     case 'upgrade-wheel': {
       const wheel = getWheel(next, action.wheelId)
-      wheel.level = buy(quotePurchase(next, wheel.level, Number.MAX_SAFE_INTEGER, action.mode ?? 1, wheelCost, { monotone: true }))
-      wheel.lastUpgradeCost = wheelCost(wheel.level - 1).rotations!
-      wheel.priceRevision = 'wheel-2'
+      wheel.level = buy(quotePurchase(next, wheel.level, Number.MAX_SAFE_INTEGER, action.mode ?? 1, level => wheelCost(level, wheel), { monotone: true }))
+      wheel.lastUpgradeCost = wheelCost(wheel.level - 1, wheel).rotations!
+      wheel.priceRevision = 'wheel-3'
       break
     }
     case 'buy-global': {

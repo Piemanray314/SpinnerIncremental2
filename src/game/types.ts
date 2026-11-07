@@ -14,15 +14,15 @@ export type SlotEffect =
   | Readonly<{ type: 'modifier'; value: Amount }>
 export type SlotDefinition = Readonly<{
   id: string; name: string; description: string; color: SlotColor; effect: SlotEffect
-  capacityCost: number; traits: readonly string[]; levelRule: 'resource-flat' | 'support-percent' | 'none'
+  traits: readonly string[]; levelRule: 'quality-level' | 'resource-flat' | 'support-percent' | 'none'
 }>
 export type WheelDefinition = Readonly<{
   id: string; name: string; description: string; color: string; type: ItemType
-  maxSlots: number; maxCapacity: number; compatibleTypes: readonly ItemType[]
+  baseValue: Amount; maxSlots: number; maxCapacity: number; compatibleTypes: readonly ItemType[]
   roles: readonly ('main' | 'support')[]; defaultCurrency: Currency
 }>
-export interface SlotInstance { id: string; definitionId: string; name: string; level: number; tier: number; color: SlotColor }
-export interface WheelInstance { id: string; definitionId: string; name: string; level: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' }
+export interface SlotInstance { id: string; definitionId: string; name: string; level: number; tier: number; quality: number; purity: number; color: SlotColor }
+export interface WheelInstance { id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' }
 export interface Loadout { mainWheelId: string; supportWheelIds: string[] }
 export { UPGRADE_IDS } from '../content/upgradeIds'
 export type { UpgradeId } from '../content/upgradeIds'
@@ -49,26 +49,28 @@ export interface Landing {
   positionCount: number; effect: SlotEffect | null; levelRule: SlotDefinition['levelRule']
   wheelId: string; wheelDefinitionId: string; wheelName: string; wheelColor: string; wheelLevel: number
   slotId: string | null; slotDefinitionId: string | null; slotName: string; slotLevel: number; slotTier: number
+  slotQuality?: number; slotPurity?: number; wheelQuality?: number; wheelPurity?: number; wheelType?: ItemType
   index: number; from: number; travel: number; to: number
   operation: EffectKind | 'none'; currency: Currency; base: Amount; value: Amount
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6; mainCurrency: Currency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7; mainCurrency: Currency
   upgrades: SpinUpgrades; landings: Landing[]; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 8; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 9; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; lifetimePies: Amount; lifetimeRotations: Amount
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
   nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
-  reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
+  hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
 export type Action =
+  | { type: 'hide-maxed'; enabled: boolean }
   | { type: 'number-format'; mode: NumberFormat }
   | { type: 'upgrade-slot'; slotId: string; mode?: BuyMode }
   | { type: 'prestige-slot'; slotId: string }

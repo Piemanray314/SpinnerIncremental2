@@ -1,6 +1,7 @@
 // Stable calculation meaning. Labels are replaceable presentation copy.
 export const TERMS = {
   literal: { category: 'literal', label: 'Value' },
+  'slot.intrinsic': { category: 'base', label: 'Base, Quality and Level' },
   'slot.base': { category: 'base', label: 'Base' },
   'slot.empty': { category: 'base', label: 'Empty Position' },
   'slot.individualFlat': { category: 'flat', label: 'Individual Level' },
