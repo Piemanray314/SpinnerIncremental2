@@ -1,0 +1,1 @@
+export function EmptyWheel(){return <figure className="wheel-figure support-wheel empty-support-wheel" aria-label="Empty Support Position"><figcaption>No Equipped Wheel</figcaption><div className="wheel-stage"><svg viewBox="0 0 300 310" role="img" aria-label="No Equipped Wheel"><circle cx="150" cy="150" r="142" className="empty-wheel-outline" /></svg></div></figure>}

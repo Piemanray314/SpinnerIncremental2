@@ -59,4 +59,4 @@ export function formatDuration(milliseconds: Numeric, options: FormatOptions & {
 
 export const breakdownOptions = (value: Numeric): FormatOptions => ({ rounding: 'significant', significantDigits: decimal(value).abs().lt('1e6') ? 6 : 3, grouping: false })
 export const rewardOptions = (value: Numeric): FormatOptions => decimal(value).abs().gte(1) ? { decimalPlaces: 0, allowRoundedOne: true } : breakdownOptions(value)
-export const wheelLabelOptions = (value: Numeric): FormatOptions => decimal(value).abs().gte(100) ? { ...EFFECT_FORMAT, decimalPlaces: 0 } : EFFECT_FORMAT
+export const wheelLabelOptions = (value: Numeric): FormatOptions => decimal(value).abs().gt(99) ? { decimalPlaces: 0, grouping: false } : decimal(value).abs().gt(9) ? { decimalPlaces: 1, grouping: false } : { rounding: 'significant', significantDigits: 3, grouping: false }

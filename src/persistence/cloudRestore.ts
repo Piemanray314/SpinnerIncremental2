@@ -1,3 +1,4 @@
+import { rebaseCheckpoints } from './checkpoints'
 import type { GameState } from '../game/types'
 import { decodeSave, encodeSave } from './codec'
 import { RevisionConflict } from './errors'
@@ -36,6 +37,7 @@ export async function replaceCloudCheckpoint(factory: IDBFactory, candidate: Gam
           if (previous.revision !== expectedRevision) throw new RevisionConflict('Local progress changed. Reload before loading from cloud.')
           if (backup.result !== undefined) decodeSave(backup.result)
           store.put({ current: current.result, backup: backup.result }, CLOUD_LOAD_ARCHIVE)
+          rebaseCheckpoints(store, wire, Date.now(), CLOUD_LOAD_ARCHIVE)
           store.put(wire, 'current'); store.put(wire, 'backup')
         } catch (error) { failure = error; tx.abort() }
       }

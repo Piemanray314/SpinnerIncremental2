@@ -9,7 +9,7 @@ export function slotText(state: GameState, slotId: string, wheelId?: string, opt
   const effect = slotDefinition(getSlot(state, slotId)).effect, value = slotValue(state, slotId, wheelId)
   const display = { ...EFFECT_FORMAT, ...options }
   if (effect.type === 'resource') return '+' + formatCurrency(value, effect.currency, display)
-  if (effect.type === 'multiply') return formatMultiplier(value, display)
+  if (effect.type === 'multiply') return formatMultiplier(value, display) + ' items'
   return '+' + formatNumber(value, display) + (value === '1' ? ' item' : ' items')
 }
 export const symbol = { add: '+', multiply: '×', divide: '÷', power: '^', value: '' }
@@ -19,7 +19,7 @@ export function expression(trace: Trace, options: FormatOptions = {}): string {
 export function formatTraceValue(trace: Trace, options: FormatOptions = {}): string {
   const display = { ...EFFECT_FORMAT, ...options }
   switch (trace.unit) {
-    case 'pies': case 'rotations': return formatCurrency(trace.value, trace.unit, display)
+    case 'pies': case 'rotations': case 'scraps': return formatCurrency(trace.value, trace.unit, display)
     case 'factor': return formatMultiplier(trace.value, display)
     case 'degrees': return formatNumber(trace.value, display) + (trace.value === '1' ? ' degree' : ' degrees')
     case 'count': return formatNumber(trace.value, display)

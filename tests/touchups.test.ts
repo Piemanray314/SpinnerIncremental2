@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { acceptSpin, freshState, transact } from '../src/game/engine'
-import { encodeSave, decodeSave } from '../src/persistence/codec'
+import { encodeSave, decodeArchivedSave as decodeSave } from '../src/persistence/codec'
 import { D } from '../src/game/numbers'
 import { formatNumber, rewardOptions, wheelLabelOptions } from '../src/presentation/numbers'
 import { formatCurrency } from '../src/presentation/currencies'
@@ -18,7 +18,7 @@ import { WheelView } from '../src/ui/WheelView'
 import { PurchaseButton } from '../src/ui/Purchase'
 import { CurrencyStat } from '../src/ui/CurrencyStats'
 import { quotePurchase } from '../src/game/costs'
-import { fullBuild } from './fixtures/build'
+import { fullBuild , payingRandom } from './fixtures/build'
 import v7 from './fixtures/v7.json'
 
 describe('approved notation modes', () => {
@@ -78,39 +78,39 @@ describe('context-specific rounding and compact explanations', () => {
     expect(formatCurrency('1.4', 'pies', rewardOptions('1.4'))).toBe('1 pie')
     expect(formatCurrency('1.5', 'rotations', rewardOptions('1.5'))).toBe('2 rotations')
     expect(formatNumber('0.12345678', rewardOptions('0.12345678'))).toBe('0.123457')
-    const spin = acceptSpin(fullBuild(), 0, () => 0.3).pending!
+    const spin = acceptSpin(fullBuild(), 0, payingRandom()).pending!
     const html = renderToStaticMarkup(createElement(Breakdown, { spin }))
     expect(html).toContain('10 rotations</strong>')
-    expect(html).toContain('10.225') // source value remains accessible
+    expect(html).toContain('9.908333333333333333333333333333333333333') // source value remains accessible
   })
-  it('rounds Play sector labels from 100, leaving editor previews precise', () => {
-    expect(formatNumber('99.1234', wheelLabelOptions('99.1234'))).toBe('99.123')
+  it('uses the same magnitude-based rounding on Play and Build labels', () => {
+    expect(formatNumber('99.1234', wheelLabelOptions('99.1234'))).toBe('99')
     expect(formatNumber('100.49', wheelLabelOptions('100.49'))).toBe('100')
     expect(formatNumber('100.5', wheelLabelOptions('100.5'))).toBe('101')
-    const s = freshState(); s.slots[0].level = 92; s.upgrades[UPGRADE.economicBoom] = 1
+    const s = freshState(); s.slots[0].level = 92; s.upgrades[UPGRADE.economicBoom] = 1; s.upgrades[UPGRADE.tastyPies] = 2
     const wheel = s.wheels[0]
     const play = renderToStaticMarkup(createElement(WheelView, { wheel, state: s }))
     const editor = renderToStaticMarkup(createElement(WheelView, { wheel, state: s, editor: true }))
-    expect(play).toContain('>110</text>'); expect(editor).toContain('>110.4</text>')
-    expect(play).toContain('+110.4 pies') // exact SVG title
+    expect(play).toContain('>302</text>'); expect(editor).toContain('>302</text>')
+    expect(play).toContain('+302.4 pies') // exact SVG title
   })
   it('aggregates eligible factors and flat subtrees with all original terms in details', () => {
     const s = fullBuild(); s.slots[1].level = 6
     s.upgrades[UPGRADE.tastyPies] = 3; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.economicBoom] = 2
-    const spin = acceptSpin(s, 0, () => 0.3).pending!, before = structuredClone(spin)
+    const spin = acceptSpin(s, 0, payingRandom()).pending!, before = structuredClone(spin)
     const summary = slotSummary(spin.landings[0].calculation)
-    expect(summary).toMatchObject({ base: { value: '11' }, scale: '5.6', equivalent: true })
+    expect(summary).toMatchObject({ base: { value: '21' }, scale: '5.6', equivalent: true })
     expect(summary.factors.map(t => t.value)).toEqual(['2', '1.4', '2'])
-    expect(spin.pies.value).toBe('262.4') // (11 ×5.6 +4) ×4
+    expect(spin.pies.value).toBe('342.07488') // (21 ×5.6 +3.36) ×2.828
     const text = renderToStaticMarkup(createElement(Breakdown, { spin })).replace(/<[^>]*>/g, '').replace(/\s/g, '')
-    expect(text).toContain('(((11×5.6)+4)×4)=262pies')
+    expect(text).toContain('(((21×5.6)+3.36)×2.828)=342pies')
     expect(text).not.toContain('TastyPies'); expect(text).not.toContain('Scrumptious')
     expect(spin).toEqual(before)
     const rename = (t: typeof summary.base) => { t.label = 'unrelated words'; t.children.forEach(rename) }
     rename(spin.landings[0].calculation)
     expect(slotSummary(spin.landings[0].calculation).scale).toBe('5.6')
     s.loadout.supportWheelIds.reverse()
-    expect(acceptSpin(s, 0, () => 0.3).pending!.pies.value).toBe('250.4') // 61.6 ×4 +4
+    expect(acceptSpin(s, 0, payingRandom()).pending!.pies.value).toBe('335.9328') // 117.6 ×2.828 +3.36
   })
   it('falls back when Decimal regrouping would change the accepted effect', () => {
     const base = leaf('1.23456789012345678901234567890123456789', 'base', 's1')
@@ -118,16 +118,16 @@ describe('context-specific rounding and compact explanations', () => {
     const trace = factors.reduce((left, value) => operation('multiply', [left, leaf(value, 'factor', 's1', 'pies', 'factor', 'slot', 'slot.scrumptiousScale')], 'effect', 's1', 'pies', 'pies', 'slot', 'slot.scaleStep'), base)
     expect(slotSummary(trace).equivalent).toBe(false)
   })
-  it('puts wheel navigation outside the scrollable Build content', () => {
+  it('keeps wheel navigation within the workbench', () => {
     const html = renderToStaticMarkup(createElement(BuildEditor, { state: fullBuild(), disabled: false, action: () => {}, openItem: () => {} }))
-    expect(html).toMatch(/<\/article><\/div><\/div><\/div><div class="wheel-cycle">/)
+    expect(html).toMatch(/aria-label="Wheel Workbench">.*class="wheel-cycle">.*<\/article>/)
     expect(html).toContain('Previous Active Wheel'); expect(html).toContain('Next Active Wheel')
   })
 })
 
 describe('saved display preference compatibility', () => {
   it('defaults missing schema-7 preference without a reset and round-trips every supported choice', () => {
-    const s = acceptSpin(freshState(), 100, () => 0.3)
+    const s = acceptSpin(freshState(), 100, payingRandom())
     const old = structuredClone(v7.fresh) as unknown as Record<string, unknown>; delete old.numberFormat
     expect(decodeSave(old)).toEqual(decodeSave(v7.fresh))
     const missingCurrent = encodeSave(s) as unknown as Record<string, unknown>; delete missingCurrent.numberFormat

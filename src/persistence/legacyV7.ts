@@ -1,9 +1,20 @@
+import { protectLegacyItems } from './itemProtection'
+import { freshCombo } from '../game/combos'
+import { freshUpgrades } from '../content/upgrades'
+import { UPGRADE_IDS } from '../content/upgradeIds'
+import { expandLegacyFrames } from './frameTransition'
+import { freshGuide } from '../game/guide'
+import { freshPlaytime } from '../game/playtime'
 // Frozen verbose schema-6/7 reader. Do not use for new writes.
+import { reconcileCapacity } from './capacityMigration'
+import { validateBeforeCapacityUpdate } from './schema'
+import { freshSlotcha } from '../game/slotchaTypes'
+import { legacySlotBase } from './legacyItemBase'
 import { amount, decimal, isAmount } from '../game/numbers'
 import { TUNING } from '../content/tuning'
 import { TERMS } from '../game/terms'
 import type { TraceTerm } from '../game/terms'
-import { CURRENCIES } from '../game/types'
+import { SPIN_CURRENCIES as CURRENCIES } from '../game/types'
 import type { Diagnostic, GameState, GlobalUpgrades, UpgradeSpending, Costs, SlotEffect, Landing, Loadout, SlotInstance, Spin, Trace, WheelInstance, CriticalResult, SpinUpgrades } from '../game/types'
 import { requireCheck, SaveProblem } from './errors'
 import { record, validateUpgrades } from './schema'
@@ -38,17 +49,17 @@ function choice<T extends string>(raw: unknown, choices: readonly T[]): T { requ
 function list<T>(raw: unknown, maximum: number, decode: (value: unknown) => T): T[] { requireCheck(Array.isArray(raw) && raw.length <= maximum, 'SAVE_SIZE', 'Invalid or oversized saved list.'); return Array.from(raw, decode) }
 function readSlot(raw: unknown, legacy = false): SlotInstance {
   const r = object(raw), definitionId = text(r.definitionId)
-  return { id: text(r.id), definitionId, name: text(r.name), level: number(r.level), tier: number(r.tier), color: legacy ? legacySlotColor(definitionId) : choice(r.color, Object.keys(SLOT_COLORS) as (keyof typeof SLOT_COLORS)[]) }
+  return { scrapProtected:false, id: text(r.id), definitionId, name: text(r.name), level: number(r.level), tier: number(r.tier), baseValue: legacySlotBase(definitionId), quality: 1, purity: 1, color: legacy ? legacySlotColor(definitionId) : choice(r.color, Object.keys(SLOT_COLORS) as (keyof typeof SLOT_COLORS)[]) }
 }
 function readWheel(raw: unknown, legacy = false): WheelInstance {
   const r = object(raw), level = number(r.level)
   if (legacy) requireCheck(Number.isSafeInteger(level) && level >= 1, 'FRAME_SCHEMA', 'Invalid previous wheel level.')
-  return { id: text(r.id), definitionId: text(r.definitionId), name: text(r.name), level: legacy ? level - 1 : level, slots: list(r.slots, 10000, id => id === null ? null : text(id)), angle: number(r.angle), lastUpgradeCost: decodeAmount(r.lastUpgradeCost), priceRevision: legacy ? 'wheel-1' : choice(r.priceRevision, ['wheel-1', 'wheel-2']) }
+  return { scrapProtected:false, combo:freshCombo(), id: text(r.id), definitionId: text(r.definitionId), name: text(r.name), level: legacy ? level - 1 : level, quality: 1, purity: 1, slots: list(r.slots, 10000, id => id === null ? null : text(id)), angle: number(r.angle), lastUpgradeCost: decodeAmount(r.lastUpgradeCost), priceRevision: legacy ? 'wheel-1' : choice(r.priceRevision, ['wheel-1', 'wheel-2']) }
 }
 function readUpgrades(raw: unknown, legacy: boolean): GlobalUpgrades {
   const r = object(raw), ids = legacy ? LEGACY_V6_IDS : LEGACY_V7_IDS
   requireCheck(Object.keys(r).length === ids.length && ids.every(id => Object.hasOwn(r,id)), 'UPGRADE_SCHEMA', 'Invalid previous upgrade records.')
-  const mapped = Object.fromEntries(LEGACY_V7_IDS.map(id => [LEGACY_UPGRADE_MAP[id], legacy && !LEGACY_V6_IDS.some(old => old === id) ? 0 : number(r[id])]))
+  const mapped = {...freshUpgrades(),...Object.fromEntries(LEGACY_V7_IDS.map(id => [LEGACY_UPGRADE_MAP[id], legacy && !LEGACY_V6_IDS.some(old => old === id) ? 0 : number(r[id])]))}
   validateUpgrades(mapped); return mapped
 }
 function readNotifications(raw: unknown): Notifications {
@@ -97,7 +108,7 @@ function readCosts(raw: unknown): Costs {
 function readSpending(raw: unknown, legacy = false): UpgradeSpending {
   const r = object(raw), ids = legacy ? LEGACY_V6_IDS : LEGACY_V7_IDS
   requireCheck(Object.keys(r).length === ids.length && ids.every(id => Object.hasOwn(r,id)), 'UPGRADE_SPENDING', 'Missing spending records.')
-  return Object.fromEntries(LEGACY_V7_IDS.map(id => [LEGACY_UPGRADE_MAP[id], legacy && !LEGACY_V6_IDS.some(old => old === id) ? {} : readCosts(r[id])])) as UpgradeSpending
+  return {...Object.fromEntries(UPGRADE_IDS.map(id=>[id,{}])),...Object.fromEntries(LEGACY_V7_IDS.map(id => [LEGACY_UPGRADE_MAP[id], legacy && !LEGACY_V6_IDS.some(old => old === id) ? {} : readCosts(r[id])]))} as UpgradeSpending
 }
 export function decodeLegacySave(raw: unknown, policy: RulesPolicy = RULES_POLICY): GameState {
   if (record(raw)) {
@@ -114,13 +125,13 @@ export function decodeLegacySave(raw: unknown, policy: RulesPolicy = RULES_POLIC
     const legacy = r.version === 6
     requireCheck(legacy || r.version === 7, 'SAVE_VERSION', 'This save version is not supported.')
     const revision = number(r.revision)
-    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 2 : 1), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
+    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 9 : 8), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
     requireCheck((r.settled === 0) === (r.last === null), 'SPIN_HISTORY', 'Missing previous completed spin.')
-    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), version: 8, tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 2 : 1),
-      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations),
+    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), hideMaxed: true, version: 15, guide:freshGuide(), playtime:freshPlaytime(0), slotcha: freshSlotcha(), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 9 : 8),
+      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations), scraps: '0', lifetimeScraps: '0',
       slots: list(r.slots, 256, s => readSlot(s, legacy)), wheels: list(r.wheels, 64, w => readWheel(w, legacy)), inventory: list(r.inventory, 256, text), loadout: readLoadout(r.loadout), upgrades: readUpgrades(r.upgrades, legacy),
       nextSlot: number(r.nextSlot), accepted: number(r.accepted), settled: number(r.settled), pending: readSpin(r.pending), last: readSpin(r.last),
       reducedMotion: boolean(r.reducedMotion), showWheelResults: boolean(r.showWheelResults), diagnostics: list(r.diagnostics, 20, readDiagnostic) }
-    return { ...migrateRules(state, policy), last: null }
+    return { ...migrateRules(expandLegacyFrames(reconcileCapacity(validateBeforeCapacityUpdate(protectLegacyItems(state),state.rulesRevision))), policy), last: null }
   } catch (error) { if (error instanceof SaveProblem) throw error; throw new SaveProblem('SAVE_SHAPE', 'The local save contains an invalid snapshot or numeric value.') }
 }

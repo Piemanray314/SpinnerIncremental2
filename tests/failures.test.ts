@@ -36,7 +36,7 @@ describe('failure classification and player feedback', () => {
     const game = new GameController(repo, { mono: () => 0, wall: () => 1000 }, () => 0.3)
     await game.activate()
     const before = structuredClone(game.getSnapshot().state)
-    await game.action({ type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })
+    await game.action({ type: 'upgrade-slot', slotId:'s1' })
     const view = game.getSnapshot()
     expect(view.mode).toBe('active'); expect(view.saved).toBe(true)
     expect(view.state).toEqual(before)

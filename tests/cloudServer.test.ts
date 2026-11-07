@@ -1,14 +1,17 @@
+import { createSlot } from '../src/game/entities'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cloudDatabase } from './fixtures/cloudDatabase'
 import { handleCloud } from '../server/cloud/handler'
 import { hash } from '../server/cloud/http'
 import { CLOUD_COOLDOWN_MS } from '../server/cloud/saves'
 import { CLOUD_MAX_BYTES } from '../src/services/cloudTypes'
-import { freshState, acceptSpin, settleSpin } from '../src/game/engine'
+import { acceptSlotcha, settleSlotcha } from '../src/game/slotcha'
+import { UPGRADE } from '../src/content/upgradeIds'
+import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { encodeSave, decodeSave } from '../src/persistence/codec'
 import type { CloudDependencies, CloudEnv } from '../server/cloud/types'
 import type { CloudReceipt, CloudSession } from '../src/services/cloudTypes'
-import old from './fixtures/v7.json'
+import v10 from './fixtures/v10.json'
 
 afterEach(() => vi.restoreAllMocks())
 const user = '123456789012345678', other = '223456789012345678', owner = '323456789012345678'
@@ -118,15 +121,32 @@ describe('Cloudflare D1 snapshot API', () => {
       expect(f.row()).toEqual(protectedBackup)
     } finally { f.close() }
   })
-  it('migrates supported cloud snapshots without inventing earnings or changing accepted outcomes', async () => {
+  it('round-trips exact Scraps and removed ownership through Cloud Save/Load',async()=>{
+    const f=await fixture()
+    try{
+      const base=freshState();base.upgrades[UPGRADE.spinningForSlots]=1;base.slots.push(createSlot('s6','pie1'));base.inventory.push('s6');base.nextSlot=7;const state=transact(base,{type:'scrap',kind:'slot',id:'s6'})
+      expect((await f.call('save',{...f.op(),snapshot:encodeSave(state)})).status).toBe(200)
+      f.advance(CLOUD_COOLDOWN_MS)
+      const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
+      const loaded=decodeSave((await response.json() as CloudReceipt).snapshot)
+      expect(loaded).toEqual(state);expect(loaded.scraps).toBe('1');expect(loaded.inventory).not.toContain('s6')
+    }finally{f.close()}
+  })
+  it('round-trips an accepted Slotcha sequence through D1 without rerolling, double grants or lifetime earnings', async () => {
     const f = await fixture()
     try {
-      await f.db.prepare('UPDATE cloud_profiles SET payload=?1, cloud_revision=1 WHERE discord_id=?2').bind(JSON.stringify(old.pending), user).run()
-      const result = await f.call('load', f.op(1)); expect(result.status).toBe(200)
-      const receipt = await result.json() as CloudReceipt
-      expect(decodeSave(receipt.snapshot)).toEqual(decodeSave(old.pending))
-      expect(f.row().payload).toBe(JSON.stringify(old.pending)) // Original retained until explicit Save.
-      expect(decodeSave(receipt.snapshot).pending!.pies.value).toBe('80.8')
+      const state=freshState();state.upgrades[UPGRADE.spinningForSlots]=1
+      const pending=acceptSlotcha(acceptSpin(state,1000,()=>.3),1000,()=>.5)
+      expect((await f.call('save',{...f.op(),snapshot:encodeSave(pending)})).status).toBe(200)
+      f.advance(CLOUD_COOLDOWN_MS)
+      const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
+      const restored=decodeSave((await response.json() as CloudReceipt).snapshot)
+      expect(restored).toEqual(pending)
+      const granted=settleSlotcha(restored,16000)
+      expect(granted.slots).toHaveLength(6);expect(granted.pies).toBe('0');expect(granted.lifetimeRotations).toBe('0')
+      expect(settleSlotcha(granted,99999)).toBe(granted)
+      const done=settleSpin(granted,3000)
+      expect(done.pies).toBe('3');expect(done.slots).toHaveLength(6)
     } finally { f.close() }
   })
   it('preserves both snapshots and cooldown when D1 fails, without exposing technical details', async () => {
@@ -174,4 +194,20 @@ describe('Discord authorization-code sessions', () => {
       expect(session).toEqual({ available: true, account: null })
     } finally { f.close() }
   })
+})
+
+describe('approved cloud development reset boundary',()=>{
+ it('refuses discarded uploads and loads without changing cooldown, then archives the old payload on an explicit current Save',async()=>{
+  const f=await fixture()
+  try{
+   const previous=v10.pending,raw=JSON.stringify(previous)
+   expect((await f.call('save',{...f.op(),snapshot:previous})).status).toBe(422)
+   await f.db.prepare('UPDATE cloud_profiles SET payload=?1, cloud_revision=1 WHERE discord_id=?2').bind(raw,user).run()
+   expect((await f.call('load',f.op(1))).status).toBe(409);expect(f.row().next_allowed_at).toBe(0);expect(f.row().payload).toBe(raw)
+   const current=freshState(1000)
+   expect((await f.call('save',{...f.op(1),snapshot:encodeSave(current)})).status).toBe(200)
+   expect(f.row().backup_payload).toBe(raw);f.advance(CLOUD_COOLDOWN_MS)
+   const response=await f.call('load',f.op(2));expect(response.status).toBe(200);expect(decodeSave((await response.json() as CloudReceipt).snapshot)).toEqual(current)
+  }finally{f.close()}
+ })
 })

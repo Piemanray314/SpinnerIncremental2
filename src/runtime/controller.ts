@@ -1,3 +1,6 @@
+import { projectPlaytime, withPlaytime } from '../game/playtime'
+import { slotchaDuration } from '../game/slotchaTiming'
+import { acceptSlotcha, settleSlotcha } from '../game/slotcha'
 import { UPGRADE } from '../content/upgradeIds'
 import { acceptSpin, freshState, settleSpin, transact } from '../game/engine'
 import type { Action, GameState } from '../game/types'
@@ -14,6 +17,7 @@ export interface View {
   busy: boolean
   message: string
   saved: boolean
+  canRepair?: boolean
   canRecover: boolean
   showResult: boolean
   feedback: Feedback | null
@@ -22,8 +26,11 @@ export interface View {
 export class GameController {
   private view: View = { mode: 'loading', state: null, busy: false, message: 'Opening local save…', saved: false, canRecover: false, showResult: false, feedback: null, diagnostics: [] }
   private listeners = new Set<() => void>()
+  private timeAnchor=0
   private anchor = 0
   private resumedElapsed = 0
+  private slotchaAnchor = 0
+  private slotchaResumed = 0
   private running = false
   private hasControl = false
   private resultDeadline = 0
@@ -39,6 +46,8 @@ export class GameController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
   getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
+  getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(slotchaDuration(this.view.state.slotcha.pending), this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
+  getPlaytime=()=>this.view.state?projectPlaytime(this.view.state.playtime,this.hasControl&&this.view.mode==='active'?Math.max(0,this.clock.mono()-this.timeAnchor):0,this.clock.wall()):null
   private publish(update: Partial<View>) {
     this.view = { ...this.view, ...update }
     for (const listener of this.listeners) listener()
@@ -57,16 +66,19 @@ export class GameController {
       const loaded = await this.repository.load()
       if (!this.hasControl) return
       if (loaded.kind !== 'ready') {
-        this.publish({ mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, busy: false, saved: false })
+        this.publish({ diagnostics: [...this.view.diagnostics.slice(-19), { checkId: loaded.checkId, context: loaded.message, at: this.clock.wall() }], mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, canRepair: loaded.kind === 'recovery' && !!loaded.canRepair, busy: false, saved: false })
         return
       }
-      const state = loaded.state ?? freshState()
+      const state = loaded.state ?? freshState(this.clock.wall())
       if (!loaded.state) await this.repository.save(state, null)
       if (!this.hasControl) return
       this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
+      this.timeAnchor=this.clock.mono()
       this.anchor = this.clock.mono()
+      this.slotchaAnchor = this.clock.mono()
+      this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
-      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, showResult: false, feedback: null })
+      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
@@ -78,8 +90,12 @@ export class GameController {
     if (failure.kind === 'rule') this.publish({ message: failure.message, feedback, diagnostics, busy: false })
     else this.publish({ mode: 'error', busy: false, saved: false, message: failure.message, feedback, diagnostics })
   }
-  private async commit(next: GameState, startClock = false) {
+  private async commit(next: GameState, startClock = false, startSlotcha = false) {
+    const sampled=this.timeAnchor+Math.max(0,Math.floor(this.clock.mono()-this.timeAnchor))
+    next=withPlaytime(next,Math.max(0,sampled-this.timeAnchor),this.clock.wall())
     await this.repository.save(next, this.view.state!.revision)
+    this.timeAnchor=sampled
+    if (startSlotcha) { this.slotchaAnchor = this.clock.mono(); this.slotchaResumed = 0 }
     if (startClock) { this.anchor = this.clock.mono(); this.resumedElapsed = 0 }
     this.publish({ state: next, busy: false, message: 'Saved locally', saved: true, feedback: null })
   }
@@ -97,9 +113,38 @@ export class GameController {
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
+  async rollSlot() {
+    if (this.view.mode !== 'active' || this.view.busy || !this.view.state || this.view.state.slotcha.pending) return
+    this.running = true
+    this.publish({ busy: true, saved: false, message: 'Saving slot roll…' })
+    let phase: FailureContext = 'action'
+    try {
+      const next = acceptSlotcha(this.view.state, this.clock.wall(), this.random)
+      phase = 'storage'
+      await this.commit(next, false, true)
+    } catch (error) { this.handleFailure(error, phase) }
+    finally { this.running = false }
+  }
   async tick() {
     if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    if(this.clock.mono()-this.timeAnchor>=15000){
+      this.running=true;this.publish({busy:true,saved:false})
+      try{await this.commit({...this.view.state,revision:this.view.state.revision+1})}catch(error){this.handleFailure(error,'storage')}finally{this.running=false}
+      if(this.view.mode!=='active'||!this.hasControl)return
+    }
+    if (this.view.state.slotcha.pending && this.getSlotchaElapsed() >= slotchaDuration(this.view.state.slotcha.pending)) {
+      this.running = true
+      let phase: FailureContext = 'calculation'
+      try {
+        const next = settleSlotcha(this.view.state, this.getSlotchaElapsed())
+        this.publish({ busy: true, saved: false, message: 'Saving new slot…' })
+        phase = 'storage'
+        await this.commit(next)
+      } catch (error) { this.handleFailure(error, phase) }
+      finally { this.running = false }
+      if (this.view.mode !== 'active' || !this.hasControl) return
+    }
     if (!this.view.state.pending) {
       if (!this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
       this.autoDue ??= this.clock.mono() + 1000
@@ -134,6 +179,17 @@ export class GameController {
     } catch (error) { this.handleFailure(error, 'storage') }
     finally { this.running = false }
   }
+  async repairFrames() {
+    if (this.view.mode !== 'recovery' || !this.view.canRepair || this.view.busy || !this.hasControl) return
+    this.running = true
+    this.publish({ busy: true })
+    try {
+      await this.repository.repairFrames()
+      this.running = false
+      if (this.hasControl) await this.activate()
+    } catch (error) { this.handleFailure(error, 'storage') }
+    finally { this.running = false }
+  }
   async recover() {
     if (this.view.mode !== 'recovery' || !this.view.canRecover || this.view.busy || !this.hasControl) return
     this.running = true
@@ -146,9 +202,16 @@ export class GameController {
     finally { this.running = false }
   }
   async release() {
-    // Disable new actions, then wait for the one possible transaction to finish.
+    const count=this.hasControl&&this.view.mode==='active',cutoff=this.clock.mono(),wall=this.clock.wall()
     this.standby('Control moved to another tab. Activate this tab to continue here.')
-    while (this.running) await new Promise(resolve => setTimeout(resolve, 20))
+    while(this.running)await new Promise(resolve=>setTimeout(resolve,20))
+    if(count&&this.view.state&&cutoff>this.timeAnchor){
+      const next=withPlaytime({...this.view.state,revision:this.view.state.revision+1},Math.max(0,cutoff-this.timeAnchor),wall)
+      this.running=true
+      try{await this.repository.save(next,this.view.state.revision);this.timeAnchor=cutoff;this.publish({state:next})}
+      catch(error){this.handleFailure(error,'storage')}
+      finally{this.running=false}
+    }
     this.standby('Control moved to another tab. Activate this tab to continue here.')
   }
 }

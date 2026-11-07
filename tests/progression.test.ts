@@ -10,6 +10,7 @@ import { decodeSave, encodeSave } from '../src/persistence/codec'
 
 const funded = (pies = '1000', rotations = '0') => {
   const s = freshState()
+  s.guide.step=10
   s.pies = s.lifetimePies = amount(pies); s.rotations = s.lifetimeRotations = amount(rotations)
   return s
 }
@@ -24,12 +25,12 @@ describe('support unlock progression', () => {
     expect(done.pies).toBe('3'); expect(done.rotations).toBe('3.825')
     expect(validateSave(done)).toEqual(done)
   })
-  it('grants a mounted inactive addition wheel exactly once for 25 pies', () => {
-    const s = funded('25'), next = transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 100 })
-    expect(next.pies).toBe('0'); expect(next.lifetimePies).toBe('25')
+  it('grants a mounted inactive addition wheel exactly once for 100 pies', () => {
+    const s = funded('100'), next = transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 100 })
+    expect(next.pies).toBe('0'); expect(next.lifetimePies).toBe('100')
     expect(buildUnlocked(next)).toBe(true); expect(supportCapacity(next.upgrades)).toBe(1)
     expect(next.wheels).toHaveLength(2); expect(next.slots).toHaveLength(6)
-    expect(next.wheels[1].slots).toEqual(['s6']); expect(next.inventory).toEqual(['s5'])
+    expect(next.wheels[1].slots).toEqual(['s6',null,null,null,null]); expect(next.inventory).toEqual(['s5'])
     expect(next.loadout.supportWheelIds).toEqual([])
     expect(() => transact(next, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })).toThrow('Maximum')
     const equipped = transact(next, { type: 'add-wheel', wheelId: next.wheels[1].id })
@@ -37,7 +38,7 @@ describe('support unlock progression', () => {
     expect(validateSave(equipped)).toEqual(equipped)
   })
   it('requires the first unlock, then grants multiplication and a second position for 150 pies', () => {
-    const s = funded('175'), before = JSON.stringify(s)
+    const s = funded('250'), before = JSON.stringify(s)
     expect(() => transact(s, { type: 'buy-global', upgradeId: UPGRADE.multipliers, mode: 1 })).toThrow('previous')
     expect(JSON.stringify(s)).toBe(before)
     let next = transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
@@ -48,20 +49,20 @@ describe('support unlock progression', () => {
     expect(decodeSave(encodeSave(next))).toEqual(next)
   })
   it('allocates grant slot IDs after retained older inventory without collisions', () => {
-    let s = funded('175')
+    let s = funded('250')
     s.slots.push(createSlot('s6', 'pie1')); s.inventory.push('s6'); s.nextSlot = 7
     expect(s.inventory).toContain('s6')
     s = transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
-    expect(s.wheels[1].slots).toEqual(['s7'])
+    expect(s.wheels[1].slots).toEqual(['s7',null,null,null,null])
     s = transact(s, { type: 'buy-global', upgradeId: UPGRADE.multipliers, mode: 1 })
-    expect(s.wheels[2].slots).toEqual(['s8'])
+    expect(s.wheels[2].slots).toEqual(['s8',null,null,null,null,null])
     expect(s.nextSlot).toBe(9); expect(validateSave(s)).toEqual(s)
   })
   it('does not charge or grant anything on insufficient funds or owned-item limits', () => {
     const s = funded('24'), before = JSON.stringify(s)
     expect(() => transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })).toThrow('afford')
     expect(JSON.stringify(s)).toBe(before)
-    const full = funded('25')
+    const full = funded('100')
     for (let i = 1; i < 64; i++) full.wheels.push(createWheel('fixture-' + i, 'pie-frame'))
     const original = structuredClone(full)
     expect(() => transact(full, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })).toThrow('limit')
@@ -91,9 +92,9 @@ describe('support unlock progression', () => {
     expect(() => transact(s, { type: 'buy-global', upgradeId: UPGRADE.additionalWheelSlot, mode: 1 })).toThrow('Maximum')
     expect(validateSave(s)).toEqual(s)
   })
-  it('blocks unlock purchases during an accepted spin', () => {
+  it('allows unlock purchases during an accepted spin', () => {
     const s = acceptSpin(funded(), 0, () => 0.3), before = structuredClone(s)
-    expect(() => transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })).toThrow('Finish the spin')
+    expect(transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 }).pending).toEqual(s.pending)
     expect(s).toEqual(before)
   })
   it('fits both grants into the final positions of a large existing inventory', () => {

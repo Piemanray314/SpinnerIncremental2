@@ -1,5 +1,5 @@
 import { UPGRADE } from '../src/content/upgradeIds'
-import { fullBuild as freshState } from './fixtures/build'
+import { fullBuild as freshState , payingRandom } from './fixtures/build'
 import { encodeSave } from '../src/persistence/codec'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
@@ -22,7 +22,7 @@ describe('validated local storage and recovery', () => {
   it('round-trips a pending outcome and settles it once after refresh', async () => {
     const state = freshState()
     await repository.save(state, null)
-    const pending = acceptSpin(state, 1000, () => 0.3)
+    const pending = acceptSpin(state, 1000, payingRandom())
     await repository.save(pending, state.revision)
     repository.close()
     const reloaded = await repository.load()
@@ -33,7 +33,7 @@ describe('validated local storage and recovery', () => {
     await repository.save(done, pending.revision)
     const again = await repository.load()
     if (again.kind !== 'ready' || !again.state) throw new Error('No save')
-    expect(settleSpin(again.state, 90000).pies).toBe('40')
+    expect(settleSpin(again.state, 90000).pies).toBe('26.47008')
     expect(again.state.settled).toBe(1)
   })
   it('rejects stale concurrent writes without overwriting the winner', async () => {
@@ -48,7 +48,7 @@ describe('validated local storage and recovery', () => {
     expect(loaded.kind === 'ready' && loaded.state?.revision).toBe(1)
   })
   it('persists a one-time support grant without granting or charging again on reload', async () => {
-    const state = lockedState(); state.pies = state.lifetimePies = '25'
+    const state = lockedState();state.guide.step=6; state.pies = state.lifetimePies = '100'
     await repository.save(state, null)
     const unlocked = transact(state, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
     await repository.save(unlocked, state.revision); repository.close()
@@ -61,7 +61,7 @@ describe('validated local storage and recovery', () => {
   it('offers last-good recovery without silently resetting malformed progress', async () => {
     const state = freshState()
     await repository.save(state, null)
-    const pending = acceptSpin(state, 1000, () => 0.3)
+    const pending = acceptSpin(state, 1000, payingRandom())
     await repository.save(pending, 0)
     await repository.save(settleSpin(pending, 3000), 1)
     await put('current', { version: 1, pies: 'broken' })
@@ -71,7 +71,7 @@ describe('validated local storage and recovery', () => {
     await repository.recover()
     const recovered = await repository.load()
     if (recovered.kind !== 'ready' || !recovered.state) throw new Error('No recovery')
-    expect(settleSpin(recovered.state, 3000).pies).toBe('40')
+    expect(settleSpin(recovered.state, 3000).pies).toBe('26.47008')
     expect(recovered.state.diagnostics).toEqual([])
   })
   it('refuses a newer save without replacing it or restoring over it', async () => {
@@ -85,7 +85,7 @@ describe('validated local storage and recovery', () => {
   })
   it('keeps both records when no valid recovery exists and refuses replacement', async () => {
     await repository.save(freshState(), null)
-    await put('current', 'broken'); await put('backup', 'also broken')
+    await put('current', 'broken'); await put('backup', 'also broken'); await put('checkpoint-recent', 'broken'); await put('checkpoint-older', 'broken')
     const result = await repository.load()
     expect(result.kind === 'recovery' && result.backup).toBe(null)
     await expect(repository.save(freshState(), null)).rejects.toThrow()
@@ -160,7 +160,7 @@ describe('schema and integrity diagnostics', () => {
     expect(JSON.stringify(state)).toBe(before)
   })
   it('rejects changed pending rewards, geometry and missing fields', () => {
-    const pending = acceptSpin(freshState(), 0, () => 0.3)
+    const pending = acceptSpin(freshState(), 0, payingRandom())
     const geometry = structuredClone(pending); geometry.pending!.landings[0].to = 0
     expect(() => validateSave(geometry)).toThrow()
     const trace = structuredClone(pending); trace.pending!.pies.value = '9000'

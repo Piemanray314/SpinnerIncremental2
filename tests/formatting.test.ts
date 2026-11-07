@@ -70,7 +70,7 @@ describe('currency and validated price presentation', () => {
     expect(formatCurrency('1', 'rotations', { nameCase: 'title' })).toBe('1 Rotation')
     for (const value of ['0.6', '1.4', '0.9999', '1.00001']) expect(formatCurrency(value, 'pies')).toBe(value + ' pies')
     expect(currencyName('rotations')).toBe('rotations')
-    expect(orderedCurrencies()).toEqual(['pies', 'rotations'])
+    expect(orderedCurrencies()).toEqual(['pies', 'rotations', 'scraps'])
     expect(CURRENCY_DISPLAY.rotations.id).toBe('rotations')
     expect(formatCosts({ rotations: '2', pies: '1' })).toBe('1 pie & 2 rotations')
     expect(formatCosts({ rotations: '1' })).toBe('1 rotation')
@@ -108,7 +108,7 @@ it('keeps units and AST order while formatting calculation explanations', () => 
 })
 
 it('changing only display options leaves amounts, quotes, purchases, rewards, and serialized saves unchanged', () => {
-  const state = freshState(); state.pies = state.lifetimePies = '1234567.890123456789'
+  const state = freshState(); state.guide.step=2; state.pies = state.lifetimePies = '1234567.890123456789'
   const original = structuredClone(state), wire = encodeSave(state)
   const quote = quotePurchase(state, 0, 3, 'max', () => ({ pies: '12345.6789' }))
   const bought = transact(state, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })

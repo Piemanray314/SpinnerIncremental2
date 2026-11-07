@@ -1,3 +1,4 @@
+import { CHECKPOINT_RECENT, CHECKPOINT_OLDER } from '../src/persistence/checkpoints'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { acceptSpin, freshState, settleSpin } from '../src/game/engine'
@@ -29,6 +30,9 @@ describe('cloud restoration stays atomic and separate from earnings', () => {
       expect(next).toEqual({ ...pending, revision: 1 })
       expect(await f.read(CLOUD_LOAD_ARCHIVE)).toEqual({ current: before, backup: before })
       expect(await f.read('current')).toEqual(await f.read('backup'))
+      expect(await f.read(CHECKPOINT_RECENT)).toMatchObject({save:encodeSave(next)})
+      expect(await f.read(CHECKPOINT_OLDER)).toMatchObject({save:encodeSave(next)})
+      expect(await f.read(CLOUD_LOAD_ARCHIVE+':checkpoints')).toMatchObject({recent:{save:before}})
       const done = settleSpin(decodeSave(await f.read('current')), 3000)
       expect(done.pies).toBe('3'); expect(done.lifetimePies).toBe('3'); expect(settleSpin(done, 9000)).toBe(done)
     } finally { f.close() }
@@ -54,6 +58,16 @@ describe('cloud restoration stays atomic and separate from earnings', () => {
       await expect(replaceCloudCheckpoint(f.factory, freshState(), 0, signal())).rejects.toThrow(/Local disk/)
       expect(await f.read('current')).toEqual(before); expect(await f.read('backup')).toEqual(before); expect(await f.read(CLOUD_LOAD_ARCHIVE)).toBeUndefined()
     } finally { f.close() }
+  })
+  it('rolls back the whole restore if rebasing the safety history fails', async () => {
+    const f=await fixture(), put=IDBObjectStore.prototype.put
+    try {
+      const before=await f.read('current'), recent=await f.read(CHECKPOINT_RECENT)
+      vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key===CHECKPOINT_OLDER)throw Error('Safety history write failed');return put.call(this,value,key)})
+      await expect(replaceCloudCheckpoint(f.factory,freshState(),0,signal())).rejects.toThrow()
+      expect(await f.read('current')).toEqual(before);expect(await f.read('backup')).toEqual(before)
+      expect(await f.read(CHECKPOINT_RECENT)).toEqual(recent);expect(await f.read(CLOUD_LOAD_ARCHIVE)).toBeUndefined()
+    }finally{f.close()}
   })
   it('closes a late database connection after cancellation instead of resuming obsolete work', async () => {
     const close = vi.fn(), abort = new AbortController()

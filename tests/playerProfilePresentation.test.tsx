@@ -5,6 +5,8 @@ import { CloudAccountContext } from '../src/ui/cloudAccountContext'
 import { normalizePlayerName, validPlayerName } from '../src/services/playerProfile'
 import { mergeCloudAccount } from '../src/services/mergeCloudAccount'
 import { changePlayerName } from '../src/services/cloudApi'
+import { Settings } from '../src/ui/Settings'
+import { freshState } from '../src/game/engine'
 import type { CloudInfo } from '../src/services/cloudTypes'
 const account: CloudInfo = { accountId: '123456789012345678', playerId: 2, displayName: 'Player 2', avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', nextNameChangeAt: 0, hasSave: false, revision: 0, savedAt: null, nextAllowedAt: 0, ownerExempt: false }
 afterEach(() => vi.unstubAllGlobals())
@@ -26,6 +28,16 @@ describe('Settings profile presentation', () => {
     expect(renderToStaticMarkup(<CloudAccountContext.Provider value={value}><AccountSettings /></CloudAccountContext.Provider>)).toContain('href="/api/cloud/login"')
     const html = renderToStaticMarkup(<ProfileView account={{ ...account, displayName: '<img src=x onerror=x>' }} now={0} busy={false} draft="" setDraft={() => {}} changeName={() => {}} />)
     expect(html).toContain('&lt;img src=x onerror=x&gt;'); expect(html).not.toContain('<img src=x')
+  })
+  it('keeps account actions with the profile before the form and renders the renamed settings sections', () => {
+    vi.stubGlobal('location', { search: '' })
+    const value = { session: { available: true as const, account }, refresh: async () => {}, updateAccount: () => {}, clearAccount: () => {}, signOut: async () => {} }
+    const html = renderToStaticMarkup(<CloudAccountContext.Provider value={value}><Settings state={freshState()} disabled={false} action={() => {}} /></CloudAccountContext.Provider>)
+    expect(html).toContain('aria-label="Account Settings"')
+    expect(html).toContain('aria-label="General Settings"')
+    expect(html).toMatch(/class="account-overview">.*aria-label="Account Actions">.*Refresh Account.*Sign Out.*<form class="player-name-form"/)
+    expect(html).toContain('Local Progress')
+    expect(html).not.toContain('<h2>Presentation</h2>')
   })
   it('uses normalized Unicode code points instead of economic formatting or UTF-16 length', () => {
     expect(normalizePlayerName('  Ｐｉｅ  ')).toBe('Pie')
