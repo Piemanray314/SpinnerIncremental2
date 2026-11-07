@@ -74,7 +74,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(13);expect(state.revision).toBe(v11.pending.revision+2)
+  expect(state.version).toBe(14);expect(state.revision).toBe(v11.pending.revision+3)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)
@@ -98,7 +98,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('rejects missing, noncanonical and unfunded new fields, and preserves unknown newer versions',()=>{
   for(const value of [undefined,['0.0',0],['-1',0],['1',0]]){const s=encodeSave(freshState());Object.assign(s,{scraps:value});expect(()=>decodeSave(s)).toThrow()}
-  const newer=encodeSave(freshState());Object.assign(newer,{version:14});expect(()=>decodeSave(newer)).toThrow('newer version')
+  const newer=encodeSave(freshState());Object.assign(newer,{version:15});expect(()=>decodeSave(newer)).toThrow('newer version')
  })
 })
 

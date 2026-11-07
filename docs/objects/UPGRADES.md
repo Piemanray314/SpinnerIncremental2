@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 13 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 14 / encoding 1 / rules-2 / calculation format 8 (retained formats 5/6/7 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -19,6 +19,10 @@ All global upgrade IDs are six-digit **strings**, including leading zeros: `XTTY
 | 001004 | luckyWheels | Lucky Wheels |
 | 001005 | powerWheels | Power Wheels |
 | 001006 | infiniteEnergyGlitch | Infinite Energy Glitch |
+| 001007 | comboGamer | Combo Gamer! |
+| 001008 | strongoCombo | Strongo Combo |
+| 001009 | comboCongo | Combo Congo |
+| 001010 | scalingCombo | Scaling Combo |
 
 `content/upgradeIds.ts` is authoritative. `UPGRADE.alias` improves source readability but evaluates to the six-digit ID in actions, prerequisites, catalog entries, quotes, global levels, payment records, migration plans, and frozen spin inputs. Catalog validation checks registered/unique IDs and category digits. Names/order changes do not change identity or behavior. New categories require explicit type/handler/catalog support, not just a new code.
 
@@ -32,8 +36,9 @@ Schema-6/7 verbose readers use frozen explicit legacy mappings; schema 8 writes 
 | name | string | Replaceable player-facing name. |
 | category | Slots / Wheels | Current UI group; not an effect handler. |
 | description | string | Player-facing copy; not executable rules. |
-| maxLevel | positive safe integer | Purchased global level cap. |
-| cost | list or supported formula | List has complete consecutive Price coverage. Formula is faster/lucky/power; handlers are exhaustive. Canonical nonnegative paid amounts need a positive component; an intentional free level is explicitly `{ free: true }`. |
+| maxLevel | positive safe integer | Purchased global level cap; Number.MAX_SAFE_INTEGER is the engineering representation for uncapped Strongo/Scaling. |
+| cost | list or supported formula | List has complete consecutive Price coverage. Formula is faster/lucky/power/strongo/congo/scaling; handlers are exhaustive. Canonical nonnegative paid amounts need a positive component; an intentional free level is explicitly `{ free: true }`. |
+| visibility | optional {minGuideStep?,lifetimePiesAbove?} | Typed guide/lifetime predicates; absent means no additional visibility gate. |
 | requires | optional UpgradeId | Existing prerequisite; catalog checks references/cycles. |
 | grant | optional addition / multiplication | One-time mounted inactive support grant, committed with its payment/level. |
 | refundReset | level-only / owner-policy-required | Level-only resets can use explicit price migrations if there are no dependent upgrades. Another one?, Multipliers!, Additional Wheel Slot, Spinning for Slots, and Infinite Energy Glitch require unresolved owner retention policy. |
@@ -68,3 +73,5 @@ Hide Maxed is a saved presentation preference (GameState.hideMaxed), default tru
 Scraps is registered as a third cost/spending/refund currency in schema 12. No current upgrade price changes or uses it. Shared quotes/payments and actual-spending serialization include it; older s-coded maps are refused. Scrapping a granted item does not reset the granting upgrade, refund payments or allow repurchase. Grant-reset retention decisions remain required.
 
 UpgradeDefinition.visibility is optional readonly {minGuideStep}, integer 0..10. Default means no guide condition. UI and purchase dispatch share the predicate; prerequisites are separate. Current Slots visibility: Tasty 2, other Slots 3; Wheels: Another one? 6, others 7. Wheels categories appear at guide step 6. Another one? now costs 100 pies. The owner approved resetting all pre-13 development gameplay rather than refunding/resetting this grant upgrade in place. Released global refund/retention policy remains unchanged. Levels/global purchases and individual upgrades are allowed during accepted Play; their effects apply to later spins.
+
+Combo Gamer! is visible above 20,000 lifetime pies and costs 100,000 pies. Its three dependent combo upgrades require the purchased unlock; exact formulas are in FORMULAS.md. Combo Gamer! is owner-policy-required for future reset retention; its level-only dependents use existing actual-paid accounting. All new records start at zero under schema 14. Current effects display through pure presentation/upgradeEffects.ts and never drive rewards. Unaffordable card/title clicks may dismiss a green highlight without purchasing; actual purchases acknowledge their hint atomically. Visibility now supports optional minGuideStep and canonical lifetimePiesAbove, checked jointly with prerequisites. Multipliers! uses Step 6 so the second-support quest is achievable.

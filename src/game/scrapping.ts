@@ -1,5 +1,5 @@
 import { UPGRADE } from '../content/upgradeIds'
-import { activeWheels, getSlot, getWheel, slotCapacity, wheelDefinition } from './entities'
+import { activeWheels, getSlot, getWheel, slotCapacity, wheelCapacity } from './entities'
 import { amount, decimal, plus } from './numbers'
 import { NOTIFICATION_GROUPS } from './notifications'
 import { RuleRejection, assertNever } from './errors'
@@ -9,7 +9,7 @@ export type ScrapKind = 'slot' | 'wheel'
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
     case 'slot': return amount(slotCapacity(getSlot(state,id)))
-    case 'wheel': return amount(decimal(wheelDefinition(getWheel(state,id)).maxCapacity).div(2))
+    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id))).div(2))
     default: return assertNever(kind,'Scrap kind')
   }
 }

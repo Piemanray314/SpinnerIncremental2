@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 7, 2026 / state schema 13 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
+Current rules: November 7, 2026 / state schema 14 / encoding 1 / rules-2 / new calculation format 8 (retained formats 5/6/7 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -15,7 +15,7 @@ Current rules: November 7, 2026 / state schema 13 / encoding 1 / rules-2 / new c
 
 ## Individual Slot Effects and Capacity
 
-Current interpreter: **format 7**. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
+Intrinsic formulas remain the frozen format-7 rules, reused by current format 8. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
 
 | Intrinsic value | Formula |
 | --- | --- |
@@ -55,7 +55,7 @@ Sources: [itemMath.ts](../src/game/itemMath.ts), [calculationV2.ts](../src/game/
 1. Start each resource total at 0.
 2. Main resource landing adds its evaluated slot effect.
 3. Resolve active supports in displayed order. Addition: total = total + effect. Multiplication: total = total × effect. Empty landings perform no slot operation.
-4. Apply the combined global critical scaling to slot-generated resource totals.
+4. Apply combined critical scaling, then combined active-wheel combo scaling to slot-generated resource totals.
 5. Add physical travel rotations separately.
 
 A support targeting “main” uses the main landed resource's currency, falling back to the main frame's default currency for an empty landing.
@@ -63,15 +63,15 @@ A support targeting “main” uses the main landed resource's currency, falling
 For each active wheel, including empty wheels:
 
 - Critical Chance C = Lw + U(Lucky Wheels), measured in percentage points. Base chance before these terms is 0%.
-- Critical magnitude M = 3 × 1.1^U(Power Wheels).
+- Critical magnitude M = 2 × 1.1^U(Power Wheels).
 - Guaranteed hits = floor(C / 100).
 - Extra hit = 1 when an independent uniform roll r in [0,1) is less than (C mod 100)/100, otherwise 0.
 - H = guaranteed hits + extra hit.
 - Wheel critical scaling = M^H.
 - Global critical scaling G = product of all active wheel critical scalings.
 
-Final pies = ordered pie total × G.
-Final rotations = actual travel degrees / 360 + ordered slot-generated rotation total × G.
+Final pies = ordered pie total × (G × combinedComboFactor).
+Final rotations = actual travel degrees / 360 + ordered slot-generated rotation total × (G × combinedComboFactor).
 
 Supports do not scale physical rotations. Different additive and multiplicative support orders are intentionally not interchangeable.
 
@@ -94,11 +94,13 @@ Source: [calculationV1.ts](../src/game/calculationV1.ts) / [current trace wrappe
 | Prestige eligibility | Ls mod 100 = 0 and Ls < 100T |
 | Slot prestige price | 10000^(K + 1) rotations |
 | Prestige transition | Ls → Ls + 1; preserve cumulative effects |
-| Ordinary slot next-level price | floor(sqrt(b) × (x^2 + 4)/4 × ((x + 100)/100)^((x/4) × sqrt((5+q)/(10+p)))) pies |
-| Individual wheel next-level price | 100 × floor(sqrt(b) × (x^3 + 3) × ((x + 100)/100)^(x^2 × (5+q)/(5+p))) rotations |
+| Ordinary slot next-level price | floor(sqrt(b) × (x^2 + 4)/4 × ((x + 100)/100)^((x/4) × sqrt((5+q)/(10+p)))) × 10^(p+q−2) pies |
+| Individual wheel next-level price | 100 × floor(sqrt(b) × (x^3 + 3) × ((x + 100)/100)^(x^2 × (5+q)/(5+p))) × 10^(p+q−2) rotations |
 | Wheel level cap / prestige | No gameplay cap; no wheel prestige |
 
 x is the **current** individual level. At a slot prestige boundary the manual prestige price replaces the ordinary next-level purchase. Tier 1 stops at 100. Buy Max never crosses a prestige boundary or automatically pays prestige.
+
+The quality/purity factor multiplies after all existing flooring/scaling. q=p=1 gives ×1; a combined rating sum of 5 gives ×1000. A floored zero remains an explicitly Free individual level. Slot prestige and global prices do not receive this factor. Retained wheel-3 payments validate the pre-factor curve; new payments record wheel-4.
 
 Individual wheels start at 0; the first 0→1 purchase costs 300 rotations at b=q=p=1. The ×100 applies **after flooring**, only to this individual wheel formula. Global upgrade prices are unchanged. The old 5-pie spare purchase is removed; the starting spare remains. Slotcha now acquires slots.
 
@@ -121,6 +123,10 @@ Prices are per consecutive level, not cumulative totals. Formula x is the curren
 | Power Wheels | 50 | 100 × 10^x rotations |
 | Spinning for Slots | 1 | 10,000 pies; unlock Slotcha |
 | Infinite Energy Glitch | 1 | 10,000 rotations; unlock Manual/Automatic |
+| Combo Gamer! | 1 | 100,000 pies; visible only when lifetime pies >20,000 |
+| Strongo Combo | Uncapped | 10^6 × 10^x pies |
+| Combo Congo | 90 | 10^12 × 2.8^x pies |
+| Scaling Combo | Uncapped | 10^9 × y^2 × y^(y^(y/100)) pies; y=x+1 is the level being bought |
 
 Small fractional formula prices (<10^6) are floored. Larger fractional formula prices retain arithmetic precision, unless their formula explicitly includes floor (individual prices do). Lucky price uses the equivalent 10^x / 3^(x-1) for x≥1 to avoid a repeating-third approximation changing exact small integer prices; x=0 costs 3.
 
@@ -128,15 +134,15 @@ For Buy n, sum costs at x, x+1, …, x+n-1 **for every required currency**. Purc
 
 Price configuration must contain canonical nonnegative amounts with a positive component. An intentionally free fixture/future level must be exactly `{ free: true }`; missing entries, empty objects, and all-zero prices are configuration errors. No global upgrade is currently free; small rolled-base individual levels can be explicitly free under the floor formula below. The 10^9 price is written `1000000000` in content to match canonical decimal encoding; its numeric value is unchanged. No formulas, prices, or progression changed in the configuration-validation pass.
 
-Bulk tail optimization requires prices to be nondecreasing **in each currency**, with an absent currency treated as zero. It is explicitly enabled only for individual-wheel prices with fixed positive b and fixed q/p: x³+3 and ((x+100)/100)^(x²×(5+q)/(5+p)) are positive nondecreasing for x≥0; flooring and ×100 preserve this. A future changing rating, discount or curve needs a new proof before opting in. A remaining tail is skipped only when its monotone upper bound is below the existing arithmetic-precision threshold; irregular/discounted lists do not use this optimization. Configuration errors are not treated as insufficient funds or numeric limits.
+Bulk tail optimization requires prices to be nondecreasing **in each currency**, with an absent currency treated as zero. It is enabled for fixed-rating individual-wheel prices and supported monotone global formula prices. For individual wheels: x³+3 and ((x+100)/100)^(x²×(5+q)/(5+p)) are positive nondecreasing for x≥0; flooring, ×100 and the positive fixed rating factor preserve this. Global 5^x, (10/3)^x, 10^x, Strongo 10^x and Congo 2.8^x are nondecreasing; Scaling uses y≥1, with positive nondecreasing y² and y^(y^(y/100)). A future changing rating, discount or curve needs a new proof before opting in. A remaining tail is skipped only when its monotone upper bound is below the existing arithmetic-precision threshold; irregular/discounted lists do not use this optimization. Configuration errors are not treated as insufficient funds or numeric limits.
 
 Source: [upgrades.ts](../src/content/upgrades.ts), [costs.ts](../src/game/costs.ts).
 
 ## Support Progression and Build Budgets
 
 - Fresh support capacity = 0.
-- Another one? grants capacity 1 and one green addition support wheel with its slot already mounted, initially inactive.
-- Multipliers! grants capacity 2 and one blue multiplication support wheel with its slot mounted, initially inactive.
+- Another one? grants one active support position and an inactive green addition wheel: five angular positions, base max capacity 5, one mounted slot and four empty positions.
+- Multipliers! raises active support positions to two and grants an inactive blue multiplication wheel: six angular positions, base max capacity 6, one mounted slot and five empty positions.
 - Support capacity = U(Another one?) + U(Multipliers!) + U(Additional Wheel Slot).
 - Capacity sequence is 0 → 1 → 2 → 3 → 4 → 5 → 6; the main wheel does not count.
 - Additional positions do not grant more wheels.
@@ -214,7 +220,7 @@ Sources: server/cloud/saves.ts, server/cloud/auth.ts, server/cloud/http.ts, src/
 
 Sources: src/services/playerProfile.ts, server/cloud/players.ts, migrations/0002_player_profiles.sql. Contract: [PLAYERS.md](objects/PLAYERS.md). No economic, reward, price or spin formula changed.
 
-Schema 9 preserves existing progress and assigns quality/purity 1 and Hide Maxed On to old schemas 6/7/8. No refund or reset is approved for individual math changes. New actions use format 7 and wheel-3 pricing; accepted formats 5/6 keep old operands, totals and timing. Global prices, spending/refund policy and rules-2 are unchanged. See SAVE_SCHEMA.md and SAVE_COMPATIBILITY.md.
+Schema 9 preserves existing progress and assigns quality/purity 1 and Hide Maxed On to old schemas 6/7/8. No refund or reset is approved for individual math changes. At that historical schema-9 release new actions used format 7 and wheel-3 pricing; current actions use format 8 and wheel-4. Accepted formats 5/6 keep old operands, totals and timing. Global prices, spending/refund policy and rules-2 are unchanged. See SAVE_SCHEMA.md and SAVE_COMPATIBILITY.md.
 
 ## Slotcha acquisition (owner-approved testing mode)
 
@@ -248,9 +254,9 @@ Rating filters compare both selected values using the shared Exactly (=), At Lea
 
 Sources: game/scrapping.ts, game/currencies.ts, game/engine.ts, presentation/currencies.ts, persistence/codec.ts and schema.ts. Currency contracts: objects/CURRENCIES.md. The balance editor implementation and tests remain Git-ignored under .local-dev/.
 
-## Opening guide, purchase access and loaded time (schema 13)
+## Opening guide, purchase access and loaded time (schema 14)
 
-Guide step is an integer 0..10 and advances in order through: completed spin; current pies ≥5; Tasty Pies level >0; current pies ≥25; any slot level >1; current pies ≥100; Another one? level >0; active supports >0; current pies ≥10000; Spinning for Slots level >0. Each satisfied step is sticky. No milestone uses formatted or lifetime amounts; no quest reward is invented. Visibility = guideStep≥optional minimum, plus existing prerequisite/unlock rules. Exact copy/unlocks: PROGRESSION_GUIDE.md.
+Guide step is an integer 0..10 and advances in order through: completed spin; current pies ≥5; Tasty Pies level >0; current pies ≥25; any slot level >1; current pies ≥100; Multipliers! level >0; its granted second support equipped; current pies ≥10000; Spinning for Slots level >0. Each satisfied step is sticky. No milestone uses formatted or lifetime amounts; no quest reward is invented. Visibility = guideStep≥optional minimum, plus existing prerequisite/unlock rules. Exact copy/unlocks: PROGRESSION_GUIDE.md.
 
 For purchased normal Slotcha count k: price(k=0)=explicit Free; for k≥1 set n=k−1 and price=1000+100×n(n+1)/2 rotations, calculated with Decimal. Sequence Free/1000/1100/1300/1600/2000. Accept once, deduct once, increment accepted purchase counter, freeze paidRotations in interpretation 3; settlement does not charge again. New paid receipt at ID i equals price(i−1). Private +100 does not advance counters or pay this curve. Accepted v3 pricing must remain frozen if a future version changes prices. Each roll still takes four ×(3000+1000)=16000 ms; testing cooldown remains 0.
 
@@ -259,3 +265,17 @@ Playtime fields are native bounded safe-integer milliseconds, not economic Amoun
 Duration display: floor(ms/1000), split into days/hours/minutes/seconds using 86400/3600/60, omitting zero larger units. Stats displays all lifetime currency totals, completed spins, normal rolls, owned counts and support count; right bar retains only current active currencies plus Quests. Scraps appears when its unlock is owned or its balance is positive.
 
 Sources: content/guide.ts, game/guide.ts, game/actionRules.ts, game/playtime.ts, game/slotchaPricing.ts, runtime/controller.ts, presentation/playtime.ts. Owner explicitly approved resetting pre-13 development progress rather than refunding the 25→100 pie grant-price change or transforming old owned multiplier bases. The reset creates the current zero-spending baseline; future released price revisions still follow the actual-paid global refund policy.
+
+## Wheel capacity growth and color combos (format 8)
+
+At wheel Level L, capacity bonus B(L)=floor((L+1)^2/4). Effective maximum capacity = definition base maxCapacity + B(L). Thus bonuses for L=0..6 are 0,1,2,4,6,9,12 and per-level increases are 1,1,2,2,3,3,… . Position count never changes through levels. Capacity growth applies to retained purchased levels during the preserving schema-14 transition.
+
+After Combo Gamer!: matching the wheel's preceding nonempty slot color increments combo count; a first/different color yields 0. Empty/unequipped wheels reset; active reordering preserves history. Let c be the actual count, S=Strongo Combo level, C=Combo Congo level (0..90), E=Scaling Combo level. Effective count e=min(c,10+C). Factor at e=0 is 1; otherwise F=(1.1+0.1S) × e^(1+0.01E). This is literal coefficient multiplication, not 1.1^e. Actual counts continue past the bonus cap. Combined combo factor is the product of all active wheel factors. Apply after criticals to resource totals, never physical travel rotations.
+
+Independent Level-0 examples with current base-1.5 multiplier and no criticals: (3+2.4)×1.8=9.72. At Combo 1 on all three active wheels: 9.72×1.1³=12.93732. At Combo 2: 9.72×2.2³=103.49856. Reversed support order at Combo 1: (3×1.8+2.4)×1.1³=10.3818. Three current critical hits multiply by 2³=8. Retained format-7 criticals still use base 3 and preserve the captured 262.44-pie pending payout; no completed history is recalculated.
+
+New global levels start at 0. Scaling Combo price uses next purchased level y=x+1, with coefficient 10^9: its first price is 10^9 pies. Strongo and Scaling have no gameplay cap; bounded counters/Decimal exponent exhaustion can still produce an explicit unavailable quote. All new prices participate in existing atomic actual-paid spending/refund contracts. Only Combo Gamer! requires owner retention rules before a future reset of its unlock.
+
+Presentation: result mode defaults Brief (4-second expiry/fade); Permanent suppresses expiry/fade in the current session; Never hides result boxes. The saved mode cycles Permanent→Brief→Never→Permanent. Resource popups use currency metadata; positive combos show the actual count. Completed result trees remain session-only. Unfilled unlocked support positions render circles and earn no travel/criticals/combos. Upgrade Currently text is a pure formatted contribution from purchased levels. No display string changes arithmetic.
+
+Sources: content/comboRules.ts, content/upgrades.ts, game/combos.ts, itemMath.ts, wheelPrices.ts, entities.ts, snapshots.ts, engine.ts; presentation/upgradeEffects.ts; game/spinResults.ts. Schema-14 transition preserves levels, balances/payments and accepted outcomes, expands support frames with nulls, and initializes combo histories at zero without refunds or resets.

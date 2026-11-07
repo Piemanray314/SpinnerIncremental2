@@ -11,7 +11,7 @@ import { decodeSave, encodeSave } from '../src/persistence/codec'
 import { migrateRules, migrationPath } from '../src/persistence/rulesMigration'
 import { validateSave } from '../src/persistence/schema'
 import { SaveRepository } from '../src/persistence/repository'
-import { fullBuild } from './fixtures/build'
+import { fullBuild , payingRandom } from './fixtures/build'
 
 afterEach(() => vi.restoreAllMocks())
 const policy: RulesPolicy = { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
@@ -20,7 +20,7 @@ const buy = (s: GameState, upgradeId: UpgradeId = UPGRADE.tastyPies, mode: 1 | '
 
 describe('actual paid accounting and explicit price revisions', () => {
   it('keeps returned funding separate when refund rounding makes balance exceed rounded lifetime earnings', () => {
-    const pending = acceptSpin(buy(rich()), 0, () => 0.3)
+    const pending = acceptSpin(buy(rich()), 0, payingRandom())
     // Independently construct a legitimate earned balance with an outstanding
     // 5-pie payment obscured by the existing 40-digit rounding.
     const state = buy(rich()); state.pies = plus(state.pies, '1e+40'); state.lifetimePies = plus(state.lifetimePies, '1e+40')
@@ -127,7 +127,7 @@ describe('actual paid accounting and explicit price revisions', () => {
 
 describe('separate current state and frozen accepted/history interpretation', () => {
   it('settles accepted outcomes and duration across a refund update once', () => {
-    const bought = buy(buy(rich()), UPGRADE.fasterWheels), pending = acceptSpin(bought, 10, () => 0.3)
+    const bought = buy(buy(rich()), UPGRADE.fasterWheels), pending = acceptSpin(bought, 10, payingRandom())
     expect(pending.pending!.pies.value).toBe('8'); expect(pending.pending!.durationMs).toBe(2850)
     const wire = encodeSave(pending), updated = decodeSave(wire, policy)
     expect(updated.upgrades[UPGRADE.tastyPies]).toBe(0); expect(updated.upgrades[UPGRADE.fasterWheels]).toBe(0)
@@ -139,7 +139,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
     expect(decodeSave(encodeSave(done, policy), policy).last).toBeNull()
   })
   it('preserves pending/history after current definition values change', () => {
-    const pending = acceptSpin(fullBuild(), 0, () => 0.3), wire = encodeSave(pending)
+    const pending = acceptSpin(fullBuild(), 0, payingRandom()), wire = encodeSave(pending)
     const definitions = SLOT_DEFINITIONS as Record<string, SlotDefinition>, original = definitions.pie3
     definitions.pie3 = { ...original, name: 'Renamed Current Content', effect: { type: 'resource', value: '99', currency: 'pies' } }
     try {
@@ -150,7 +150,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
     } finally { definitions.pie3 = original }
   })
   it('validates completed history without current ownership, IDs, labels, prices, or definitions', () => {
-    const old = settleSpin(acceptSpin(fullBuild(), 0, () => 0.3), 3000)
+    const old = settleSpin(acceptSpin(fullBuild(), 0, payingRandom()), 3000)
     const state = freshState(); state.last = old.last; state.accepted = state.settled = 1
     state.pies = state.lifetimePies = old.pies; state.rotations = state.lifetimeRotations = old.rotations
     state.wheels[0].id = 'new-main'; state.loadout.mainWheelId = 'new-main'
@@ -166,7 +166,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
     expect(validateSave(state).last!.pies.value).toBe('31.4496')
   })
   it('still refuses malformed effects, geometry, sources, arithmetic, units, and future interpretations', () => {
-    const valid = settleSpin(acceptSpin(fullBuild(), 0, () => 0.3), 3000)
+    const valid = settleSpin(acceptSpin(fullBuild(), 0, payingRandom()), 3000)
     const changes: ((s: GameState) => void)[] = [
       s => { s.last!.landings[0].positionCount = 0 },
       s => { s.last!.landings[0].effect = { type: 'resource', value: '100', currency: 'pies' } },
@@ -177,7 +177,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
       s => { s.last!.rotations.children[0].op = 'power' },
     ]
     for (const change of changes) { const state = structuredClone(valid); change(state); expect(() => validateSave(state)).toThrow() }
-    const wire = encodeSave(acceptSpin(fullBuild(), 0, () => 0.3)); Object.assign(wire.pending!, { v: 99 })
+    const wire = encodeSave(acceptSpin(fullBuild(), 0, payingRandom())); Object.assign(wire.pending!, { v: 99 })
     expect(() => decodeSave(wire)).toThrow(/newer version/)
   })
 })
@@ -266,7 +266,7 @@ describe('atomic revision coordination and recovery', () => {
     } finally { f.close() }
   })
   it('recovers an old pending backup through a price update and settles its accepted reward once', async () => {
-    const f = await fixture('refund-pending'), state = acceptSpin(buy(rich()), 0, () => 0.3)
+    const f = await fixture('refund-pending'), state = acceptSpin(buy(rich()), 0, payingRandom())
     try {
       await f.put('current', { broken: true }); await f.put('backup', encodeSave(state))
       expect((await f.updated.load()).kind).toBe('recovery')

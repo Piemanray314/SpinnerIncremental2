@@ -1,6 +1,6 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 13 / encoding 1 / rules-2 / calculation interpretations 5, 6 and 7**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 14 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7 and 8**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
@@ -9,7 +9,7 @@ The owner approved a fresh schema-13 development baseline. Pre-13 transition sec
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 13 / encoding 1. Legacy explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Current schema-13 progress requires preserving transitions for future updates. It does not guess encodings from array shape.
+- New writers emit only schema 14 / encoding 1. Schema 13 has a preserving reader/transition into 14; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -31,10 +31,10 @@ Root names stay readable. These are the complete encoded fields:
 - Owned collections/references: `slots`, `wheels`, `inventory`, `loadout` (`mainWheelId`, ordered `supportWheelIds`).
 - Global progression: `upgrades` (six-digit ID → purchased level), `upgradeSpending` (same IDs → short currency map), `creditedRefunds` (short currency map).
 - Acquisition: `slotcha` (independent accepted/settled state and frozen four-stage pending roll, detailed below).
-- Guide: guide = {step: integer 0..10, welcomeDismissed: boolean}.
+- Guide: guide = {step: integer 0..10, welcomeDismissed: boolean, seenTargets?: GuideDestination[], seenUpgrades?: ID→questStep, seenQuestStep?:integer, hideHighlights?:boolean}. The optional bounded unique stable-ID list records opened navigation destinations; absence means unvisited and preserves the preceding schema-13 shape. Presentation metadata only.
 - Playtime: playtime = {startedAt, activeMs, totalMs}, safe nonnegative integer milliseconds; totalMs≥activeMs. These fields are native counters, not Amount tuples.
 - Sequencing: `nextSlot`, `accepted`, `settled`, `pending` (null or frozen spin).
-- Preferences: `reducedMotion`, `showWheelResults`, `showNotifications`, `automatic`, `numberFormat`, `hideMaxed` (boolean, fresh default true).
+- Preferences: `reducedMotion`, `showWheelResults`, `showNotifications`, `automatic`, `numberFormat`, `hideMaxed` (boolean, fresh default true), optional spinResultsMode (permanent/brief/never).
 - Notifications: `notifications` with `inventorySlots`, `inventoryWheels`, `buildSlots`, `buildWheels`, `slotcha`.
 - Bounded diagnostics: `diagnostics` with `checkId`, `context`, `at`.
 
@@ -51,7 +51,7 @@ Root names stay readable. These are the complete encoded fields:
 | Wheel | i / d / n | Owned ID / definition ID / owned name |
 | Wheel | l / s / a | Level / ordered slot references including nulls / settled angle |
 | Wheel | q / u | Integer quality / purity, each 1..20 (p retains its old payment meaning) |
-| Wheel | c / p | Last upgrade cost Amount / price revision (1 = wheel-1, 2 = wheel-2, 3 = wheel-3) |
+| Wheel | c / p | Last upgrade cost Amount / price revision (1 = wheel-1, 2 = wheel-2, 3 = wheel-3, 4 = wheel-4) |
 
 Owned names and colors are retained; there is no implicit regeneration. Slots are owned once; inventory and mounted positions store references. Unknown extra fields are not treated as gameplay parameters. Future real parameters need an explicit contract/version transition.
 
@@ -122,3 +122,11 @@ Scrap removes an owned record/reference and obsolete source notifications while 
 Current fields are explicit typed guide/playtime objects. There is no property-name amount heuristic. Schema-13 writers persist frozen Slotcha v3 as v:3 with existing h/f/draw fields plus z=paidRotations Amount tuple, including canonical zero for the explicitly free first roll. Its ID determines the frozen version-3 paid quote; validate exact receipt, sequence, timing, appearance, weights and geometry. Unknown v>3 is protected. Accepted Play format remains 7; upgrades do not alter frozen inputs.
 
 Prior development records are archived/reset only at normal local startup under the owner’s explicit instruction. Public decode/transfer and cloud Load refuse discarded snapshots. Separate decodeArchivedSave validates supported old structure for archive/replacement checks, never gameplay restoration. No historical time reconstruction or cost refund is claimed; new counters start at real first-load time. Account metadata and D1 tables do not change. Unknown newer headers block overwrite/reset.
+
+## Schema 14: combo histories and approved preserving transition
+
+Current writer is schema 14 / encoding 1. Owned wheel h=[color,count] records null/0 initially; palette IDs and safe nonnegative integer counts are validated. Inactive or combo-locked wheels cannot retain nonzero/color history. Wheel p=4 records the new post-floor 10^(p+q−2) price interpretation; p=1/2/3 retain their existing meanings. Source schema 13 requires its exact old upgrade ID/spending domain, source one-position support frames and supported last-payment interpretation before normalization/expansion. New permanent IDs 001007..001010 start at Level 0 / empty spending. Preserve accepted inputs, balances and ownership. Normal paired migration archives pre-combo-update-v14. Pre-13 reset/archive policy is unchanged; another reset is not authorized.
+
+Format-8 spin j=[comboUnlocked,strongoLevel,congoLevel,scalingLevel]; landing h=[previousColor,previousCount,landedColor,resultColor,resultCount]. Existing q/y rating/type fields apply to formats 7/8. Regenerate combo factor ASTs from the frozen interpretation and verify color/count, criticals, all accepted totals and geometry. Owned prior history is checked when that owned wheel is still present. No current catalog lookup is needed to validate an accepted outcome. Header v>8 is refused; schema 13 cannot contain v8. Old accepted v5/6/7 retains base-3 criticals; v8 uses base 2. Empty placeholder circles are UI only and are never serialized as owned or accepted wheels.
+
+Guide optional seenUpgrades maps registered IDs to integer quest steps 0..current step; seenQuestStep is also 0..current step, and hideHighlights is boolean. Unknown IDs, duplicates in destination lists and malformed values are refused. Missing optional fields do not trigger a reset. spinResultsMode, when present, must agree with showWheelResults (Never=false, otherwise true). UI mode does not persist completed result history.

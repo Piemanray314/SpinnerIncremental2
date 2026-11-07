@@ -6,7 +6,7 @@ import { acceptSpin, freshState, settleSpin } from '../src/game/engine'
 import { categoryOf, compactTrace, findTrace, selectedTrace, selectionFor } from '../src/game/explanation'
 import { slotCalculation } from '../src/game/trace'
 import { expression } from '../src/presentation/calculations'
-import { fullBuild } from './fixtures/build'
+import { fullBuild , payingRandom } from './fixtures/build'
 import { Breakdown } from '../src/ui/Breakdown'
 import { Glossary } from '../src/ui/Glossary'
 import { Inventory } from '../src/ui/Inventory'
@@ -15,7 +15,7 @@ describe('grouped explanations and progressive glossary', () => {
   it('reads semantic terms without regrouping independent flats or scales', () => {
     const s = fullBuild()
     s.slots[1].level = 6; s.upgrades[UPGRADE.tastyPies] = 3; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.economicBoom] = 2
-    const spin = acceptSpin(s, 0, () => 0.3).pending!, before = structuredClone(spin)
+    const spin = acceptSpin(s, 0, payingRandom()).pending!, before = structuredClone(spin)
     const trace = spin.landings[0].calculation
     expect(findTrace(trace, t => t.term === 'slot.intrinsic')?.value).toBe('18')
     expect(findTrace(trace, t => t.term === 'slot.individualFlat')).toBeUndefined()
@@ -30,11 +30,11 @@ describe('grouped explanations and progressive glossary', () => {
     expect(compact.value).toBe(trace.value)
     expect(expression(compact)).toBe('(1 × 2)')
     expect(compact.unit).toBe('pies')
-    const empty = acceptSpin(s, 0, () => 0.3).pending!
+    const empty = acceptSpin(s, 0, payingRandom()).pending!
     expect(compactTrace(empty.globalMultiplier).value).toBe('1')
   })
   it('shows category-level buttons without per-upgrade names, identity terms, or trailing symbols', () => {
-    const s = settleSpin(acceptSpin(fullBuild(), 0, () => 0.3), 3000)
+    const s = settleSpin(acceptSpin(fullBuild(), 0, payingRandom()), 3000)
     const html = renderToStaticMarkup(createElement(Breakdown, { spin: s.last }))
     expect(html).toContain('Expand Basic Wheel: Upgrades')
     expect(html).not.toContain('Expand Basic Wheel: Flat')
@@ -55,23 +55,23 @@ describe('grouped explanations and progressive glossary', () => {
   })
   it('keeps a final global scale outside a chain ending in addition', () => {
     const state = fullBuild(); state.loadout.supportWheelIds = ['add']
-    const samples = [0.3, 0, 0.3, 0.3]; let index = 0
+    const samples = [0.3, 0, 0.05, 0.3]; let index = 0
     const spin = acceptSpin(state, 0, () => samples[index++]).pending!
-    expect(spin.pies.value).toBe('28.08')
+    expect(spin.pies.value).toBe('18.72')
     const text = renderToStaticMarkup(createElement(Breakdown, { spin })).replace(/<[^>]*>/g, '').replace(/\s/g, '')
-    expect(text).toContain('(((3×2)+3.36)×3)=28pies')
+    expect(text).toContain('(((3×2)+3.36)×2)=19pies')
   })
   it('uses semantic identifiers rather than labels or fixed child indexes', () => {
-    const spin = acceptSpin(fullBuild(), 0, () => 0.3).pending!
+    const spin = acceptSpin(fullBuild(), 0, payingRandom()).pending!
     const base = findTrace(spin.pies, t => t.term === 'slot.intrinsic')!
     const key = selectionFor(spin, base)
     const rename = (trace: typeof base) => { trace.label = 'A misleading arbitrary label'; trace.children.forEach(rename) }
     rename(spin.pies); rename(spin.rotations); spin.landings.forEach(l => rename(l.calculation))
     expect(categoryOf(base)).toBe('base')
     expect(selectedTrace(spin, key)?.value).toBe('3')
-    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('10.225')
+    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('9.908333333333333333333333333333333333333')
     spin.rotations.children.reverse() // Isolated rendering fixture, never paid/saved.
-    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('10.225')
+    expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('9.908333333333333333333333333333333333333')
     const html = renderToStaticMarkup(createElement(Breakdown, { spin }))
     expect(html).not.toContain('misleading'); expect(html).toContain('Expand Wheel Travel')
   })

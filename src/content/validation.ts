@@ -68,13 +68,14 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   for (const upgrade of upgrades) {
     check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : '01'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
     check(['level-only', 'owner-policy-required'].includes(upgrade.refundReset) && (!upgrade.grant || upgrade.refundReset === 'owner-policy-required'), 'CATALOG_REFUND', upgrade.id + ': missing safe refund-reset classification.')
-    if(upgrade.visibility)check(Number.isInteger(upgrade.visibility.minGuideStep)&&upgrade.visibility.minGuideStep>=0&&upgrade.visibility.minGuideStep<=10,'CATALOG_VISIBILITY','Unsupported guide visibility condition.')
+    if(upgrade.visibility){const v=upgrade.visibility;check(Object.keys(v).every(k=>k==='minGuideStep'||k==='lifetimePiesAbove')&&(v.minGuideStep===undefined||Number.isInteger(v.minGuideStep)&&v.minGuideStep>=0&&v.minGuideStep<=10)&&(v.lifetimePiesAbove===undefined||isAmount(v.lifetimePiesAbove)),'CATALOG_VISIBILITY','Unsupported upgrade visibility condition.')}
     assertUpgradeHandler(upgrade.id)
     check(Number.isSafeInteger(upgrade.maxLevel) && upgrade.maxLevel > 0, 'CATALOG_LEVEL', upgrade.id + ': invalid level limit.')
     if (upgrade.requires) reference(upgrades.some(u => u.id === upgrade.requires), upgrade.id + ' prerequisite')
     if (upgrade.grant) reference(Object.hasOwn(grants, upgrade.grant) && upgrade.maxLevel === 1, upgrade.id + ' one-time grant')
     // Validate every list entry, including holes, and every currently finite formula level.
-    for (let level = 0; level < upgrade.maxLevel; level++) upgradeCost(upgrade, level)
+    upgradeCost(upgrade,0)
+    if(upgrade.maxLevel<=10000){for(let level=0;level<upgrade.maxLevel;level++)upgradeCost(upgrade,level)}else{check(upgrade.cost.kind==='formula','PRICE_COVERAGE','Unbounded upgrades require a supported formula.');for(const level of [0,1,10])upgradeCost(upgrade,level)}
     const visited = new Set<string>()
     let current: UpgradeDefinition | undefined = upgrade
     while (current) {
@@ -117,7 +118,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   unique([...starter.wheels.map(w => w.id), ...grantIds], 'Granted wheel identities')
   for (const grant of Object.values(grants)) {
     reference(Object.hasOwn(slots, grant.slotDefinitionId) && Object.hasOwn(wheels, grant.wheelDefinitionId), 'Support grant')
-    validateMount(grant.wheelDefinitionId, [grant.slotDefinitionId], id => slots[id])
+    validateMount(grant.wheelDefinitionId, [grant.slotDefinitionId,...Array<string|null>(wheels[grant.wheelDefinitionId].maxSlots-1).fill(null)], id => slots[id])
     reference(wheels[grant.wheelDefinitionId].roles.includes('support'), 'Support grant role')
   }
 }

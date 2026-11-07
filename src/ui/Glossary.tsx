@@ -1,3 +1,5 @@
+import { GuideBadge } from './GuideBadge'
+import type { Action } from '../game/types'
 import { useState } from 'react'
 import { UPGRADE } from '../content/upgradeIds'
 import { buildUnlocked, multiplicationUnlocked } from '../game/progression'
@@ -8,10 +10,10 @@ import { currencyName } from '../presentation/currencies'
 import { formatDuration } from '../presentation/numbers'
 import { TUNING } from '../content/tuning'
 
-type Unlock = 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha'
+type Unlock = 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha' | 'combo'
 interface Section { title: string; text: string; requires?: Unlock }
 const section = (title: string, text: string, requires?: Unlock): Section => ({ title, text, requires })
-const entries: { id: string; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
+const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculations'|'slotcha'|'build'; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
   { id: 'slots', name: 'Slots', icon: '#c3a46e', sections: [
     section('Owned Slots', 'Each slot has its own name, level, tier, quality, purity, and future attributes. These stay with it when moved. Duplicate names are allowed.'),
     section('Level & Tier', 'Slots begin at Level 1 and Tier 1. Maximum level is tier × 100. Intrinsic production depends on base value, level, and quality. Global upgrades apply separately.'),
@@ -44,27 +46,29 @@ const entries: { id: string; name: string; icon: string; requires?: Unlock; sect
   { id: 'calculations', name: 'Spin Calculations', icon: '#739db4', sections: [
     section('Slot Effects', '(Base + Flat) × Upgrades × Modifiers. Each category expands into its actual terms. Neutral +0 and ×1 terms are omitted from the display.'),
     section('Ordered Supports', 'Resolve the main resource, then supports in order. Addition remains inside the correct parentheses. Empty landings have no slot effect.', 'support'),
-    section('Criticals', 'Every active wheel rolls independently, including empty wheels. Each 100% chance guarantees one hit; the remainder rolls once. Their combined scaling applies after the resource chain. The starting critical is ×3; Power Wheels scales it by 1.1 per level.'),
+    section('Criticals', 'Every active wheel rolls independently, including empty wheels. Each 100% chance guarantees one hit; the remainder rolls once. Their combined scaling applies after the resource chain. The starting critical is ×2; Power Wheels scales it by 1.1 per level.'),
+    section('Color Combos', 'Matching a wheel’s previous landed color adds one combo; the first color establishes the streak. Empty landings or unequipping reset it. Active reordering preserves it. Each wheel contributes (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero. All combo factors scale resource totals after criticals, while travel rotations remain separate.', 'combo'),
     section('Landing & Timing', 'Each wheel travels at least three full turns and lands at a continuous random angle. Spins start at ' + formatDuration(TUNING.spinMs) + '. Faster Wheels scales duration by 0.95 per level, reaching the ' + formatDuration(TUNING.minimumSpinMs, { style: 'short' }) + ' floor at Level 22.'),
     section('Explanation', 'The breakdown uses the accepted calculation tree. Expanded categories stay open and update with each spin. Rounding is presentation only.'),
   ] },
   { id: 'slotcha', name: 'Slotcha', icon: '#d49c94', requires: 'slotcha', sections: [
-    section('Acquisition', 'Purchase a slot to roll type, quality, purity, then base value. Each stage takes 3 seconds. The completed Tier 1 slot enters inventory unequipped. Testing rolls are Free with no cooldown.'),
+    section('Acquisition', 'Purchase a slot to roll type, quality, purity, then base value. Each stage takes 3 seconds. The completed Tier 1 slot enters inventory unequipped. The first roll is Free; later rolls cost increasing rotations. Each landing holds for 1 second. Testing cooldown is disabled.'),
     section('Weights', 'Pies / Rotations / Addition / Multiplier use weights 5 / 1 / 3 / 2. Quality and purity independently use weights 16 / 8 / 4 / 2 / 1 for ratings 1 through 5. Wedge size matches probability.'),
     section('Base & Capacity', 'Base value is a rolled property, separate from level and upgrades. Derived capacity may exceed an opening frame’s budget. Acquire first, then choose a legal build; rolling does not equip automatically.'),
   ] },
   { id: 'build', name: 'Build', icon: '#b59970', requires: 'build', sections: [
     section('Slots', 'Select an available slot and a wheel position. Replace exchanges slots; Remove returns the mounted slot to inventory; Open selects it in Inventory. Empty positions spin normally.'),
     section('Wheels', 'Select Wheels, then an inactive support, and choose Add Support to equip it within your unlocked support positions. Replace exchanges compatible active wheels. Main wheels cannot be removed.'),
-    section('Safe Changes', 'Building and purchases wait for the accepted spin to finish. Its outcomes are saved before animation and resume once after refresh.'),
+    section('Safe Changes', 'Active placement changes wait for the accepted spin to finish; upgrades remain available. Its outcomes are saved before animation and resume once after refresh.'),
   ] },
 ]
-export function Glossary({ state }: { state: GameState }) {
+export function Glossary({ state, action }: { state: GameState; action?:(a:Action)=>void }) {
   const [selectedId, setSelected] = useState('slots')
   const slotchaUnlocked = state.upgrades[UPGRADE.spinningForSlots] > 0
   const available = (unlock?: Unlock) => {
     switch (unlock) {
       case undefined: return true
+      case 'combo':return state.upgrades[UPGRADE.comboGamer]>0
       case 'slotcha': return slotchaUnlocked
       case 'build': return buildUnlocked(state)
       case 'support': return buildUnlocked(state) || slotchaUnlocked
@@ -73,5 +77,5 @@ export function Glossary({ state }: { state: GameState }) {
     }
   }
   const visible = entries.filter(e => available(e.requires)), entry = visible.find(e => e.id === selectedId) ?? visible[0]
-  return <section className="screen glossary-screen"><div className="screen-heading"><h1>Glossary</h1></div><div className="split-screen"><div className="inventory-browser"><div className="item-list" role="tablist" aria-label="Glossary Categories">{visible.map(e => <button role="tab" aria-selected={e.id === entry.id} key={e.id} className={'item-row ' + (e.id === entry.id ? 'selected' : '')} onClick={() => setSelected(e.id)}><ItemIcon color={e.icon} /><strong>{e.name}</strong></button>)}</div></div><article className="item-detail encyclopedia-entry" role="tabpanel"><header className="detail-heading"><h2>{entry.name}</h2></header>{entry.sections.filter(s => available(s.requires)).map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</article></div></section>
+  return <section className="screen glossary-screen"><div className="screen-heading"><h1>Glossary</h1></div><div className="split-screen"><div className="inventory-browser"><div className="item-list" role="tablist" aria-label="Glossary Categories">{visible.map(e => <button role="tab" aria-selected={e.id === entry.id} key={e.id} className={'item-row ' + (e.id === entry.id ? 'selected' : '')} onClick={() => {setSelected(e.id);action?.({type:'seen-guide',targets:[`glossary:${e.id}`]})}}><ItemIcon color={e.icon} /><strong>{e.name}</strong><GuideBadge state={state} target={`glossary:${e.id}`} /></button>)}</div></div><article className="item-detail encyclopedia-entry" role="tabpanel"><header className="detail-heading"><h2>{entry.name}</h2></header>{entry.sections.filter(s => available(s.requires)).map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</article></div></section>
 }

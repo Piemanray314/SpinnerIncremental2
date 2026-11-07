@@ -10,8 +10,8 @@ export const SLOT_DEFINITIONS: Readonly<Record<string, SlotDefinition>> = {
 }
 export const WHEEL_DEFINITIONS: Readonly<Record<string, WheelDefinition>> = {
   'pie-frame': { id: 'pie-frame', name: 'Basic Wheel', description: 'A four-position resource wheel.', color: '#b69a70', type: 'Resource', baseValue: '1', maxSlots: 4, maxCapacity: TUNING.mainCapacity, compatibleTypes: ['Resource'], roles: ['main'], defaultCurrency: 'pies' },
-  'add-frame': { id: 'add-frame', name: 'Basic Support', description: 'A one-position support wheel.', color: '#77a186', type: 'Support', baseValue: '1', maxSlots: 1, maxCapacity: TUNING.supportCapacity, compatibleTypes: ['Support'], roles: ['support'], defaultCurrency: 'pies' },
-  'multiply-frame': { id: 'multiply-frame', name: 'Basic Support', description: 'A one-position support wheel.', color: '#73a6c5', type: 'Support', baseValue: '1', maxSlots: 1, maxCapacity: TUNING.supportCapacity, compatibleTypes: ['Support'], roles: ['support'], defaultCurrency: 'pies' },
+  'add-frame': { id: 'add-frame', name: 'Basic Support', description: 'A five-position support wheel.', color: '#77a186', type: 'Support', baseValue: '1', maxSlots: 5, maxCapacity: 5, compatibleTypes: ['Support'], roles: ['support'], defaultCurrency: 'pies' },
+  'multiply-frame': { id: 'multiply-frame', name: 'Basic Support', description: 'A six-position support wheel.', color: '#73a6c5', type: 'Support', baseValue: '1', maxSlots: 6, maxCapacity: 6, compatibleTypes: ['Support'], roles: ['support'], defaultCurrency: 'pies' },
 }
 // Instance IDs carry identity only. Names may be duplicated or changed independently.
 export interface StarterRecipe {

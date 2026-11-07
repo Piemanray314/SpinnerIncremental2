@@ -1,6 +1,6 @@
 # Currency Contract
 
-Current state schema 13 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
+Current state schema 14 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
 
 | Stable ID | Singular / plural | Display order | Current / lifetime state fields | Cost/refund wire code |
 | --- | --- | --- | --- | --- |
@@ -23,3 +23,5 @@ Local-only Set Balance is private fixture tooling, not gameplay or an online adm
 Sources: src/game/types.ts, currencies.ts, scrapping.ts, spending.ts; src/presentation/currencies.ts and costs.ts; src/persistence/codec.ts and schema.ts.
 
 Another one? now costs 100 pies; Slotcha acquisition spends rotations after its first Free normal roll. No Scraps sink is added. Right-bar active currencies are Pies/Rotations and Scraps once its unlock is owned (or positive funds exist); Stats lists lifetime currency totals.
+
+Combos and critical base 2 apply only to slot-generated pies/rotations in new format-8 spins; travel rotations remain separate. New combo upgrades spend pies and record actual payments in the existing per-currency maps. Individual level prices gain a post-floor rating factor; no global upgrade price or refund policy changes. Effective wheel capacity (base plus level growth) is the capacity used by the still-locked future wheel-scrap calculation.

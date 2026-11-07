@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 13 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 13 / encoding 1 / rules-2 / new calculation format 8 (retained formats 5/6/7 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -83,3 +83,5 @@ Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings
 Inventory’s bottom-left Scrap button is enabled only for an unequipped slot and outside accepted Play. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
 
 Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheels remain unscrappable until a future earning unlock. The first unlocked multiplier now has owned base 1.5 (intrinsic 1.8 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.
+
+Schema-14 individual level prices additionally multiply by 10^(purity+quality−2), after the original floor. Quality/purity 1 stays unchanged. A floored zero remains explicitly Free; slot-prestige prices are unchanged. Current/Max quotes, affordability and commits share that exact price. Existing levels/spending are preserved without an invented refund. Capacity formulas and slot production are unchanged in this update; the containing wheel's budget can now grow through its own levels.

@@ -9,14 +9,14 @@ import { createSlot } from '../src/game/entities'
 import { amount, plus } from '../src/game/numbers'
 import { encodeAmount, decodeAmount, encodeSave, decodeArchivedSave as decodeSave } from '../src/persistence/codec'
 import type { UpgradeId } from '../src/game/types'
-import { fullBuild } from './fixtures/build'
+import { fullBuild , payingRandom } from './fixtures/build'
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
 
 describe('permanent six-digit upgrade identities', () => {
   it('registers the owner-approved IDs without coupling them to names or list order', () => {
-    expect(UPGRADE).toEqual({ tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002', fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006' })
-    expect(new Set(UPGRADE_IDS).size).toBe(11)
+    expect(UPGRADE).toEqual({ tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002', fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006',comboGamer:'001007',strongoCombo:'001008',comboCongo:'001009',scalingCombo:'001010' })
+    expect(new Set(UPGRADE_IDS).size).toBe(15)
     for (const u of UPGRADES) {
       expect(u.id).toMatch(/^0\d{5}$/)
       expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : '01')
@@ -45,28 +45,28 @@ describe('compact schema-8 encoding 1', () => {
     expect(() => decodeAmount(wire)).toThrow()
   })
   it('omits completed calculations while preserving every economic and ownership field', () => {
-    const pending = acceptSpin(fullBuild(), 1000, () => 0.3)
+    const pending = acceptSpin(fullBuild(), 1000, payingRandom())
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version: 13, encoding: 1 })
+    expect(wire).toMatchObject({ version: 14, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
     expect(settleSpin(decodeSave(wire), 99999)).toEqual({ ...completed, last: null })
   })
   it('serializes frozen pending inputs without calculation trees and settles once after refresh', () => {
-    const state = acceptSpin(fullBuild(), 1000, () => 0.3), wire = encodeSave(state)
+    const state = acceptSpin(fullBuild(), 1000, payingRandom()), wire = encodeSave(state)
     expect(JSON.stringify(wire.pending)).not.toMatch(/children|label|calculation/)
     const loaded = decodeSave(wire)
     expect(loaded.pending).toEqual(state.pending)
     // Independent arithmetic: (3×2 + 2.4×1.4)×(2.4×1.4) = 31.4496; 3681°/360 = 10.225.
-    expect(loaded.pending!.pies.value).toBe('31.4496'); expect(loaded.pending!.rotations.value).toBe('10.225')
+    expect(loaded.pending!.pies.value).toBe('31.4496'); expect(loaded.pending!.rotations.value).toBe('9.908333333333333333333333333333333333333')
     const done = settleSpin(loaded, 4000)
     expect(done.pies).toBe(plus(state.pies, '31.4496'))
     const refreshed = decodeSave(encodeSave(done))
     expect(settleSpin(refreshed, 99999)).toEqual(refreshed)
   })
   it('uses saved effects, targets, names and source identities without current object lookups', () => {
-    const state = acceptSpin(fullBuild(), 1000, () => 0.3), spin = state.pending!
+    const state = acceptSpin(fullBuild(), 1000, payingRandom()), spin = state.pending!
     for (const [i, l] of spin.landings.entries()) {
       l.wheelDefinitionId = 'retired-frame'; l.slotDefinitionId = 'retired-slot'
       l.wheelName = 'Historical Wheel ' + i; l.slotName = 'Historical Slot ' + i
@@ -86,9 +86,9 @@ describe('compact schema-8 encoding 1', () => {
     expect(bytes(wire)).toBeLessThan(26000)
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
-    const wire = encodeSave(acceptSpin(fullBuild(), 1000, () => 0.3))
-    for (const bad of [{ ...wire, version: 14 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
-    const future = structuredClone(wire); Object.assign(future.pending!, { v: 8 })
+    const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
+    for (const bad of [{ ...wire, version: 15 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    const future = structuredClone(wire); Object.assign(future.pending!, { v: 9 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
       (s: typeof wire) => { s.pending!.r[0] = ['4.1', 1] },
@@ -111,7 +111,7 @@ describe('preserved verbose schema-7 transition', () => {
       const expected = v7.owned.upgradeSpending[old as keyof typeof v7.owned.upgradeSpending]
       expect(loaded.upgradeSpending[id]).toEqual(Object.fromEntries(Object.entries(expected).map(([c, a]) => [c, amount(a.mantissa + 'e' + a.exponent)])))
     }
-    expect(loaded.revision).toBe(v7.owned.revision + 6)
+    expect(loaded.revision).toBe(v7.owned.revision + 7)
     expect(loaded.wheels.map(w => w.level)).toEqual(v7.owned.wheels.map(w => w.level))
     expect(loaded.loadout).toEqual(v7.owned.loadout); expect(loaded.creditedRefunds).toEqual({})
     expect(loaded.pies).toBe(amount(v7.owned.pies.mantissa + 'e' + v7.owned.pies.exponent))

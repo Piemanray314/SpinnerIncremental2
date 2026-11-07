@@ -1,6 +1,6 @@
 # Slotcha Contract
 
-Current state schema 13 / encoding 1 / new Slotcha interpretation 3 (prior 1/2 retained for archive inspection). Slotcha acquires slots; wheel acquisition and modifiers are not implemented. FORMULAS.md owns probability, timing and price math.
+Current state schema 14 / encoding 1 / new Slotcha interpretation 3 (prior 1/2 retained for archive inspection). Slotcha acquires slots; wheel acquisition and modifiers are not implemented. FORMULAS.md owns probability, timing and price math.
 
 ## Current approved behavior
 

@@ -56,18 +56,20 @@ export function slotCalculationV1(slot: Pick<SlotInstance, 'id' | 'level'>, defi
   }
   return value
 }
-export function criticalCalculation(wheelId: string, wheelLevel: number, upgrades: SpinUpgrades, roll: number) {
+// Retained callers use the frozen default; format 8 explicitly supplies its base.
+export function criticalCalculation(wheelId: string, wheelLevel: number, upgrades: SpinUpgrades, roll: number, baseCritical:Amount=TUNING.baseCriticalMultiplier) {
   if (!Number.isFinite(roll) || roll < 0 || roll >= 1) throw new CalculationError('RANDOM_SAMPLE', 'Random sample out of range.')
   const chance = wheelLevel + upgrades[UPGRADE.luckyWheels]
   const hits = Math.floor(chance / 100) + (roll < (chance % 100) / 100 ? 1 : 0)
   const multiplier = operation('multiply', [
-    leaf(TUNING.baseCriticalMultiplier, 'Base Critical Multiplier', wheelId, 'pies', 'factor', 'global', 'critical.base'),
+    leaf(baseCritical, 'Base Critical Multiplier', wheelId, 'pies', 'factor', 'global', 'critical.base'),
     operation('power', [leaf(TUNING.powerCriticalFactor, 'Power Wheels Factor', wheelId, 'pies', 'factor', 'global', 'critical.powerBase'), leaf(amount(upgrades[UPGRADE.powerWheels]), 'Power Wheels Level', wheelId, 'pies', 'count', 'global', 'critical.powerLevel')], 'Power Wheels Multiplier', wheelId, 'pies', 'factor', 'global', 'critical.powerScale'),
   ], 'Critical Multiplier', wheelId, 'pies', 'factor', 'global', 'critical.magnitude')
   const calculation = operation('power', [multiplier, leaf(amount(hits), 'Critical Hits (' + chance + '% Chance)', wheelId, 'pies', 'count', 'global', 'critical.hits')], 'Wheel Critical Factor', wheelId, 'pies', 'factor', 'global', 'critical.scale')
   return { chance, roll, hits, calculation }
 }
-export function calculate(landings: Landing[]) {
+// Optional explicit global factor is used only by format 8; retained defaults stay identical.
+export function calculate(landings: Landing[],extraGlobal?:Trace) {
   if (!landings.length) throw new CalculationError('LANDING_EMPTY', 'A main wheel is required.')
   const totals = { pies: leaf('0', 'Starting Resource Total', 'all', 'pies', 'pies', 'reward', 'reward.start'), rotations: leaf('0', 'Starting Resource Total', 'all', 'rotations', 'rotations', 'reward', 'reward.start') }
   let globalMultiplier = leaf('1', 'Starting Global Multiplier', 'all', 'pies', 'factor', 'global', 'global.start')
@@ -83,6 +85,7 @@ export function calculate(landings: Landing[]) {
     }
     globalMultiplier = operation('multiply', [globalMultiplier, landing.critical.calculation], landing.wheelName + ': Global Critical Factor', landing.wheelId, 'pies', 'factor', 'global', 'global.step')
   }
+  if(extraGlobal)globalMultiplier=operation('multiply',[globalMultiplier,extraGlobal],'Criticals & Combos','all','pies','factor','global','global.combo')
   const pies = operation('multiply', [totals.pies, globalMultiplier], 'Pies After Global Multipliers', 'all', 'pies', 'pies', 'reward', 'reward.pies')
   const resourceRotations = operation('multiply', [totals.rotations, globalMultiplier], 'Resource Rotations After Global Multipliers', 'all', 'rotations', 'rotations', 'reward', 'reward.resourceRotations')
   let travel = leaf('0', 'Starting Travel', 'all', 'rotations', 'degrees', 'travel', 'travel.start')
