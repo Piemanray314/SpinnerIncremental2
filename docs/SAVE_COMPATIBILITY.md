@@ -1,6 +1,6 @@
 # Save Compatibility and Price-Change Refunds
 
-Current baseline: state schema **9**, encoding **1**, rules revision **rules-2**, new calculation format **7** (retained **5/6** supported), content family **development-4**. IndexedDB remains `spinner-incremental-local`, database version 1, store `saves`.
+Current baseline: state schema **10**, encoding **1**, rules revision **rules-2**, new calculation format **7** (retained **5/6** supported), content family **development-4**. IndexedDB remains `spinner-incremental-local`, database version 1, store `saves`.
 
 ## Owner policy and development transition
 
@@ -97,3 +97,9 @@ New actions use frozen format 7 (calculationV2 plus itemMath) with copied slot/w
 Current validation enforces quality/purity integers 1..20 before capacity/payment checks. Invalid ratings create a conservative local item diagnostic, preserving malformed current data and offering a complete supported backup; they do not prove cheating or create an account flag. New current fields are required, never inferred from incidental property names. Existing default-quality capacities remain legal. Future higher-rated acquisition must enforce these same placement budgets.
 
 D1 canonicalizes schema-6/7/8 uploads to schema 9 using the same decoder; schema-9 uploads require an updated server validator. Staging can be updated independently; an older production validator safely refuses newer data. No D1 table change, production deployment, profile migration or cloud-snapshot rewrite is implied.
+
+## Preserving schema-9→10 transition
+
+Owned slots gain positive canonical baseValue from the frozen previous ID/base mapping, and Slotcha starts with zero counters/no pending/readyAt=0/lastSlotId=null. Preserve levels, quality/purity, balances/lifetimes, actual payments, preferences, placement and pending Play formats 5/6/7. Each schema-9 checkpoint advances once; direct 8/7/6 inputs add this step after their earlier transitions. Both checkpoints archive/rewrite atomically; failures and newer backups preserve originals. No reset, individual refund, global price/rules revision or account metadata change.
+
+Slotcha interpretation 1 freezes four draw tables, indexes, geometry, stage duration and cooldown before animation; its final grant is one atomic save. Independent accepted/settled counters prevent repeated grants. Reload resumes this one sequence under the existing clamped elapsed policy. Cloud snapshots include the same pending data and owned bases. Unknown newer Slotcha versions block overwrites/recovery. Capacity/ID space is reserved at acceptance. Completed acquisition references only the owned item ID; no purchase ledger or repeated-roll offline simulation.

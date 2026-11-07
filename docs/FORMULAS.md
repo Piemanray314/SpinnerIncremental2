@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 6, 2026 / state schema 9 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
+Current rules: November 6, 2026 / state schema 10 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -126,7 +126,7 @@ Small fractional formula prices (<10^6) are floored. Larger fractional formula p
 
 For Buy n, sum costs at x, x+1, …, x+n-1 **for every required currency**. Purchase the greatest affordable count up to the selected 1/10/100/Max and remaining cap/block. Check every currency before any deduction. A one-time unlock grants its owned objects once, in the same transaction.
 
-Price configuration must contain canonical nonnegative amounts with a positive component. An intentionally free fixture/future level must be exactly `{ free: true }`; missing entries, empty objects, and all-zero prices are configuration errors. No normal upgrade is currently free. The 10^9 price is written `1000000000` in content to match canonical decimal encoding; its numeric value is unchanged. No formulas, prices, or progression changed in the configuration-validation pass.
+Price configuration must contain canonical nonnegative amounts with a positive component. An intentionally free fixture/future level must be exactly `{ free: true }`; missing entries, empty objects, and all-zero prices are configuration errors. No global upgrade is currently free; small rolled-base individual levels can be explicitly free under the floor formula below. The 10^9 price is written `1000000000` in content to match canonical decimal encoding; its numeric value is unchanged. No formulas, prices, or progression changed in the configuration-validation pass.
 
 Bulk tail optimization requires prices to be nondecreasing **in each currency**, with an absent currency treated as zero. It is explicitly enabled only for individual-wheel prices with fixed positive b and fixed q/p: x³+3 and ((x+100)/100)^(x²×(5+q)/(5+p)) are positive nondecreasing for x≥0; flooring and ×100 preserve this. A future changing rating, discount or curve needs a new proof before opting in. A remaining tail is skipped only when its monotone upper bound is below the existing arithmetic-precision threshold; irregular/discounted lists do not use this optimization. Configuration errors are not treated as insufficient funds or numeric limits.
 
@@ -146,7 +146,7 @@ Source: [upgrades.ts](../src/content/upgrades.ts), [costs.ts](../src/game/costs.
 - Current starting/granted slot formulas yield 1 capacity at q=p=1; main frame = 4 positions / 4 capacity; supports = 1 position / 1 capacity.
 - Building is unlocked iff U(Another one?) > 0. Addition/Build glossary content follows this; multiplication content requires U(Multipliers!) > 0.
 - No equip/removal currency price.
-- Engineering bounds remain 256 owned slots / 64 owned wheels; no repeatable slot acquisition exists in this revision. Slotcha is an unlocked blank screen only.
+- Engineering bounds remain 256 owned slots / 64 owned wheels; Slotcha now provides repeatable slot acquisition within these engineering guards.
 
 Source: [progression.ts](../src/game/progression.ts), [entities.ts](../src/game/entities.ts), [catalog.ts](../src/content/catalog.ts).
 
@@ -215,3 +215,16 @@ Sources: server/cloud/saves.ts, server/cloud/auth.ts, server/cloud/http.ts, src/
 Sources: src/services/playerProfile.ts, server/cloud/players.ts, migrations/0002_player_profiles.sql. Contract: [PLAYERS.md](objects/PLAYERS.md). No economic, reward, price or spin formula changed.
 
 Schema 9 preserves existing progress and assigns quality/purity 1 and Hide Maxed On to old schemas 6/7/8. No refund or reset is approved for individual math changes. New actions use format 7 and wheel-3 pricing; accepted formats 5/6 keep old operands, totals and timing. Global prices, spending/refund policy and rules-2 are unchanged. See SAVE_SCHEMA.md and SAVE_COMPATIBILITY.md.
+
+## Slotcha acquisition (owner-approved testing mode)
+
+- Type weights: Pies 5, Rotations 1, Addition 3, Multiplier 2. P(type) = weight / 11. Weighted sector [start,end) = [360×priorWeight/totalWeight, 360×cumulativeWeight/totalWeight). Select from one uniform continuous angle; three full clockwise turns plus landing correction, with geometry checked against the selected sector. Slotcha travel does not earn rotations.
+- Available quality and purity maxima are independently 5. For maximum N, entry i=1..N has weight 2^(N−i), so P(i)=2^(N−i)/(2^N−1). At N=5 weights are 16/8/4/2/1; the highest has weight 1. Separate copied tables permit later independent quality/purity upgrades; no such upgrades exist yet. Interpretation guard N≤20.
+- Uniform base tables (10 entries, each weight 1): Pies b=1+i; Rotations b=0.1+0.1i; Addition b=0.5+0.5i; Multiplier b=1.6+0.1i; i=0..9. Construct using Decimal, never accumulated native fractions. Each conditional P(base)=1/10. Rolls use independent random samples.
+- Four stages ×3000 ms =12000 ms total. Display phase =min(4,floor(acceptedElapsed/3000)); stage 0 type, 1 quality, 2 purity, 3 base; phase 4 awaits persisted grant. Reveal each field after its stage. Faster Wheels/reduced motion do not change these durations.
+- Testing acquisition price =explicit { free:true }. Intended cooldown=60000 ms after the accepted 12000-ms sequence; current frozen cooldown=0. Next allowed time is 0 in testing, otherwise acceptedStart+12000+cooldown. An active cooldown replaces the wheel with ceil((readyAt−wallNow)/1000) remaining seconds, formatted minutes:seconds.
+- Grant exactly one individually owned slot at Level 1/Tier 1, rolled quality/purity/baseValue, unequipped. Balance/lifetimes and Play spin counters are unchanged. Both accepted/granted states save atomically; accepted=settled+1 while pending.
+- Current owned slot baseValue replaces the old definition-only b source. Existing slots retain b=1/3/2/2 through explicit frozen schema-6..9 defaults; formulas and accepted Play format 5/6/7 are unchanged. Some new positive fractional bases make P_s floor to 0; such computed levels explicitly return {free:true}, never an implicit empty/missing price. Example b=0.1,q=p=1: current levels 1 and 2 cost 0; at level 3 the next costs 1 pie.
+- The local-only 100-result batch samples four values per slot (400 samples), grants all 100 or none, and leaves lifetime earnings, Play/Slotcha counters and cooldown unchanged. Requires existing inventory/ID space; no batch action ships in the production engine.
+
+Sources: content/slotcha.ts, game/weightedWheel.ts, game/slotcha.ts, game/slotchaValidation.ts, runtime/controller.ts, ui/Slotcha.tsx. Object/state contract: [SLOTCHA.md](objects/SLOTCHA.md).

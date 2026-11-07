@@ -1,3 +1,4 @@
+import { acceptSlotcha, settleSlotcha, SLOTCHA_DURATION } from '../game/slotcha'
 import { UPGRADE } from '../content/upgradeIds'
 import { acceptSpin, freshState, settleSpin, transact } from '../game/engine'
 import type { Action, GameState } from '../game/types'
@@ -24,6 +25,8 @@ export class GameController {
   private listeners = new Set<() => void>()
   private anchor = 0
   private resumedElapsed = 0
+  private slotchaAnchor = 0
+  private slotchaResumed = 0
   private running = false
   private hasControl = false
   private resultDeadline = 0
@@ -39,6 +42,7 @@ export class GameController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
   getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
+  getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(SLOTCHA_DURATION, this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
   private publish(update: Partial<View>) {
     this.view = { ...this.view, ...update }
     for (const listener of this.listeners) listener()
@@ -65,6 +69,8 @@ export class GameController {
       if (!this.hasControl) return
       this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
       this.anchor = this.clock.mono()
+      this.slotchaAnchor = this.clock.mono()
+      this.slotchaResumed = state.slotcha.pending ? Math.min(SLOTCHA_DURATION, Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
       this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
@@ -78,8 +84,9 @@ export class GameController {
     if (failure.kind === 'rule') this.publish({ message: failure.message, feedback, diagnostics, busy: false })
     else this.publish({ mode: 'error', busy: false, saved: false, message: failure.message, feedback, diagnostics })
   }
-  private async commit(next: GameState, startClock = false) {
+  private async commit(next: GameState, startClock = false, startSlotcha = false) {
     await this.repository.save(next, this.view.state!.revision)
+    if (startSlotcha) { this.slotchaAnchor = this.clock.mono(); this.slotchaResumed = 0 }
     if (startClock) { this.anchor = this.clock.mono(); this.resumedElapsed = 0 }
     this.publish({ state: next, busy: false, message: 'Saved locally', saved: true, feedback: null })
   }
@@ -97,9 +104,33 @@ export class GameController {
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
+  async rollSlot() {
+    if (this.view.mode !== 'active' || this.view.busy || !this.view.state || this.view.state.slotcha.pending) return
+    this.running = true
+    this.publish({ busy: true, saved: false, message: 'Saving slot roll…' })
+    let phase: FailureContext = 'action'
+    try {
+      const next = acceptSlotcha(this.view.state, this.clock.wall(), this.random)
+      phase = 'storage'
+      await this.commit(next, false, true)
+    } catch (error) { this.handleFailure(error, phase) }
+    finally { this.running = false }
+  }
   async tick() {
     if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    if (this.view.state.slotcha.pending && this.getSlotchaElapsed() >= SLOTCHA_DURATION) {
+      this.running = true
+      let phase: FailureContext = 'calculation'
+      try {
+        const next = settleSlotcha(this.view.state, this.getSlotchaElapsed())
+        this.publish({ busy: true, saved: false, message: 'Saving new slot…' })
+        phase = 'storage'
+        await this.commit(next)
+      } catch (error) { this.handleFailure(error, phase) }
+      finally { this.running = false }
+      if (this.view.mode !== 'active' || !this.hasControl) return
+    }
     if (!this.view.state.pending) {
       if (!this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
       this.autoDue ??= this.clock.mono() + 1000

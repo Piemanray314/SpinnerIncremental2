@@ -1,13 +1,13 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 9 / encoding 1 / rules-2 / calculation interpretations 5, 6 and 7**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 10 / encoding 1 / rules-2 / calculation interpretations 5, 6 and 7**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 9 / encoding 1. The explicit verbose schema-6/7 reader and compact schema-8 transition preserve progress, then the repository atomically rewrites both checkpoints. Schema 9 adds item ratings, a price interpretation, and Hide Maxed; schema 8 remains the supported older compact contract. It does not guess encodings from array shape.
+- New writers emit only schema 10 / encoding 1. The explicit verbose schema-6/7 reader and compact schema-8 transition preserve progress, then the repository atomically rewrites both checkpoints. Schema 9 adds item ratings, a price interpretation, and Hide Maxed; schema 8 remains the supported older compact contract. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -28,6 +28,7 @@ Root names stay readable. These are the complete encoded fields:
 - Amounts: `pies`, `rotations`, `lifetimePies`, `lifetimeRotations`.
 - Owned collections/references: `slots`, `wheels`, `inventory`, `loadout` (`mainWheelId`, ordered `supportWheelIds`).
 - Global progression: `upgrades` (six-digit ID → purchased level), `upgradeSpending` (same IDs → short currency map), `creditedRefunds` (short currency map).
+- Acquisition: `slotcha` (independent accepted/settled state and frozen four-stage pending roll, detailed below).
 - Sequencing: `nextSlot`, `accepted`, `settled`, `pending` (null or frozen spin).
 - Preferences: `reducedMotion`, `showWheelResults`, `showNotifications`, `automatic`, `numberFormat`, `hideMaxed` (boolean, fresh default true).
 - Notifications: `notifications` with `inventorySlots`, `inventoryWheels`, `buildSlots`, `buildWheels`, `slotcha`.
@@ -42,6 +43,7 @@ Root names stay readable. These are the complete encoded fields:
 | Slot | i / d / n | Owned ID / definition ID / owned name |
 | Slot | l / t / c | Level / tier / palette color ID |
 | Slot | q / p | Integer quality / purity, each 1..20 |
+| Slot | b | Positive owned baseValue Amount tuple (schema 10) |
 | Wheel | i / d / n | Owned ID / definition ID / owned name |
 | Wheel | l / s / a | Level / ordered slot references including nulls / settled angle |
 | Wheel | q / u | Integer quality / purity, each 1..20 (p retains its old payment meaning) |
@@ -85,8 +87,14 @@ Sources: [codec.ts](../src/persistence/codec.ts), [amountCodec.ts](../src/persis
 
 ## Optional cloud envelope
 
-D1 stores canonical minified schema-9/encoding-1 JSON unchanged, with separate server columns for verified Discord identity, cloud revision, timestamp, shared cooldown and the last idempotent operation. Those columns are not GameState parameters or earnings. Cloud upload/load currently use compact uncompressed JSON; transport compression remains a future separate concern. The 256 KiB cloud guard does not replace local codec validation/bounds or the 8 MiB private import limit. See CLOUD_SETUP.md and migrations/0001_cloud_saves.sql.
+D1 stores canonical minified schema-10/encoding-1 JSON unchanged, with separate server columns for verified Discord identity, cloud revision, timestamp, shared cooldown and the last idempotent operation. Those columns are not GameState parameters or earnings. Cloud upload/load currently use compact uncompressed JSON; transport compression remains a future separate concern. The 256 KiB cloud guard does not replace local codec validation/bounds or the 8 MiB private import limit. See CLOUD_SETUP.md and migrations/0001_cloud_saves.sql.
 
 ## Schema 8 → 9 preserving transition
 
 Assign each owned slot/wheel quality=purity=1; default hideMaxed=true. Keep all existing levels, ownership, prices actually paid, globals/spending, balances/lifetimes, angles, preferences, sequencing and format-5/6 pending outcomes. Advance each schema-8 checkpoint write revision once; direct schema-7/6 inputs apply their earlier steps as well. No economic refund/reset. New actions use format 7 with frozen ratings/type and slot.intrinsic semantics; new wheel payments use code 3. Old price codes and accepted interpreters remain frozen. Both checkpoints are archived/rewritten atomically; failures retain originals. Schema 9 requires explicit rating/preference fields; unknown newer schemas/calculations/encodings are safely refused. D1 uses the same decoder/writer; deploy its validator before uploading schema-9 snapshots. No SQL migration is needed.
+
+## Schema 10: owned base values and Slotcha
+
+Root slotcha contains accepted, settled, readyAt, lastSlotId and pending. Pending is null or {v:1,i:acceptedId,t:startedAt,d:3000,c:frozenCooldownMs,type,quality,purity,base}. Each draw is {e:[[value,weight],...],i:selectedIndex,a:[from,travel,to]}. Type values are stable kind keys; quality/purity values are native integer ratings; only base values use canonical Amount tuples. Explicit typed serialization does not infer economic meaning from property names. Pending version >1 is protected as newer. Structure, domains, sequence, supported base tables and weighted landing consistency validate before use.
+
+Each owned slot persists b=baseValue. Schema-9→10 preserves all progress/preferences/payments and accepted Play outcomes, adds empty Slotcha state, and assigns the known previous base from a frozen mapping (pie1=1,pie3=3,add2=2,times2=2). It advances write revision once. Earlier supported 6/7/8 readers apply this extra step too; paired checkpoint archive/rollback semantics remain. No reset/refund or new Play interpretation. Unknown newer state/encoding/Slotcha versions are safely refused. D1 frontend/validator update together; no SQL migration.

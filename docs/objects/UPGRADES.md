@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 9 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 10 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -57,7 +57,7 @@ Slots/wheels are separately owned items with intrinsic baselines 1/0 respectivel
 
 ## Added one-time unlocks
 
-- Spinning for Slots: Slots category, 10,000 pies, maximum 1, grants no item; reveals the intentionally blank Slotcha screen and its saved unread notification. Visiting Slotcha clears that source.
+- Spinning for Slots: Slots category, 10,000 pies, maximum 1, grants no item; reveals the four-stage Slotcha acquisition screen and its saved unread notification. Visiting Slotcha clears that source.
 - Infinite Energy Glitch: Wheels category, 10,000 rotations, maximum 1; reveals the saved Manual/Automatic control, initially Manual. Automatic uses the existing accepted-spin path, across UI tabs, with a fresh one-second gap after each successfully saved result. No offline simulation.
 - Both use owner-policy-required reset eligibility because resetting their levels could invalidate unlock/preferences. No global prices changed; rules-1→2 refunds no upgrade. Schema-6→7 adds both records at level 0 / empty spending and preserves all existing payments.
 

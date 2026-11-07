@@ -5,12 +5,13 @@ import { initialAngle } from './geometry'
 import { capacityFor } from './itemMath'
 import { effectType } from './effects'
 import { ConfigurationError, RuleRejection } from './errors'
-import type { GameState, SlotInstance, WheelInstance, ItemType } from './types'
+import type { GameState, SlotInstance, WheelInstance, ItemType, SlotEffect } from './types'
 
 export function slotDefinition(slot: Pick<SlotInstance, 'definitionId'>) {
   if (!Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId)) throw new ConfigurationError('SLOT_DEFINITION', 'Unknown slot definition.')
   return SLOT_DEFINITIONS[slot.definitionId]
 }
+export const slotEffect = (slot: Pick<SlotInstance, 'definitionId' | 'baseValue'>): SlotEffect => ({ ...slotDefinition(slot).effect, value: slot.baseValue })
 export function wheelDefinition(wheel: Pick<WheelInstance, 'definitionId'>) {
   if (!Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId)) throw new ConfigurationError('WHEEL_DEFINITION', 'Unknown wheel definition.')
   return WHEEL_DEFINITIONS[wheel.definitionId]
@@ -33,7 +34,7 @@ export const slotName = (slot: SlotInstance) => slot.name
 export const wheelName = (wheel: WheelInstance) => wheel.name
 export function createSlot(id: string, definitionId: string): SlotInstance {
   const definition = slotDefinition({ definitionId })
-  return { id, definitionId, name: definition.name, level: 1, tier: 1, quality: 1, purity: 1, color: definition.color }
+  return { id, definitionId, name: definition.name, level: 1, tier: 1, baseValue: definition.effect.value, quality: 1, purity: 1, color: definition.color }
 }
 export function createWheel(id: string, definitionId: string): WheelInstance {
   const definition = wheelDefinition({ definitionId })
@@ -42,7 +43,7 @@ export function createWheel(id: string, definitionId: string): WheelInstance {
 export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPerTier
 export const slotAtMax = (slot: SlotInstance) => slot.level >= maxSlotLevel(slot)
 export function slotCapacity(slot: SlotInstance): number {
-  const effect = slotDefinition(slot).effect
+  const effect = slotEffect(slot)
   if (effect.type === 'modifier') throw new ConfigurationError('CAPACITY_UNSUPPORTED', 'Modifier capacity is not defined.')
   return capacityFor(effect.value, effect.type, slot.quality, slot.purity)
 }

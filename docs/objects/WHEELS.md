@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 9 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 10 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -73,3 +73,5 @@ Schema 9 preserves existing owned levels, last payments, balances, placements an
 Inventory and Build use the same square preview with Q top-right/P bottom-right and no tier. Exact-quality/purity filters use Any or 1..20. Equip/Equipped navigates and selects without activating a wheel; an inactive wheel holding the selected slot can be previewed/edited without becoming active. Explicit Add Support still enforces unlocked positions.
 
 Quality/purity and definition baseValue do not currently change after acquisition. A future feature that changes either after purchased levels must preserve the last purchase’s pricing inputs or add an explicit payment interpretation/transition, so consistency checks cannot misclassify a legitimate old payment. The present formula update retains wheel-1/2 specifically for this reason.
+
+Slotcha wheels are transient weighted parameter selectors, not owned/loadout WheelInstances. They grant slots only here, earn no travel rotations/criticals, and change no frame budgets/level prices/scaling. Rolled rotation Resource slots fit compatible resource frames subject to capacity; slot capacity uses the owned baseValue.

@@ -129,7 +129,7 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
   })
   it('lets a support target a future rotation resource, not only pies', () => {
     {
-      const s = freshState(); s.slots[1].definitionId = 'rotation-fixture'
+      const s = freshState(); s.slots[1].definitionId = 'rotation-fixture'; s.slots[1].baseValue = '10'
       const done = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
       expect(done.pies).toBe('0'); expect(done.rotations).toBe('88.7146')
       expect(validateSave(done)).toEqual(done)
@@ -138,8 +138,8 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
   it('defaults unknown modifier level scaling to no change in an isolated fixture', () => {
     {
       const s = freshState()
-      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', quality: 1, purity: 1, level: 1 }, 1, s.upgrades).value).toBe('7')
-      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', quality: 1, purity: 1, level: 100 }, 100, s.upgrades).value).toBe('7')
+      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', baseValue: '7', quality: 1, purity: 1, level: 1 }, 1, s.upgrades).value).toBe('7')
+      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', baseValue: '7', quality: 1, purity: 1, level: 100 }, 100, s.upgrades).value).toBe('7')
     }
   })
 })

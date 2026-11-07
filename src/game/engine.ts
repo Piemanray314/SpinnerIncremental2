@@ -1,3 +1,4 @@
+import { freshSlotcha } from './slotchaTypes'
 import { UPGRADE } from '../content/upgradeIds'
 import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
 import { RULES_POLICY } from '../content/revisions'
@@ -7,7 +8,7 @@ import { freshNotifications, notifyOwned, NOTIFICATION_GROUPS } from './notifica
 import { STARTER, SUPPORT_GRANTS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
 import { freshUpgrades, UPGRADES } from '../content/upgrades'
-import { activeWheels, createSlot, createWheel, getSlot, getWheel, replacementProblem, slotDefinition, wheelDefinition, wheelSwapProblem } from './entities'
+import { activeWheels, createSlot, createWheel, getSlot, getWheel, replacementProblem, slotDefinition, slotEffect, wheelDefinition, wheelSwapProblem } from './entities'
 import { globalCost, quotePurchase, wheelCost, canAfford, canPrestigeSlot, slotLevelQuote, slotPrestigeQuote } from './costs'
 import { buildUnlocked, supportCapacity } from './progression'
 import { assertNever, CalculationError, ConfigurationError, NumericRangeError, RuleRejection } from './errors'
@@ -20,7 +21,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(): GameState {
   return {
-    version: 9, tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 10, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', lifetimePies: '0', lifetimeRotations: '0',
     slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
@@ -41,7 +42,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
     const index = landedIndex(travel.to, wheel.slots.length), slotId = wheel.slots[index]
     const slot = slotId === null ? null : getSlot(state, slotId)
     const frame = wheelDefinition(wheel), definition = slot && slotDefinition(slot)
-    const effect = definition?.effect
+    const effect = slot ? slotEffect(slot) : null
     if (order === 0 && effect?.type === 'resource') mainCurrency = effect.currency
     if (effect) assertRewardEffect(effect.type)
     const currency = effect ? effectCurrency(effect, mainCurrency) : mainCurrency
@@ -128,7 +129,7 @@ export function transact(state: GameState, action: Action): GameState {
       recordUpgradeSpending(next, action.upgradeId, quote, beforePayment)
       if (action.upgradeId === UPGRADE.spinningForSlots) next.notifications.slotcha = true
       if (definition.grant) {
-        if (next.slots.length >= 256 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
+        if (next.slots.length + Number(!!next.slotcha.pending) >= 256 || next.nextSlot + Number(!!next.slotcha.pending) >= 999999 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
         const recipe = SUPPORT_GRANTS[definition.grant]
         if (next.wheels.some(w => w.id === recipe.wheelId)) throw new RuleRejection('This support wheel is already owned.')
         const slot = createSlot('s' + next.nextSlot++, recipe.slotDefinitionId)

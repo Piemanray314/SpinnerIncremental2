@@ -8,7 +8,7 @@ import { CURRENCIES } from './types'
 import type { BuyMode, Costs, GameState, Price, PurchaseQuote, UpgradeId } from './types'
 import type { SlotInstance, WheelInstance } from './types'
 import { slotPriceAt } from './itemMath'
-import { maxSlotLevel, slotDefinition } from './entities'
+import { maxSlotLevel } from './entities'
 import { currentWheelPrice } from './wheelPrices'
 import { TUNING } from '../content/tuning'
 
@@ -25,8 +25,10 @@ export function slotPrestigeQuote(state: Pick<GameState, 'pies' | 'rotations'>, 
   return { count, costs, from: slot.level, to: slot.level + count, capped: false }
 }
 
-export function slotCost(x: number, slot?: SlotInstance): Costs {
-  return { pies: slotPriceAt(x, slot ? slotDefinition(slot).effect.value : '1', slot?.quality ?? 1, slot?.purity ?? 1) }
+export function slotCost(x: number, slot?: SlotInstance): Price {
+  const pies = slotPriceAt(x, slot?.baseValue ?? '1', slot?.quality ?? 1, slot?.purity ?? 1)
+  // Explicit consequence of the owner's floor formula for small rolled bases.
+  return pies === '0' ? { free: true } : { pies }
 }
 export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: currentWheelPrice(x, wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {

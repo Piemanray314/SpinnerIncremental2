@@ -14,7 +14,7 @@ export function localDevPlugin(enabled: boolean): Plugin {
     },
     handleHotUpdate(context) {
       // Refresh must not retain a suspended import's component/runtime state.
-      if (enabled && /\/\.local-dev\/(Panel\.tsx|saveTools\.ts|panel\.css)$/.test(context.file.replace(/\\/g, '/'))) {
+      if (enabled && /\/\.local-dev\/[^/]+\.(tsx?|css)$/.test(context.file.replace(/\\/g, '/'))) {
         context.server.ws.send({ type: 'full-reload' })
         return []
       }

@@ -1,3 +1,4 @@
+import { Slotcha } from './ui/Slotcha'
 import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
 import { CloudAccountProvider } from './ui/CloudAccountProvider'
@@ -70,7 +71,7 @@ function GameScreen() {
         {screen === 'Inventory' && <Inventory state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} openBuild={item => { focusBuild(item); setScreen('Build') }} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
-        {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <section className="screen slotcha-screen" aria-label="Slotcha" />}
+        {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <Slotcha view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} reduced={reduced} />}
         {screen === 'Glossary' && <Glossary state={state} />}
         {screen === 'Settings' && <Settings state={state} disabled={view.mode !== 'active'} action={a => void action(a)} />}
         {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Edits and upgrades pause until this spin finishes.</p>}
