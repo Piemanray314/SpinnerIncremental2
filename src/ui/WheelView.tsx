@@ -24,8 +24,9 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
   const last = !pending && state.last?.landings.find(l => l.wheelId === wheel.id)
   const labels = wheel.slots.map(id => {
     if (id === null) return ''
-    const effect = slotDefinition(getSlot(state, id)).effect
-    const value = slotValue(state, id, wheel.id)
+    const accepted = landing?.slotId === id ? landing : null
+    const effect = accepted?.effect ?? slotDefinition(getSlot(state, id)).effect
+    const value = accepted?.value ?? slotValue(state, id, wheel.id)
     return effect.type === 'multiply' ? formatMultiplier(value, isEditor ? EFFECT_FORMAT : wheelLabelOptions(value)) : (effect.type === 'add' ? '+' : '') + formatNumber(value, isEditor ? EFFECT_FORMAT : wheelLabelOptions(value))
   })
   const displayedAngle = isEditor ? 0 : landing ? reduced ? landing.to : landing.from : wheel.angle

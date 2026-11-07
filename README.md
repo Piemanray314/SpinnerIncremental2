@@ -12,15 +12,15 @@ npm run dev
 
 Open **http://127.0.0.1:5173/**. On Play, click a noninteractive area or press Space/Enter. Controls, dragging, text selection, and other screens do not start spins.
 
-- **Inventory:** inspect/filter owned Slots and Wheels, upgrade individual levels or Buy Max.
+- **Inventory:** inspect/filter owned Slots and Wheels by quality/purity, upgrade individual levels or Buy Max, and navigate to their Build position with Equip/Equipped.
 - **Build:** unlock it with Another one? for 25 pies in Upgrades → Wheels. Choose Wheels, select the granted inactive support, and Add Support. Slot replacement/removal is free; inactive wheels retain mounted slots. Multipliers! costs 150 pies and grants the blue second support. Additional Wheel Slot increases active support capacity up to six.
-- **Upgrades:** Slots/Wheels global upgrades with Buy 1/10/100/Max and Hide Maxed. Costs sum consecutive levels. Completed one-time unlocks never grant twice.
+- **Upgrades:** Slots/Wheels global upgrades with Buy 1/10/100/Max and saved Hide Maxed (On by default). Costs sum consecutive levels. Completed one-time unlocks never grant twice.
 - **Glossary:** entity parameters, currencies, and calculations, with support/build details revealed by their unlocks.
 - **Slotcha:** unlock the intentionally blank screen with Spinning for Slots (10,000 pies); rolling comes later.
 - **Automatic:** Infinite Energy Glitch (10,000 rotations) reveals Manual/Automatic at the bottom right. Starts Manual; Automatic runs across tabs with a one-second gap after each saved result, without offline catch-up.
 - **Settings:** reduced motion, per-wheel result boxes, new-item notifications, and saved Standard/Scientific/Letters/Silly number display. Selecting each new item clears its own Inventory/Build source dot; parent dots persist until all sources are seen.
 
-Individual wheels begin at Level 0, so their `2^level` bonus starts at ×1. The first individual wheel level costs 200 rotations; only that price curve gained ×100 after flooring. Global upgrades begin at 0. Fresh games start with no supports. Higher-tier slots use a manual Prestige purchase at each 100-level boundary; Buy Max stops before it. Wheels remain uncapped without prestige. Tier acquisition remains undefined; higher-tier prestige is verified through isolated fixtures. Opening base values/capacities and support level effects remain provisional.
+Individual wheels begin at Level 0 / ×1. Resource wheels scale by `2^level`; Support wheels by `1.4^level`. The first individual wheel level costs 300 rotations at current base/quality/purity 1, retaining ×100 after flooring. Global upgrades begin at 0. Fresh games start with no supports. Higher-tier slots use a manual Prestige purchase at each 100-level boundary; Buy Max stops before it. Wheels remain uncapped without prestige. Tier acquisition remains undefined; higher-tier prestige is verified through isolated fixtures. Owned slots/wheels have quality and purity 1..20, currently default 1; intrinsic values, derived capacity and prices follow FORMULAS.md. Slotcha generation remains deferred.
 
 ## Local-only tools
 
@@ -38,7 +38,7 @@ npm run preview
 
 Production preview: **http://127.0.0.1:4173/**. Both ports are fixed. Different ports, hostnames, and browser profiles have separate saves. Output is `dist`.
 
-Gameplay and IndexedDB saves run locally, without per-spin network traffic. Schema 8 / encoding 1 uses compact JSON, canonical [mantissaString, exponentNumber] amounts, short owned fields, and permanent six-digit global upgrade IDs. Existing verbose schema-6/7 saves migrate without resetting progress; both checkpoints convert atomically with originals retained. Accepted spins keep frozen inputs/totals and settle once. Completed-spin explanations remain available only until refresh, without losing earned balances or counters. Released price refunds still use recorded payments and explicit rules migrations. Unknown/newer saves are protected; storage failures pause play. See [Save Schema](docs/SAVE_SCHEMA.md), [Save Compatibility](docs/SAVE_COMPATIBILITY.md) and [Upgrade Contract](docs/objects/UPGRADES.md).
+Gameplay and IndexedDB saves run locally, without per-spin network traffic. Schema 9 / encoding 1 uses compact JSON, canonical [mantissaString, exponentNumber] amounts, short owned fields, and permanent six-digit global upgrade IDs. Existing verbose schema-6/7 and compact schema-8 saves migrate without resetting progress; both checkpoints convert atomically with originals retained. Accepted spins keep frozen inputs/totals and settle once. Completed-spin explanations remain available only until refresh, without losing earned balances or counters. Released price refunds still use recorded payments and explicit rules migrations. Unknown/newer saves are protected; storage failures pause play. See [Save Schema](docs/SAVE_SCHEMA.md), [Save Compatibility](docs/SAVE_COMPATIBILITY.md) and [Upgrade Contract](docs/objects/UPGRADES.md).
 
 The expanded breakdown stays open and updates after each spin. Both views traverse the actual reward tree, using stable term IDs and explicit parentheses; only complete subtrees collapse, and independent flats/scales are not regrouped. Runtime start/stop disposes timers, listeners, channels, and lock requests, with HMR cleanup guarded against stale callbacks.
 

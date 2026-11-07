@@ -1,3 +1,4 @@
+import { validItemRating } from '../game/itemMath'
 import { UPGRADE } from '../content/upgradeIds'
 import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
@@ -28,14 +29,14 @@ export function validateUpgrades(value: unknown): asserts value is GlobalUpgrade
 }
 export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current): GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 8) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 8, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 9) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 9, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
   for (const key of ['revision', 'nextSlot', 'accepted', 'settled'] as const) requireCheck(integer(raw[key]), 'SAVE_COUNTER', 'Invalid ' + key + '.')
   for (const key of ['pies', 'rotations', 'lifetimePies', 'lifetimeRotations'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
-  requireCheck(typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
+  requireCheck(typeof raw.hideMaxed === 'boolean' && typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
   requireCheck(isNumberFormat(raw.numberFormat), 'SAVE_SETTINGS', 'Invalid number display preference.')
   validateUpgrades(raw.upgrades)
   requireCheck(!raw.automatic || raw.upgrades[UPGRADE.infiniteEnergyGlitch] > 0, 'AUTOMATIC_UNLOCK', 'Automatic spinning is not unlocked.')
@@ -50,10 +51,14 @@ export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current)
   }
   requireCheck(Array.isArray(raw.slots) && raw.slots.length <= 256, 'SLOT_COUNT', 'Invalid slot inventory.')
   for (const slot of raw.slots) {
+    requireCheck(record(slot) && validItemRating(slot.quality) && validItemRating(slot.purity), 'ITEM_QUALITY_PURITY', 'Slot quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
     requireCheck(record(slot) && typeof slot.id === 'string' && /^s[1-9]\d{0,5}$/.test(slot.id) && text(slot.name) && text(slot.definitionId) && Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId) && typeof slot.color === 'string' && Object.hasOwn(SLOT_COLORS, slot.color) && integer(slot.level) && slot.level >= 1 && integer(slot.tier) && slot.tier >= 1 && Number.isSafeInteger(slot.tier * TUNING.levelsPerTier) && slot.level <= slot.tier * TUNING.levelsPerTier, 'SLOT_SCHEMA', 'Invalid owned slot.')
   }
   requireCheck(Array.isArray(raw.wheels) && raw.wheels.length >= 1 && raw.wheels.length <= 64, 'FRAME_COUNT', 'Invalid wheel inventory.')
-  for (const wheel of raw.wheels) requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.length === WHEEL_DEFINITIONS[wheel.definitionId].maxSlots && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
+  for (const wheel of raw.wheels) {
+    requireCheck(record(wheel) && validItemRating(wheel.quality) && validItemRating(wheel.purity), 'ITEM_QUALITY_PURITY', 'Wheel quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
+    requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.length === WHEEL_DEFINITIONS[wheel.definitionId].maxSlots && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
+  }
   requireCheck(Array.isArray(raw.inventory) && raw.inventory.length <= 256 && raw.inventory.every(text), 'INVENTORY_SCHEMA', 'Invalid inventory references.')
   requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= 63 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
   requireCheck(Array.isArray(raw.diagnostics) && raw.diagnostics.length <= 20, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostics.')
@@ -91,7 +96,7 @@ export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current)
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 6) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 7) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

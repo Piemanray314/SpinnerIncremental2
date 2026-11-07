@@ -48,7 +48,7 @@ describe('compact schema-8 encoding 1', () => {
   it('omits completed calculations while preserving every economic and ownership field', () => {
     const pending = acceptSpin(fullBuild(), 1000, () => 0.3)
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version: 8, encoding: 1 })
+    expect(wire).toMatchObject({ version: 9, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
@@ -59,10 +59,10 @@ describe('compact schema-8 encoding 1', () => {
     expect(JSON.stringify(wire.pending)).not.toMatch(/children|label|calculation/)
     const loaded = decodeSave(wire)
     expect(loaded.pending).toEqual(state.pending)
-    // Independent arithmetic: (3×2 + 2×2)×(2×2) = 40; 3681°/360 = 10.225.
-    expect(loaded.pending!.pies.value).toBe('40'); expect(loaded.pending!.rotations.value).toBe('10.225')
+    // Independent arithmetic: (3×2 + 2.4×1.4)×(2.4×1.4) = 31.4496; 3681°/360 = 10.225.
+    expect(loaded.pending!.pies.value).toBe('31.4496'); expect(loaded.pending!.rotations.value).toBe('10.225')
     const done = settleSpin(loaded, 4000)
-    expect(done.pies).toBe(plus(state.pies, '40'))
+    expect(done.pies).toBe(plus(state.pies, '31.4496'))
     const refreshed = decodeSave(encodeSave(done))
     expect(settleSpin(refreshed, 99999)).toEqual(refreshed)
   })
@@ -74,7 +74,7 @@ describe('compact schema-8 encoding 1', () => {
     }
     // Definition/name changes are copy only; actual AST source identities remain immutable.
     const loaded = decodeSave(encodeSave(state))
-    expect(loaded.pending!.pies.value).toBe('40')
+    expect(loaded.pending!.pies.value).toBe('31.4496')
     expect(loaded.pending!.landings.map(l => [l.wheelId, l.slotId, l.effect, l.currency, l.wheelName, l.slotName])).toEqual(spin.landings.map(l => [l.wheelId, l.slotId, l.effect, l.currency, l.wheelName, l.slotName]))
   })
   it('preserves independent owned rows and references as collections grow', () => {
@@ -88,8 +88,8 @@ describe('compact schema-8 encoding 1', () => {
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, () => 0.3))
-    for (const bad of [{ ...wire, version: 9 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
-    const future = structuredClone(wire); Object.assign(future.pending!, { v: 7 })
+    for (const bad of [{ ...wire, version: 10 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    const future = structuredClone(wire); Object.assign(future.pending!, { v: 8 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
       (s: typeof wire) => { s.pending!.r[0] = ['4.1', 1] },
@@ -112,7 +112,7 @@ describe('preserved verbose schema-7 transition', () => {
       const expected = v7.owned.upgradeSpending[old as keyof typeof v7.owned.upgradeSpending]
       expect(loaded.upgradeSpending[id]).toEqual(Object.fromEntries(Object.entries(expected).map(([c, a]) => [c, amount(a.mantissa + 'e' + a.exponent)])))
     }
-    expect(loaded.revision).toBe(v7.owned.revision + 1)
+    expect(loaded.revision).toBe(v7.owned.revision + 2)
     expect(loaded.wheels.map(w => w.level)).toEqual(v7.owned.wheels.map(w => w.level))
     expect(loaded.loadout).toEqual(v7.owned.loadout); expect(loaded.creditedRefunds).toEqual({})
     expect(loaded.pies).toBe(amount(v7.owned.pies.mantissa + 'e' + v7.owned.pies.exponent))

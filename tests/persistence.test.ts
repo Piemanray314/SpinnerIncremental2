@@ -33,7 +33,7 @@ describe('validated local storage and recovery', () => {
     await repository.save(done, pending.revision)
     const again = await repository.load()
     if (again.kind !== 'ready' || !again.state) throw new Error('No save')
-    expect(settleSpin(again.state, 90000).pies).toBe('40')
+    expect(settleSpin(again.state, 90000).pies).toBe('31.4496')
     expect(again.state.settled).toBe(1)
   })
   it('rejects stale concurrent writes without overwriting the winner', async () => {
@@ -71,7 +71,7 @@ describe('validated local storage and recovery', () => {
     await repository.recover()
     const recovered = await repository.load()
     if (recovered.kind !== 'ready' || !recovered.state) throw new Error('No recovery')
-    expect(settleSpin(recovered.state, 3000).pies).toBe('40')
+    expect(settleSpin(recovered.state, 3000).pies).toBe('31.4496')
     expect(recovered.state.diagnostics).toEqual([])
   })
   it('refuses a newer save without replacing it or restoring over it', async () => {

@@ -14,7 +14,7 @@ describe('continuous angle landing and display precision', () => {
       expect(l.travel).toBeLessThan(1440)
     }
     const done = settleSpin(pending, 3000)
-    expect(done.pies).toBe('40')
+    expect(done.pies).toBe('31.4496')
     expect(done.last!.landings[0].index).toBe(1)
   })
   it('keeps rendered travel and paid positions consistent at floating-point boundaries', () => {

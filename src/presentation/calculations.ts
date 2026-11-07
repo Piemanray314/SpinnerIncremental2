@@ -9,7 +9,7 @@ export function slotText(state: GameState, slotId: string, wheelId?: string, opt
   const effect = slotDefinition(getSlot(state, slotId)).effect, value = slotValue(state, slotId, wheelId)
   const display = { ...EFFECT_FORMAT, ...options }
   if (effect.type === 'resource') return '+' + formatCurrency(value, effect.currency, display)
-  if (effect.type === 'multiply') return formatMultiplier(value, display)
+  if (effect.type === 'multiply') return formatMultiplier(value, display) + ' items'
   return '+' + formatNumber(value, display) + (value === '1' ? ' item' : ' items')
 }
 export const symbol = { add: '+', multiply: '×', divide: '÷', power: '^', value: '' }

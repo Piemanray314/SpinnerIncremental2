@@ -109,7 +109,7 @@ describe('mantissa/exponent wire format', () => {
     const loaded = await repository.load()
     expect(loaded.kind === 'recovery' && loaded.checkId).toBe('WHEEL_LEVEL_COST')
     expect(await read('current')).toEqual(raw)
-    expect(await read('integrity-diagnostic')).toEqual({ checkId: 'WHEEL_LEVEL_COST', context: 'Local wheel-level inconsistency; no account flag or cheating conclusion.' })
+    expect(await read('integrity-diagnostic')).toEqual({ checkId: 'WHEEL_LEVEL_COST', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
   })
   it('does not flag an unaffordable next wheel price as an integrity failure', () => {
     expect(decodeSave(encodeSave(freshState()))).toEqual(freshState())

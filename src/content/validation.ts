@@ -1,3 +1,4 @@
+import { capacityFor } from '../game/itemMath'
 import { SLOT_DEFINITIONS, STARTER, SUPPORT_GRANTS, WHEEL_DEFINITIONS } from './catalog'
 import type { StarterRecipe } from './catalog'
 import { freshUpgrades, UPGRADES } from './upgrades'
@@ -5,7 +6,7 @@ import type { UpgradeDefinition } from './upgrades'
 import { assertUpgradeHandler, upgradeCost } from '../game/costs'
 import { assertRewardEffect, effectType } from '../game/effects'
 import { assertNever, requireConfiguration as check } from '../game/errors'
-import { isAmount } from '../game/numbers'
+import { decimal, isAmount } from '../game/numbers'
 import { SLOT_COLORS } from './slotColors'
 import { CURRENCIES, UPGRADE_IDS } from '../game/types'
 import type { SlotDefinition, WheelDefinition } from '../game/types'
@@ -31,7 +32,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   for (const [key, slot] of Object.entries(slots)) {
     check(Object.hasOwn(SLOT_COLORS, slot.color), 'CATALOG_COLOR', key + ': unknown default slot color.')
     check(key === slot.id && key.length > 0, 'CATALOG_ID', 'Slot key must equal its ID.')
-    check(isAmount(slot.effect.value) && nonnegative(slot.capacityCost), 'CATALOG_AMOUNT', key + ': invalid value or capacity.')
+    check(isAmount(slot.effect.value) && decimal(slot.effect.value).gt(0), 'CATALOG_AMOUNT', key + ': invalid value (base must be positive).')
     effectType(slot.effect.type)
     assertRewardEffect(slot.effect.type)
     switch (slot.effect.type) {
@@ -40,9 +41,10 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
       case 'modifier': assertRewardEffect(slot.effect.type); break
       default: assertNever(slot.effect, 'Catalog effect')
     }
-    check(['resource-flat', 'support-percent', 'none'].includes(slot.levelRule), 'UNSUPPORTED_HANDLER', key + ': unknown level rule.')
+    check(['quality-level', 'none'].includes(slot.levelRule), 'UNSUPPORTED_HANDLER', key + ': unknown level rule.')
   }
   for (const [key, wheel] of Object.entries(wheels)) {
+    check(isAmount(wheel.baseValue) && decimal(wheel.baseValue).gt(0), 'CATALOG_AMOUNT', key + ': invalid wheel base.')
     check(key === wheel.id && key.length > 0, 'CATALOG_ID', 'Wheel key must equal its ID.')
     check(Number.isSafeInteger(wheel.maxSlots) && wheel.maxSlots > 0 && nonnegative(wheel.maxCapacity), 'CATALOG_CAPACITY', key + ': invalid positions or capacity.')
     reference(CURRENCIES.includes(wheel.defaultCurrency), key + ' default currency')
@@ -76,7 +78,8 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
     for (const id of ids) if (id !== null) {
       const slot = lookup(id)
       reference(slot && frame.compatibleTypes.includes(effectType(slot.effect.type)), definitionId + ' slot ' + id)
-      capacity += slot!.capacityCost
+      if (slot!.effect.type === 'modifier') assertRewardEffect(slot!.effect.type)
+      else capacity += capacityFor(slot!.effect.value, slot!.effect.type, 1, 1)
     }
     reference(capacity <= frame.maxCapacity, definitionId + ' capacity')
   }

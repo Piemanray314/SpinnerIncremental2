@@ -36,7 +36,7 @@ describe('entity identities, names and owned placements', () => {
     expect(validateSave(s)).toEqual(s)
     expect(activeWheels(s).map(w => w.id)).toEqual(ids)
     const done = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
-    expect(done.pies).toBe('40')
+    expect(done.pies).toBe('31.4496')
     expect(done.last!.landings.map(l => l.wheelName)).toEqual(['Same Name', 'Same Name', 'Same Name'])
   })
   it('swaps slots reversibly and preserves individual names and upgrades', () => {
@@ -109,10 +109,10 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
   })
   it('treats empty multiply as no operation rather than multiplication by zero', () => {
     let s = transact(freshState(), { type: 'remove-slot', wheelId: 'main', position: 1 })
-    expect(settleSpin(acceptSpin(s, 0, () => 0.3), 3000).pies).toBe('16')
+    expect(settleSpin(acceptSpin(s, 0, () => 0.3), 3000).pies).toBe('11.2896')
     s = transact(s, { type: 'remove-slot', wheelId: 'multiply', position: 0 })
     const done = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
-    expect(done.pies).toBe('4')
+    expect(done.pies).toBe('3.36')
     expect(validateSave(done)).toEqual(done)
   })
   it('can exceed capacity before filling all positions and reclaims replaced cost', () => {
@@ -131,15 +131,15 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
     {
       const s = freshState(); s.slots[1].definitionId = 'rotation-fixture'
       const done = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
-      expect(done.pies).toBe('0'); expect(done.rotations).toBe('106.225')
+      expect(done.pies).toBe('0'); expect(done.rotations).toBe('88.7146')
       expect(validateSave(done)).toEqual(done)
     }
   })
   it('defaults unknown modifier level scaling to no change in an isolated fixture', () => {
     {
       const s = freshState()
-      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', level: 1 }, 1, s.upgrades).value).toBe('7')
-      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', level: 100 }, 100, s.upgrades).value).toBe('7')
+      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', quality: 1, purity: 1, level: 1 }, 1, s.upgrades).value).toBe('7')
+      expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', quality: 1, purity: 1, level: 100 }, 100, s.upgrades).value).toBe('7')
     }
   })
 })

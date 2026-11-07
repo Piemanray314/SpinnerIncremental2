@@ -12,16 +12,17 @@ interface Section { title: string; text: string; requires?: Unlock }
 const section = (title: string, text: string, requires?: Unlock): Section => ({ title, text, requires })
 const entries: { id: string; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
   { id: 'slots', name: 'Slots', icon: '#c3a46e', sections: [
-    section('Owned Slots', 'Each slot has its own name, level, tier, and future attributes. These stay with it when moved. Duplicate names are allowed.'),
-    section('Level & Tier', 'Slots begin at Level 1 and Tier 1. Maximum level is tier × 100. Resource slots gain +1 resource per individual level, separately from their base value.'),
+    section('Owned Slots', 'Each slot has its own name, level, tier, quality, purity, and future attributes. These stay with it when moved. Duplicate names are allowed.'),
+    section('Level & Tier', 'Slots begin at Level 1 and Tier 1. Maximum level is tier × 100. Intrinsic production depends on base value, level, and quality. Global upgrades apply separately.'),
     section('Slot Prestige', 'Higher-tier slots require a manual Prestige purchase to advance from Level 100 to 101, 200 to 201, and so on. Buy Max stops at these boundaries. Cumulative level effects are retained. Tier 1 ends at Level 100.'),
-    section('Capacity Cost', 'A slot occupies one position and consumes N capacity. This is a build budget, not an equip price.'),
-    section('Support Levels', 'The provisional individual support effect is +10% magnitude per level above 1.', 'support'),
+    section('Capacity Cost', 'A slot occupies one position and consumes N capacity based on its base value, type, quality, and purity, with a minimum of 1. This is a build budget, not an equip price.'),
+    section('Quality & Purity', 'Quality and purity are integers from 1 to 20. Quality affects intrinsic production; both ratings affect level prices and capacity cost. Current starting and granted items have 1 quality and 1 purity.'),
+    section('Support Levels', 'Addition and multiplication each use their own base, quality, and level growth formula. The containing wheel scales the resulting effect.', 'support'),
   ] },
   { id: 'wheels', name: 'Wheels', icon: '#a28b65', sections: [
     section('Owned Wheels', 'Wheels have their own names, types, levels, mounted slots, capacities, and position counts. Wheel levels remain uncapped and do not use slot prestige.'),
     section('Slots & Capacity', 'Max Slots is the number of positions; Max Capacity is the total capacity budget. A wheel with X positions and Y capacity may exhaust capacity before filling every position.'),
-    section('Levels', 'Wheels begin at Level 0 with ×1 to eligible slot effects. At Level N the scaling is 2^N and the wheel adds N percentage points of Critical Chance.'),
+    section('Levels', 'Wheels begin at Level 0 with ×1 to eligible slot effects. At Level N resource-wheel scaling is 2^N; support-wheel scaling is 1.4^N. The wheel adds N percentage points of Critical Chance. Quality and purity are integers from 1 to 20 and affect level prices.'),
     section('Active Supports', 'Unlocked support positions limit how many support wheels can be active. Buying a position does not grant another wheel. An inactive wheel retains its mounted slots.', 'support'),
   ] },
   { id: 'types', name: 'Types of Slots', icon: '#699b7c', sections: [

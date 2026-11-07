@@ -15,7 +15,7 @@ import { fullBuild } from './fixtures/build'
 
 afterEach(() => vi.restoreAllMocks())
 const policy: RulesPolicy = { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
-function rich() { const state = freshState(); state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].lastUpgradeCost = '200'; return state }
+function rich() { const state = freshState(); state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].lastUpgradeCost = '300'; return state }
 const buy = (s: GameState, upgradeId: UpgradeId = UPGRADE.tastyPies, mode: 1 | 'max' = 1) => transact(s, { type: 'buy-global', upgradeId, mode })
 
 describe('actual paid accounting and explicit price revisions', () => {
@@ -146,7 +146,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
       const loaded = decodeSave(wire)
       expect(loaded.pending!.landings[0].base).toBe('3')
       const done = settleSpin(loaded, 3000)
-      expect(done.pies).toBe('40'); expect(decodeSave(encodeSave(done))).toEqual({ ...done, last: null })
+      expect(done.pies).toBe('31.4496'); expect(decodeSave(encodeSave(done))).toEqual({ ...done, last: null })
     } finally { definitions.pie3 = original }
   })
   it('validates completed history without current ownership, IDs, labels, prices, or definitions', () => {
@@ -163,7 +163,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
     rename(state.last!.pies); rename(state.last!.rotations); rename(state.last!.globalMultiplier)
     vi.spyOn(costs, 'globalCost').mockImplementation(() => { throw new Error('Current price must not be consulted') })
     expect(decodeSave(encodeSave(state))).toEqual({ ...state, last: null })
-    expect(validateSave(state).last!.pies.value).toBe('40')
+    expect(validateSave(state).last!.pies.value).toBe('31.4496')
   })
   it('still refuses malformed effects, geometry, sources, arithmetic, units, and future interpretations', () => {
     const valid = settleSpin(acceptSpin(fullBuild(), 0, () => 0.3), 3000)

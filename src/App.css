@@ -325,12 +325,12 @@ nav button[aria-current]::after { opacity: 0; }
 .play-wheels .support-row { display: grid; grid-template-rows: repeat(3, max-content); grid-auto-flow: column; grid-auto-columns: minmax(0, 260px); justify-content: center; align-content: start; justify-items: center; margin: 0; gap: 12px 16px; }
 .play-wheels .support-wheel { width: min(220px, max(60px, calc((100dvh - 310px) * .32258)), 100%); }
 @container play (min-width: 650px) {
-  .play-screen:not(.solo-play):not(.two-support-columns) .play-wheels { grid-template-columns: max-content minmax(0, 1fr); gap: 0; }
+  .play-screen:not(.solo-play):not(.two-support-columns) .play-wheels { grid-template-columns: max-content max-content; justify-content: center; gap: 32px; }
   .play-screen:not(.solo-play):not(.two-support-columns) .play-wheels > .main-wheel { width: min(680px, calc((100dvh - 210px) * .96), calc(100cqw - 300px)); }
 }
 @container play (min-width: 900px) {
-  .play-screen.two-support-columns .play-wheels { grid-template-columns: max-content minmax(0, 1fr); gap: 0; }
-  .two-support-columns .play-wheels > .main-wheel { width: min(620px, calc((100dvh - 210px) * .96), calc(100cqw - 560px)); }
+  .play-screen.two-support-columns .play-wheels { grid-template-columns: max-content max-content; justify-content: center; gap: 32px; }
+  .two-support-columns .play-wheels > .main-wheel { width: min(620px, calc((100dvh - 210px) * .96), calc(100cqw - 568px)); }
 }
 @container play (max-width: 559px) {
   .two-support-columns .support-row { grid-auto-columns: minmax(0, 1fr); }
@@ -384,3 +384,37 @@ nav button[aria-current]::after { opacity: 0; }
   html:has(.theme-play) { scrollbar-width: none; }
   html:has(.theme-play)::-webkit-scrollbar { display: none; }
 }
+
+/* Individual purchases: two equally sized vertical cards in one row. */
+.inventory-screen .upgrade-display { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.inventory-screen .upgrade-display > .item-icon { width: 95px; justify-self: center; }
+.inventory-screen .upgrade-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.inventory-upgrade-column { display: contents; }
+.inventory-upgrade-column > .purchase-button { grid-row: 1; }
+.inventory-upgrade-column:first-child > * { grid-column: 1; }
+.inventory-upgrade-column:nth-child(2) > * { grid-column: 2; }
+.inventory-upgrade-column > .exact-values { grid-row: 2; }
+.inventory-upgrade-column > .purchase-button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; overflow-wrap: anywhere; }
+.inventory-upgrade-column .purchase-label { font-size: 19px; margin: 0; font-weight: 700; }
+.inventory-upgrade-column .purchase-cost { font-size: clamp(20px, 2vw, 28px); margin: 0; }
+.inventory-upgrade-column .purchase-button small { margin: 0; font-size: 13px; }
+.inventory-upgrade-column .purchase-effect { display: flex; flex-direction: column; gap: 5px; margin: 3px 0 0; font-size: 17px; line-height: 1.3; }
+.inventory-screen .level-progress { grid-column: 1 / -1; }
+
+/* Shared owned-item ratings, including compact Build lists. */
+.item-thumbnail > .thumbnail-quality { left: auto; right: 3px; top: 1px; bottom: auto; }
+.item-thumbnail > .thumbnail-purity { left: auto; right: 3px; bottom: 1px; }
+.item-attribute-filters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.item-attribute-filters label { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; font-size: 13px; }
+.item-attribute-filters select { min-width: 0; max-width: 65%; border: 2px solid var(--stroke); background: var(--surface); color: var(--stroke); padding: 4px; }
+.compact-browser .slot-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 3px 8px; }
+.compact-browser .wheel-row { grid-template-columns: 64px minmax(0, 1fr); }
+.compact-browser .item-thumbnail { width: 64px; height: 64px; grid-row: 1 / 3; }
+.compact-browser .item-bottom { grid-column: 2 / -1; }
+.compact-browser .item-value b { font-size: 17px; }
+.build-screen .compact-browser .list-tools { max-height: 70%; overflow: auto; }
+.inventory-detail { display: flex; flex-direction: column; overflow: hidden; }
+.inventory-detail-body { min-height: 0; flex: 1; overflow: auto; scrollbar-width: none; }
+.inventory-detail-body::-webkit-scrollbar { display: none; }
+.inventory-equip { flex: 0 0 auto; display: flex; justify-content: flex-end; padding-top: 8px; }
+@media (max-width: 720px) { .inventory-detail-body { overflow: visible; } }

@@ -1,0 +1,679 @@
+{
+  "fresh": {
+    "version": 8,
+    "encoding": 1,
+    "tuning": "development-4",
+    "rulesRevision": "rules-2",
+    "revision": 0,
+    "pies": [
+      "0",
+      0
+    ],
+    "rotations": [
+      "0",
+      0
+    ],
+    "lifetimePies": [
+      "0",
+      0
+    ],
+    "lifetimeRotations": [
+      "0",
+      0
+    ],
+    "slots": [
+      {
+        "i": "s1",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s2",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s3",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s4",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s5",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      }
+    ],
+    "wheels": [
+      {
+        "i": "main",
+        "d": "pie-frame",
+        "n": "Basic Wheel",
+        "l": 0,
+        "s": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ],
+        "a": 315,
+        "c": [
+          "0",
+          0
+        ],
+        "p": 2
+      }
+    ],
+    "inventory": [
+      "s5"
+    ],
+    "loadout": {
+      "mainWheelId": "main",
+      "supportWheelIds": []
+    },
+    "upgrades": {
+      "000000": 0,
+      "000001": 0,
+      "000002": 0,
+      "001003": 0,
+      "001004": 0,
+      "001005": 0,
+      "001000": 0,
+      "001001": 0,
+      "001002": 0,
+      "000003": 0,
+      "001006": 0
+    },
+    "upgradeSpending": {
+      "000000": {},
+      "000001": {},
+      "000002": {},
+      "000003": {},
+      "001000": {},
+      "001001": {},
+      "001002": {},
+      "001003": {},
+      "001004": {},
+      "001005": {},
+      "001006": {}
+    },
+    "creditedRefunds": {},
+    "nextSlot": 6,
+    "accepted": 0,
+    "settled": 0,
+    "pending": null,
+    "reducedMotion": false,
+    "showWheelResults": true,
+    "showNotifications": true,
+    "automatic": false,
+    "numberFormat": "standard",
+    "notifications": {
+      "inventorySlots": [],
+      "inventoryWheels": [],
+      "buildSlots": [],
+      "buildWheels": [],
+      "slotcha": false
+    },
+    "diagnostics": []
+  },
+  "pending": {
+    "version": 8,
+    "encoding": 1,
+    "tuning": "development-4",
+    "rulesRevision": "rules-2",
+    "revision": 1,
+    "pies": [
+      "0",
+      0
+    ],
+    "rotations": [
+      "0",
+      0
+    ],
+    "lifetimePies": [
+      "0",
+      0
+    ],
+    "lifetimeRotations": [
+      "6",
+      2
+    ],
+    "slots": [
+      {
+        "i": "s1",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s2",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s3",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s4",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s5",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s6",
+        "d": "add2",
+        "n": "Addition Slot",
+        "l": 1,
+        "t": 1,
+        "c": "green"
+      },
+      {
+        "i": "s7",
+        "d": "times2",
+        "n": "Multiplier Slot",
+        "l": 1,
+        "t": 1,
+        "c": "blue"
+      }
+    ],
+    "wheels": [
+      {
+        "i": "main",
+        "d": "pie-frame",
+        "n": "Basic Wheel",
+        "l": 1,
+        "s": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ],
+        "a": 315,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      },
+      {
+        "i": "add",
+        "d": "add-frame",
+        "n": "Basic Support",
+        "l": 1,
+        "s": [
+          "s6"
+        ],
+        "a": 180,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      },
+      {
+        "i": "multiply",
+        "d": "multiply-frame",
+        "n": "Basic Support",
+        "l": 1,
+        "s": [
+          "s7"
+        ],
+        "a": 180,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      }
+    ],
+    "inventory": [
+      "s5"
+    ],
+    "loadout": {
+      "mainWheelId": "main",
+      "supportWheelIds": [
+        "add",
+        "multiply"
+      ]
+    },
+    "upgrades": {
+      "000000": 0,
+      "000001": 0,
+      "000002": 0,
+      "001003": 0,
+      "001004": 0,
+      "001005": 0,
+      "001000": 1,
+      "001001": 1,
+      "001002": 0,
+      "000003": 0,
+      "001006": 0
+    },
+    "upgradeSpending": {
+      "000000": {},
+      "000001": {},
+      "000002": {},
+      "000003": {},
+      "001000": {},
+      "001001": {},
+      "001002": {},
+      "001003": {},
+      "001004": {},
+      "001005": {},
+      "001006": {}
+    },
+    "creditedRefunds": {},
+    "nextSlot": 8,
+    "accepted": 1,
+    "settled": 0,
+    "pending": {
+      "i": 1,
+      "t": 1000,
+      "d": 3000,
+      "v": 6,
+      "c": "pies",
+      "u": {
+        "000000": 0,
+        "000001": 0,
+        "000002": 0,
+        "001003": 0,
+        "001004": 0,
+        "001005": 0
+      },
+      "l": [
+        {
+          "n": 4,
+          "w": [
+            "main",
+            "pie-frame",
+            "Basic Wheel",
+            "#b69a70",
+            1
+          ],
+          "s": [
+            "s2",
+            "pie3",
+            "Pie Slot",
+            1,
+            1
+          ],
+          "a": [
+            315,
+            1377,
+            252,
+            1
+          ],
+          "e": [
+            "r",
+            "pies",
+            [
+              "3",
+              0
+            ]
+          ],
+          "l": "resource-flat",
+          "o": "resource",
+          "c": "pies",
+          "b": [
+            "3",
+            0
+          ],
+          "v": [
+            "6",
+            0
+          ],
+          "k": [
+            1,
+            0.3,
+            0
+          ]
+        },
+        {
+          "n": 1,
+          "w": [
+            "add",
+            "add-frame",
+            "Basic Support",
+            "#77a186",
+            1
+          ],
+          "s": [
+            "s6",
+            "add2",
+            "Addition Slot",
+            1,
+            1
+          ],
+          "a": [
+            180,
+            1152,
+            252,
+            0
+          ],
+          "e": [
+            "a",
+            "main",
+            [
+              "2",
+              0
+            ]
+          ],
+          "l": "support-percent",
+          "o": "add",
+          "c": "pies",
+          "b": [
+            "2",
+            0
+          ],
+          "v": [
+            "4",
+            0
+          ],
+          "k": [
+            1,
+            0.3,
+            0
+          ]
+        },
+        {
+          "n": 1,
+          "w": [
+            "multiply",
+            "multiply-frame",
+            "Basic Support",
+            "#73a6c5",
+            1
+          ],
+          "s": [
+            "s7",
+            "times2",
+            "Multiplier Slot",
+            1,
+            1
+          ],
+          "a": [
+            180,
+            1152,
+            252,
+            0
+          ],
+          "e": [
+            "m",
+            "main",
+            [
+              "2",
+              0
+            ]
+          ],
+          "l": "support-percent",
+          "o": "multiply",
+          "c": "pies",
+          "b": [
+            "2",
+            0
+          ],
+          "v": [
+            "4",
+            0
+          ],
+          "k": [
+            1,
+            0.3,
+            0
+          ]
+        }
+      ],
+      "r": [
+        [
+          "4",
+          1
+        ],
+        [
+          "1.0225",
+          1
+        ],
+        [
+          "1",
+          0
+        ]
+      ]
+    },
+    "reducedMotion": false,
+    "showWheelResults": true,
+    "showNotifications": true,
+    "automatic": false,
+    "numberFormat": "standard",
+    "notifications": {
+      "inventorySlots": [],
+      "inventoryWheels": [],
+      "buildSlots": [],
+      "buildWheels": [],
+      "slotcha": false
+    },
+    "diagnostics": []
+  },
+  "completed": {
+    "version": 8,
+    "encoding": 1,
+    "tuning": "development-4",
+    "rulesRevision": "rules-2",
+    "revision": 2,
+    "pies": [
+      "4",
+      1
+    ],
+    "rotations": [
+      "1.0225",
+      1
+    ],
+    "lifetimePies": [
+      "4",
+      1
+    ],
+    "lifetimeRotations": [
+      "6.10225",
+      2
+    ],
+    "slots": [
+      {
+        "i": "s1",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s2",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s3",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s4",
+        "d": "pie3",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "white"
+      },
+      {
+        "i": "s5",
+        "d": "pie1",
+        "n": "Pie Slot",
+        "l": 1,
+        "t": 1,
+        "c": "brown"
+      },
+      {
+        "i": "s6",
+        "d": "add2",
+        "n": "Addition Slot",
+        "l": 1,
+        "t": 1,
+        "c": "green"
+      },
+      {
+        "i": "s7",
+        "d": "times2",
+        "n": "Multiplier Slot",
+        "l": 1,
+        "t": 1,
+        "c": "blue"
+      }
+    ],
+    "wheels": [
+      {
+        "i": "main",
+        "d": "pie-frame",
+        "n": "Basic Wheel",
+        "l": 1,
+        "s": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ],
+        "a": 252,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      },
+      {
+        "i": "add",
+        "d": "add-frame",
+        "n": "Basic Support",
+        "l": 1,
+        "s": [
+          "s6"
+        ],
+        "a": 252,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      },
+      {
+        "i": "multiply",
+        "d": "multiply-frame",
+        "n": "Basic Support",
+        "l": 1,
+        "s": [
+          "s7"
+        ],
+        "a": 252,
+        "c": [
+          "2",
+          2
+        ],
+        "p": 2
+      }
+    ],
+    "inventory": [
+      "s5"
+    ],
+    "loadout": {
+      "mainWheelId": "main",
+      "supportWheelIds": [
+        "add",
+        "multiply"
+      ]
+    },
+    "upgrades": {
+      "000000": 0,
+      "000001": 0,
+      "000002": 0,
+      "001003": 0,
+      "001004": 0,
+      "001005": 0,
+      "001000": 1,
+      "001001": 1,
+      "001002": 0,
+      "000003": 0,
+      "001006": 0
+    },
+    "upgradeSpending": {
+      "000000": {},
+      "000001": {},
+      "000002": {},
+      "000003": {},
+      "001000": {},
+      "001001": {},
+      "001002": {},
+      "001003": {},
+      "001004": {},
+      "001005": {},
+      "001006": {}
+    },
+    "creditedRefunds": {},
+    "nextSlot": 8,
+    "accepted": 1,
+    "settled": 1,
+    "pending": null,
+    "reducedMotion": false,
+    "showWheelResults": true,
+    "showNotifications": true,
+    "automatic": false,
+    "numberFormat": "standard",
+    "notifications": {
+      "inventorySlots": [],
+      "inventoryWheels": [],
+      "buildSlots": [],
+      "buildWheels": [],
+      "slotcha": false
+    },
+    "diagnostics": []
+  }
+}

@@ -33,8 +33,8 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(() => acceptSpin(pending, 9000, () => 0)).toThrow('already running')
     expect(settleSpin(pending, 2999.999)).toBe(pending)
     const done = settleSpin(pending, 3000)
-    expect(done.pies).toBe('40')
-    expect(done.lifetimePies).toBe('40')
+    expect(done.pies).toBe('31.4496')
+    expect(done.lifetimePies).toBe('31.4496')
     expect(settleSpin(done, 9999999)).toBe(done)
     expect(done.settled).toBe(1)
   })
@@ -53,13 +53,13 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(done.last!.landings[0].travel).toBe(1377)
     const critical = acceptSpin(freshState(), 0, (() => { let i = 0; return () => i++ % 2 ? 0 : 0.3 })())
     expect(settleSpin(critical, 3000).rotations).toBe(done.rotations)
-    expect(settleSpin(critical, 3000).pies).toBe('1080')
+    expect(settleSpin(critical, 3000).pies).toBe('849.1392')
   })
   it('applies supports in loadout order', () => {
     const reordered = transact(freshState(), { type: 'reorder', wheelId: 'multiply', direction: -1 })
     const done = settleSpin(acceptSpin(reordered, 0, () => 0.3), 3000)
-    expect(spin().pies).toBe('40')
-    expect(done.pies).toBe('28')
+    expect(spin().pies).toBe('31.4496')
+    expect(done.pies).toBe('23.52')
     expect(done.rotations).toBe(spin().rotations)
   })
   it('preserves historical traces after individual and global purchases', () => {
@@ -73,38 +73,38 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(state.last).toEqual(history)
     expect(state.lifetimePies).toBe(lifetime)
     expect(state.slots[1].level).toBe(2)
-    expect(slotValue(state, 's2', 'main')).toBe('20')
+    expect(slotValue(state, 's2', 'main')).toBe('28')
     expect(validateSave(state)).toEqual(state)
   })
-  it('keeps base, individual flat, type flat, type multipliers and wheel factors separate', () => {
+  it('keeps quality-level value, type flat, type multipliers and wheel factors separate', () => {
     const state = rich(), slot = state.slots[1]
     slot.level = 6
     state.upgrades[UPGRADE.tastyPies] = 3; state.upgrades[UPGRADE.scrumptiousPies] = 1; state.upgrades[UPGRADE.economicBoom] = 2
     const trace = slotCalculation(slot, 3, state.upgrades)
-    // (3 + 5 + 3) * 2 * 1.4 * 8
-    expect(trace.value).toBe('246.4')
+    // floor(6 × 1.05^1.55) = 6; (3 × 6 + 3) × 2 × 1.4 × 8.
+    expect(trace.value).toBe('470.4')
     const leaves = traceLeaves(trace)
-    expect(leaves.find(t => t.label === 'Base Slot Value')?.value).toBe('3')
-    expect(leaves.find(t => t.label === 'Individual Level Flat Bonus')?.value).toBe('5')
-    expect(leaves.find(t => t.label === 'Tasty Pies Flat Bonus')?.value).toBe('3')
-    expect(leaves.find(t => t.label === 'Economic Boom Multiplier')?.value).toBe('1.4')
+    expect(leaves.find(t => t.term === 'slot.intrinsic')?.value).toBe('18')
+    expect(leaves.find(t => t.term === 'slot.individualFlat')).toBeUndefined()
+    expect(leaves.find(t => t.term === 'slot.tastyFlat')?.value).toBe('3')
+    expect(leaves.find(t => t.term === 'slot.economicScale')?.value).toBe('1.4')
     expect(expression(trace)).toContain('×')
     state.upgrades[UPGRADE.economicBoom] = 5
-    expect(slotCalculation(slot, 3, state.upgrades).value).toBe('352')
+    expect(slotCalculation(slot, 3, state.upgrades).value).toBe('672')
   })
-  it('uses provisional linear +10% per individual support level and exponential wheel scaling', () => {
+  it('uses quality-level support magnitude and 1.4 per Support wheel level', () => {
     const s = rich(), slot = s.slots[6]
     slot.level = 4
-    expect(slotCalculation(slot, 2, s.upgrades).value).toBe('10.4')
+    expect(slotCalculation(slot, 2, s.upgrades, 'pies', 'Support').value).toBe('7.056')
     s.upgrades[UPGRADE.economicBoom] = 5; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.tastyPies] = 3
-    expect(slotCalculation(slot, 2, s.upgrades).value).toBe('10.4')
+    expect(slotCalculation(slot, 2, s.upgrades, 'pies', 'Support').value).toBe('7.056')
   })
   it('spends only the quoted currency while keeping lifetime totals', () => {
     const state = spin(); state.rotations = '1010.225'; state.lifetimeRotations = '1610.225'
     const next = transact(state, { type: 'upgrade-wheel', wheelId: 'main' })
-    expect(next.rotations).toBe('710.225'); expect(next.pies).toBe('40')
+    expect(next.rotations).toBe('610.225'); expect(next.pies).toBe('31.4496')
     expect(next.lifetimeRotations).toBe(state.lifetimeRotations)
-    expect(next.wheels[0].level).toBe(2); expect(next.wheels[0].lastUpgradeCost).toBe('300')
+    expect(next.wheels[0].level).toBe(2); expect(next.wheels[0].lastUpgradeCost).toBe('400')
     expect(validateSave(next)).toEqual(next)
   })
   it('rejects invalid/insufficient purchases without mutating input', () => {
@@ -132,7 +132,7 @@ describe('atomic gameplay and independent bonuses', () => {
 describe('approved upgrade prices and bulk transactions', () => {
   it('uses the current level for the next individual price', () => {
     expect([1, 2, 3, 4].map(x => slotCost(x).pies)).toEqual(['1', '2', '3', '5'])
-    expect([0, 1, 2, 3].map(x => wheelCost(x).rotations)).toEqual(['200', '300', '1000', '3700'])
+    expect([0, 1, 2, 3].map(x => wheelCost(x).rotations)).toEqual(['300', '400', '1100', '3900'])
     expect(globalCost(UPGRADE.tastyPies, 0)).toEqual({ pies: '5' })
     expect(globalCost(UPGRADE.tastyPies, 1)).toEqual({ pies: '50' })
     expect(globalCost(UPGRADE.tastyPies, 2)).toEqual({ pies: '250' })
@@ -209,7 +209,7 @@ describe('critical probabilities and spin duration', () => {
     const pending = acceptSpin(s, 0, () => 0.3)
     const done = settleSpin(pending, 3000)
     expect(done.last!.globalMultiplier.value).toBe('47.832147')
-    expect(done.pies).toBe('1913.28588')
+    expect(done.pies).toBe('1504.3018902912')
   })
   it('reaches the one-second floor first at Level 22 and snapshots duration', () => {
     const u = freshUpgrades()

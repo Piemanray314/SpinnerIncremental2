@@ -6,8 +6,9 @@ import { priceCosts, validatePrice } from './prices'
 import { amount, decimal, plus } from './numbers'
 import { CURRENCIES } from './types'
 import type { BuyMode, Costs, GameState, Price, PurchaseQuote, UpgradeId } from './types'
-import type { SlotInstance } from './types'
-import { maxSlotLevel } from './entities'
+import type { SlotInstance, WheelInstance } from './types'
+import { slotPriceAt } from './itemMath'
+import { maxSlotLevel, slotDefinition } from './entities'
 import { currentWheelPrice } from './wheelPrices'
 import { TUNING } from '../content/tuning'
 
@@ -16,7 +17,7 @@ export const canPrestigeSlot = (slot: SlotInstance) => slot.level % TUNING.level
 export const prestigeCost = (slot: SlotInstance): Costs => ({ rotations: amount(decimal(10000).pow(slotPrestige(slot) + 1)) })
 export function slotLevelQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance, mode: BuyMode) {
   const blockLimit = Math.ceil(slot.level / TUNING.levelsPerTier) * TUNING.levelsPerTier
-  return quotePurchase(state, slot.level, Math.min(maxSlotLevel(slot), blockLimit), mode, slotCost)
+  return quotePurchase(state, slot.level, Math.min(maxSlotLevel(slot), blockLimit), mode, level => slotCost(level, slot))
 }
 export function slotPrestigeQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance): PurchaseQuote {
   if (!canPrestigeSlot(slot)) return { count: 0, costs: {}, from: slot.level, to: slot.level, capped: true }
@@ -24,11 +25,10 @@ export function slotPrestigeQuote(state: Pick<GameState, 'pies' | 'rotations'>, 
   return { count, costs, from: slot.level, to: slot.level + count, capped: false }
 }
 
-export function slotCost(x: number): Costs {
-  const n = decimal(x)
-  return { pies: amount(n.pow(2).plus(4).div(4).times(n.plus(100).div(100).pow(n.div(4))).floor()) }
+export function slotCost(x: number, slot?: SlotInstance): Costs {
+  return { pies: slotPriceAt(x, slot ? slotDefinition(slot).effect.value : '1', slot?.quality ?? 1, slot?.purity ?? 1) }
 }
-export const wheelCost = (x: number): Costs => ({ rotations: currentWheelPrice(x) })
+export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: currentWheelPrice(x, wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {
   switch (id) {
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
