@@ -1,6 +1,7 @@
 import type { UpgradeId } from '../content/upgradeIds'
 import type { NumberFormat } from '../content/numberFormats'
 import type { Amount } from './numbers'
+import type { SlotchaState } from './slotchaTypes'
 import type { TraceTerm } from './terms'
 import type { SlotColor } from '../content/slotColors'
 
@@ -21,7 +22,7 @@ export type WheelDefinition = Readonly<{
   baseValue: Amount; maxSlots: number; maxCapacity: number; compatibleTypes: readonly ItemType[]
   roles: readonly ('main' | 'support')[]; defaultCurrency: Currency
 }>
-export interface SlotInstance { id: string; definitionId: string; name: string; level: number; tier: number; quality: number; purity: number; color: SlotColor }
+export interface SlotInstance { id: string; definitionId: string; name: string; level: number; tier: number; baseValue: Amount; quality: number; purity: number; color: SlotColor }
 export interface WheelInstance { id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' }
 export interface Loadout { mainWheelId: string; supportWheelIds: string[] }
 export { UPGRADE_IDS } from '../content/upgradeIds'
@@ -62,10 +63,10 @@ export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 9; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 10; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; lifetimePies: Amount; lifetimeRotations: Amount
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
-  nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
+  slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
   hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }

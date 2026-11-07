@@ -1,3 +1,6 @@
+import { SLOTCHA, SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, SLOTCHA_BASES, SLOTCHA_DEFINITIONS } from './slotcha'
+import { weightedSectors } from '../game/weightedWheel'
+import { validatePrice } from '../game/prices'
 import { capacityFor } from '../game/itemMath'
 import { SLOT_DEFINITIONS, STARTER, SUPPORT_GRANTS, WHEEL_DEFINITIONS } from './catalog'
 import type { StarterRecipe } from './catalog'
@@ -26,6 +29,9 @@ const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
 // Run once before loading gameplay, and directly in tests. Never runs per frame/tick.
 export function validateCatalog(catalog: Catalog = CATALOG): void {
   const { slots, wheels, upgrades, starter, grants } = catalog
+  validatePrice(SLOTCHA.price)
+  for (const entries of [SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, ...Object.values(SLOTCHA_BASES)]) weightedSectors<string | number>(entries)
+
   unique(Object.values(slots).map(s => s.id), 'Slot definitions')
   unique(Object.values(wheels).map(w => w.id), 'Wheel definitions')
   unique(upgrades.map(u => u.id), 'Upgrades')
@@ -42,6 +48,10 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
       default: assertNever(slot.effect, 'Catalog effect')
     }
     check(['quality-level', 'none'].includes(slot.levelRule), 'UNSUPPORTED_HANDLER', key + ': unknown level rule.')
+  }
+  for (const [kind, id] of Object.entries(SLOTCHA_DEFINITIONS)) {
+    const effect = slots[id]?.effect
+    reference(effect && (kind === 'pies' || kind === 'rotations' ? effect.type === 'resource' && effect.currency === kind : effect.type === (kind === 'addition' ? 'add' : 'multiply')), 'Slotcha type ' + kind)
   }
   for (const [key, wheel] of Object.entries(wheels)) {
     check(isAmount(wheel.baseValue) && decimal(wheel.baseValue).gt(0), 'CATALOG_AMOUNT', key + ': invalid wheel base.')

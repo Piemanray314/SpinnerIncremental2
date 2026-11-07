@@ -1,3 +1,4 @@
+import { validateSlotcha } from '../game/slotchaValidation'
 import { validItemRating } from '../game/itemMath'
 import { UPGRADE } from '../content/upgradeIds'
 import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
@@ -29,8 +30,8 @@ export function validateUpgrades(value: unknown): asserts value is GlobalUpgrade
 }
 export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current): GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 9) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 9, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 10) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 10, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
@@ -52,7 +53,7 @@ export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current)
   requireCheck(Array.isArray(raw.slots) && raw.slots.length <= 256, 'SLOT_COUNT', 'Invalid slot inventory.')
   for (const slot of raw.slots) {
     requireCheck(record(slot) && validItemRating(slot.quality) && validItemRating(slot.purity), 'ITEM_QUALITY_PURITY', 'Slot quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
-    requireCheck(record(slot) && typeof slot.id === 'string' && /^s[1-9]\d{0,5}$/.test(slot.id) && text(slot.name) && text(slot.definitionId) && Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId) && typeof slot.color === 'string' && Object.hasOwn(SLOT_COLORS, slot.color) && integer(slot.level) && slot.level >= 1 && integer(slot.tier) && slot.tier >= 1 && Number.isSafeInteger(slot.tier * TUNING.levelsPerTier) && slot.level <= slot.tier * TUNING.levelsPerTier, 'SLOT_SCHEMA', 'Invalid owned slot.')
+    requireCheck(record(slot) && typeof slot.id === 'string' && /^s[1-9]\d{0,5}$/.test(slot.id) && text(slot.name) && text(slot.definitionId) && Object.hasOwn(SLOT_DEFINITIONS, slot.definitionId) && isAmount(slot.baseValue) && decimal(slot.baseValue).gt(0) && typeof slot.color === 'string' && Object.hasOwn(SLOT_COLORS, slot.color) && integer(slot.level) && slot.level >= 1 && integer(slot.tier) && slot.tier >= 1 && Number.isSafeInteger(slot.tier * TUNING.levelsPerTier) && slot.level <= slot.tier * TUNING.levelsPerTier, 'SLOT_SCHEMA', 'Invalid owned slot.')
   }
   requireCheck(Array.isArray(raw.wheels) && raw.wheels.length >= 1 && raw.wheels.length <= 64, 'FRAME_COUNT', 'Invalid wheel inventory.')
   for (const wheel of raw.wheels) {
@@ -63,7 +64,10 @@ export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current)
   requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= 63 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
   requireCheck(Array.isArray(raw.diagnostics) && raw.diagnostics.length <= 20, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostics.')
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
+  try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
   const state = structuredClone(raw) as unknown as GameState
+  requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')
+  requireCheck(state.slots.length + Number(!!state.slotcha.pending) <= 256 && state.nextSlot + Number(!!state.slotcha.pending) <= 999999, 'SLOT_COUNT', 'Missing reserved slot capacity.')
   requireCheck(decimal(state.pies).lte(funding.pies) && decimal(state.rotations).lte(funding.rotations), 'BALANCE_LIFETIME', 'Balances and earned/returned funding disagree.')
   requireCheck(unique(state.slots.map(s => s.id)), 'OWNERSHIP_DUPLICATE', 'Duplicate owned slot IDs.')
   requireCheck(unique(state.wheels.map(w => w.id)), 'WHEEL_IDENTITY', 'Duplicate owned wheel IDs.')

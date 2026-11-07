@@ -418,3 +418,27 @@ nav button[aria-current]::after { opacity: 0; }
 .inventory-detail-body::-webkit-scrollbar { display: none; }
 .inventory-equip { flex: 0 0 auto; display: flex; justify-content: flex-end; padding-top: 8px; }
 @media (max-width: 720px) { .inventory-detail-body { overflow: visible; } }
+
+/* Slotcha uses weighted acquisition wheels, separate from the play loadout. */
+.slotcha-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(200px, 1fr); gap: 24px; align-items: center; }
+.slotcha-machine { display: flex; flex-direction: column; align-items: center; min-height: 0; height: 100%; justify-content: center; gap: 8px; }
+.slotcha-machine h2 { margin: 0; font-size: 28px; }
+.slotcha-wheel { display: block; width: min(100%, 560px); min-height: 0; max-height: calc(100dvh - 220px); flex: 0 1 auto; }
+.slotcha-sector { stroke: var(--stroke); stroke-width: 2.5px; fill: var(--card); }
+.slotcha-wheel text { fill: #42332e; font-size: 17px; font-weight: 700; pointer-events: none; }
+.slotcha-rim { fill: var(--surface); stroke: var(--stroke); stroke-width: 3px; }
+.slotcha-pointer { fill: var(--stroke); stroke: var(--surface); stroke-width: 2px; }
+.slotcha-purchase { width: min(100%, 380px); font-size: 24px; padding: 12px; }
+.slotcha-details { align-self: center; min-width: 0; }
+.slotcha-details dl { margin: 0; }
+.slotcha-details dl > div { padding: 12px; border: 3px solid transparent; }
+.slotcha-details .current-parameter { border-color: var(--stroke); background: var(--surface); }
+.slotcha-details dt { font-size: 20px; }
+.slotcha-details dd { margin: 0; font-size: 30px; font-weight: 700; }
+.slotcha-status { min-height: 3em; font-size: 19px; }
+.slotcha-testing { font-size: 13px; }
+.slotcha-countdown { min-height: 300px; display: grid; place-content: center; font-size: 72px; }
+@media (max-width: 1000px) { .slotcha-layout { grid-template-columns: minmax(0,1fr); gap: 12px; } .slotcha-details dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); } .slotcha-wheel { max-height: 480px; } .slotcha-machine { height: auto; } }
+@media (max-height: 620px) and (min-width: 1001px) { .slotcha-machine h2 { font-size: 22px; } .slotcha-purchase { font-size: 19px; padding: 7px; } .slotcha-details dl > div { padding: 5px; } }
+
+@media (max-height: 620px) and (min-width: 1001px) { .slotcha-layout { grid-template-rows: minmax(0,1fr); } .slotcha-details dt { font-size: 16px; } .slotcha-details dd { font-size: 24px; } .slotcha-details p { margin: 7px 0; } .slotcha-status { min-height: 0; font-size: 16px; } }
