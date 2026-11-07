@@ -23,7 +23,7 @@ describe('Inventory upgrade quotes and effect previews', () => {
     expect(slotEffectAtLevel(state, 's2', 4)).toBe('+12 pies')
     expect(slotEffectAtLevel(state, 's2', 5)).toBe('+15 pies')
     expect(slotEffectAtLevel(state, 's6', 2)).toBe('+2.8 items')
-    expect(slotEffectAtLevel(state, 's7', 2)).toBe('×2.8 items')
+    expect(slotEffectAtLevel(state, 's7', 2)).toBe('×2.04 items')
     expect(state).toEqual(before)
   })
   it('shows the cumulative max wheel price, exponential effect and critical chance matching the bought levels', () => {

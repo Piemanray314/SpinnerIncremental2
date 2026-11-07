@@ -1,3 +1,4 @@
+import { createSlot } from '../src/game/entities'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cloudDatabase } from './fixtures/cloudDatabase'
 import { handleCloud } from '../server/cloud/handler'
@@ -123,12 +124,12 @@ describe('Cloudflare D1 snapshot API', () => {
   it('round-trips exact Scraps and removed ownership through Cloud Save/Load',async()=>{
     const f=await fixture()
     try{
-      const base=freshState();base.upgrades[UPGRADE.spinningForSlots]=1;const state=transact(base,{type:'scrap',kind:'slot',id:'s5'})
+      const base=freshState();base.upgrades[UPGRADE.spinningForSlots]=1;base.slots.push(createSlot('s6','pie1'));base.inventory.push('s6');base.nextSlot=7;const state=transact(base,{type:'scrap',kind:'slot',id:'s6'})
       expect((await f.call('save',{...f.op(),snapshot:encodeSave(state)})).status).toBe(200)
       f.advance(CLOUD_COOLDOWN_MS)
       const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
       const loaded=decodeSave((await response.json() as CloudReceipt).snapshot)
-      expect(loaded).toEqual(state);expect(loaded.scraps).toBe('1');expect(loaded.inventory).not.toContain('s5')
+      expect(loaded).toEqual(state);expect(loaded.scraps).toBe('1');expect(loaded.inventory).not.toContain('s6')
     }finally{f.close()}
   })
   it('round-trips an accepted Slotcha sequence through D1 without rerolling, double grants or lifetime earnings', async () => {

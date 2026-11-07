@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-// Navigation mounts a fresh browser with unfiltered content, then reveals its source.
+// Reveal the selected row after navigation; filter/session state is owned separately.
 export function useItemReveal(id?: string) {
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {

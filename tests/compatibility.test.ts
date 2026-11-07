@@ -146,7 +146,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
       const loaded = decodeSave(wire)
       expect(loaded.pending!.landings[0].base).toBe('3')
       const done = settleSpin(loaded, 3000)
-      expect(done.pies).toBe('31.4496'); expect(decodeSave(encodeSave(done))).toEqual({ ...done, last: null })
+      expect(done.pies).toBe('26.47008'); expect(decodeSave(encodeSave(done))).toEqual({ ...done, last: null })
     } finally { definitions.pie3 = original }
   })
   it('validates completed history without current ownership, IDs, labels, prices, or definitions', () => {
@@ -163,7 +163,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
     rename(state.last!.pies); rename(state.last!.rotations); rename(state.last!.globalMultiplier)
     vi.spyOn(costs, 'globalCost').mockImplementation(() => { throw new Error('Current price must not be consulted') })
     expect(decodeSave(encodeSave(state))).toEqual({ ...state, last: null })
-    expect(validateSave(state).last!.pies.value).toBe('31.4496')
+    expect(validateSave(state).last!.pies.value).toBe('26.47008')
   })
   it('still refuses malformed effects, geometry, sources, arithmetic, units, and future interpretations', () => {
     const valid = settleSpin(acceptSpin(fullBuild(), 0, payingRandom()), 3000)

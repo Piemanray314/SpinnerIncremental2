@@ -108,7 +108,7 @@ it('keeps units and AST order while formatting calculation explanations', () => 
 })
 
 it('changing only display options leaves amounts, quotes, purchases, rewards, and serialized saves unchanged', () => {
-  const state = freshState(); state.pies = state.lifetimePies = '1234567.890123456789'
+  const state = freshState(); state.guide.step=2; state.pies = state.lifetimePies = '1234567.890123456789'
   const original = structuredClone(state), wire = encodeSave(state)
   const quote = quotePurchase(state, 0, 3, 'max', () => ({ pies: '12345.6789' }))
   const bought = transact(state, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })

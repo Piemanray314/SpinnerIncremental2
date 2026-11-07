@@ -33,7 +33,7 @@ describe('validated local storage and recovery', () => {
     await repository.save(done, pending.revision)
     const again = await repository.load()
     if (again.kind !== 'ready' || !again.state) throw new Error('No save')
-    expect(settleSpin(again.state, 90000).pies).toBe('31.4496')
+    expect(settleSpin(again.state, 90000).pies).toBe('26.47008')
     expect(again.state.settled).toBe(1)
   })
   it('rejects stale concurrent writes without overwriting the winner', async () => {
@@ -71,7 +71,7 @@ describe('validated local storage and recovery', () => {
     await repository.recover()
     const recovered = await repository.load()
     if (recovered.kind !== 'ready' || !recovered.state) throw new Error('No recovery')
-    expect(settleSpin(recovered.state, 3000).pies).toBe('31.4496')
+    expect(settleSpin(recovered.state, 3000).pies).toBe('26.47008')
     expect(recovered.state.diagnostics).toEqual([])
   })
   it('refuses a newer save without replacing it or restoring over it', async () => {
@@ -85,7 +85,7 @@ describe('validated local storage and recovery', () => {
   })
   it('keeps both records when no valid recovery exists and refuses replacement', async () => {
     await repository.save(freshState(), null)
-    await put('current', 'broken'); await put('backup', 'also broken')
+    await put('current', 'broken'); await put('backup', 'also broken'); await put('checkpoint-recent', 'broken'); await put('checkpoint-older', 'broken')
     const result = await repository.load()
     expect(result.kind === 'recovery' && result.backup).toBe(null)
     await expect(repository.save(freshState(), null)).rejects.toThrow()

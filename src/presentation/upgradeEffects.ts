@@ -20,8 +20,9 @@ export function upgradeCurrentEffect(state:GameState,id:UpgradeId,options:Format
   case UPGRADE.additionalWheelSlot:return '+'+formatNumber(level,options)+' Support Positions'
   case UPGRADE.spinningForSlots:return level?'Slotcha Unlocked':'Not Unlocked'
   case UPGRADE.infiniteEnergyGlitch:return level?'Automatic Spins Unlocked':'Not Unlocked'
+  case UPGRADE.comboRotations:return level?'Capped Combo Count as Flat Rotations per Wheel':'Not Unlocked'
   case UPGRADE.comboGamer:return level?'Color Combos Unlocked':'Not Unlocked'
-  case UPGRADE.strongoCombo:return formatNumber(amount(decimal(level).times('.1').plus('1.1')),options)+' Combo Coefficient'
+  case UPGRADE.strongoCombo:return formatNumber(amount(decimal(level).times('.1').plus('.1')),options)+' Growth per Match After First'
   case UPGRADE.comboCongo:return formatNumber(10+level,options)+' Effective Combo Cap'
   case UPGRADE.scalingCombo:return formatNumber(amount(decimal(level).times('.01').plus(1)),options)+' Combo Exponent'
   default:return assertNever(id,'Upgrade contribution')

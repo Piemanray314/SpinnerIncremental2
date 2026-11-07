@@ -1,3 +1,4 @@
+import { createSlot } from '../src/game/entities'
 // Pre-guide local migration assertions were replaced by guideFoundation reset coverage.
 import {describe,it,expect,vi} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -19,11 +20,11 @@ import {UPGRADE} from '../src/content/upgradeIds'
 import {buildFocus} from '../src/ui/itemSelection'
 import {Inventory} from '../src/ui/Inventory'
 
-const freshState=()=>{const s=initialState();s.upgrades[UPGRADE.spinningForSlots]=1;s.guide.step=10;return s}
+const freshState=()=>{const s=initialState();s.upgrades[UPGRADE.spinningForSlots]=1;s.guide.step=10;const earned=createSlot('s6','pie1');s.slots.push(earned);s.inventory.push(earned.id);s.nextSlot=7;return s}
 
 describe('Scraps ownership and rewards',()=>{
  it('consumes only the unequipped slot and grants its derived capacity once',()=>{
-  const state=freshState(),slot=state.slots[4];slot.quality=4;slot.purity=9;slot.baseValue='100';slot.level=80
+  const state=freshState(),slot=state.slots[5];slot.quality=4;slot.purity=9;slot.baseValue='100';slot.level=80
   state.notifications.inventorySlots=[slot.id];state.notifications.buildSlots=[slot.id]
   const before=structuredClone(state),done=transact(state,{type:'scrap',kind:'slot',id:slot.id})
   expect(scrapValue(state,'slot',slot.id)).toBe('12');expect(done.scraps).toBe('12');expect(done.lifetimeScraps).toBe('12')
@@ -36,7 +37,7 @@ describe('Scraps ownership and rewards',()=>{
  })
  it('rejects slots on both active and inactive wheels without changing anything',()=>{
   const state=fullBuild();state.upgrades[UPGRADE.spinningForSlots]=1;state.loadout.supportWheelIds=[]
-  for(const id of ['s1','s6'])expect(()=>transact(state,{type:'scrap',kind:'slot',id})).toThrow('Unequip this slot')
+  for(const id of ['s1','s6'])expect(()=>transact(state,{type:'scrap',kind:'slot',id})).toThrow(/Unequip this slot|cannot be scrapped/)
   expect(state.scraps).toBe('0');expect(state.slots).toHaveLength(7)
  })
  it('rejects active main/support wheels, including empty ones',()=>{
@@ -48,19 +49,20 @@ describe('Scraps ownership and rewards',()=>{
   const id=state.slotcha.lastSlotId!;state=transact(state,{type:'scrap',kind:'slot',id})
   expect(state.slotcha.lastSlotId).toBe(id);expect(settleSlotcha(state,99999)).toBe(state)
   expect(()=>validateSave(state)).not.toThrow()
-  const s=freshState();s.inventory.push(...s.wheels[0].slots.filter((id):id is string=>id!==null));s.wheels[0].slots.fill(null)
-  let done=s;for(const slot of s.slots)done=transact(done,{type:'scrap',kind:'slot',id:slot.id})
-  expect(done.slots).toEqual([]);expect(done.scraps).toBe('5');expect(()=>validateSave(done)).not.toThrow()
+  const s=freshState(),done=transact(s,{type:'scrap',kind:'slot',id:'s6'})
+  expect(done.slots).toHaveLength(5);expect(done.inventory).toEqual(['s5']);expect(done.scraps).toBe('1')
+  expect(()=>transact(done,{type:'scrap',kind:'slot',id:'s5'})).toThrow('cannot be scrapped')
+  expect(()=>validateSave(done)).not.toThrow()
  })
  it('permits unequipped disposal during Play without modifying its accepted reward',()=>{
   const s=acceptSpin(freshState(),0,()=>.3)
-  expect(transact(s,{type:'scrap',kind:'slot',id:'s5'}).scraps).toBe('1');expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s1'})).toThrow('Finish the spin')
+  expect(transact(s,{type:'scrap',kind:'slot',id:'s6'}).scraps).toBe('1');expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s1'})).toThrow('Finish the spin')
   expect(settleSpin(s,3000).pies).toBe('3')
  })
  it('shows Scrap disabled for mounted items and its exact reward for an available item',()=>{
   const state=freshState(),render=(id:string)=>renderToStaticMarkup(<Inventory state={state} disabled={false} action={()=>{}} selection={{kind:'slot',id}} select={()=>{}} />)
   expect(render('s1')).toMatch(/class="scrap-button" disabled=""/)
-  expect(render('s5')).toContain('Gain 1 scrap.');expect(render('s5')).not.toMatch(/class="scrap-button" disabled/)
+  expect(render('s6')).toContain('Gain 1 scrap.');expect(render('s6')).not.toMatch(/class="scrap-button" disabled/)
  })
 })
 
@@ -74,7 +76,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(14);expect(state.revision).toBe(v11.pending.revision+3)
+  expect(state.version).toBe(15);expect(state.revision).toBe(v11.pending.revision+4)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)
@@ -98,7 +100,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('rejects missing, noncanonical and unfunded new fields, and preserves unknown newer versions',()=>{
   for(const value of [undefined,['0.0',0],['-1',0],['1',0]]){const s=encodeSave(freshState());Object.assign(s,{scraps:value});expect(()=>decodeSave(s)).toThrow()}
-  const newer=encodeSave(freshState());Object.assign(newer,{version:15});expect(()=>decodeSave(newer)).toThrow('newer version')
+  const newer=encodeSave(freshState());Object.assign(newer,{version:16});expect(()=>decodeSave(newer)).toThrow('newer version')
  })
 })
 
@@ -106,14 +108,14 @@ async function record(factory:IDBFactory,key:string,value?:unknown){const db=awa
 describe('Scraps persistence transaction',()=>{
  it('persists one committed reward across reload and refuses stale retries',async()=>{
   const f=new IDBFactory(),r=new SaveRepository(f,'scrap-save'),s=freshState();await r.save(s,null)
-  const done=transact(s,{type:'scrap',kind:'slot',id:'s5'});await r.save(done,0);r.close()
-  try{const loaded=await r.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing committed save');const restored=loaded.state;expect(restored.scraps).toBe('1');expect(restored.lifetimeScraps).toBe('1');expect(()=>transact(restored,{type:'scrap',kind:'slot',id:'s5'})).toThrow();await expect(r.save(done,0)).rejects.toThrow('changed in another tab');expect(decodeSave(await record(f,'current'))).toEqual(done)}finally{r.close()}
+  const done=transact(s,{type:'scrap',kind:'slot',id:'s6'});await r.save(done,0);r.close()
+  try{const loaded=await r.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing committed save');const restored=loaded.state;expect(restored.scraps).toBe('1');expect(restored.lifetimeScraps).toBe('1');expect(()=>transact(restored,{type:'scrap',kind:'slot',id:'s6'})).toThrow();await expect(r.save(done,0)).rejects.toThrow('changed in another tab');expect(decodeSave(await record(f,'current'))).toEqual(done)}finally{r.close()}
  })
  it('a failed scrap save preserves the item and balance on disk',async()=>{
   const f=new IDBFactory(),r=new SaveRepository(f,'scrap-save');await r.open();await r.save(freshState(),null)
-  const s=freshState(),next=transact(s,{type:'scrap',kind:'slot',id:'s5'}),put=IDBObjectStore.prototype.put
+  const s=freshState(),next=transact(s,{type:'scrap',kind:'slot',id:'s6'}),put=IDBObjectStore.prototype.put
   const fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='current')throw Error('Scrap storage fixture');return put.call(this,value,key)})
   try{await expect(r.save(next,0)).rejects.toThrow('Scrap storage fixture')}finally{fault.mockRestore();r.close()}
-  const saved=decodeSave(await record(f,'current'));expect(saved.scraps).toBe('0');expect(saved.inventory).toContain('s5')
+  const saved=decodeSave(await record(f,'current'));expect(saved.scraps).toBe('0');expect(saved.inventory).toContain('s6')
  })
 })

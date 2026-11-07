@@ -1,5 +1,8 @@
+import { useState } from 'react'
+import { RenameDialog } from './RenameDialog'
+import type { InventoryMemory } from './uiSession'
 import {wheelCategoryUnlocked} from '../game/guide'
-import { scrapValue, scrapUnlocked } from '../game/scrapping'
+import { scrapValue, scrapUnlocked, scrapProtected } from '../game/scrapping'
 import { formatCurrency } from '../presentation/currencies'
 import { buildUnlocked } from '../game/progression'
 import type { ItemSelection } from './itemSelection'
@@ -23,12 +26,14 @@ function LevelBar({ slot }: { slot: SlotInstance }) {
   const max = maxSlotLevel(slot)
   return <div className="level-progress" role="progressbar" aria-label="Slot Level Progress" aria-valuemin={0} aria-valuemax={max} aria-valuenow={slot.level}><span style={{ width: (slot.level / max * 100) + '%' }} /><b>Lv {formatNumber(slot.level)} / {formatNumber(max)}</b></div>
 }
-export function Inventory({ state, disabled, action, selection, select, openBuild, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean }) {
+export function Inventory({ state, disabled, action, selection, select, openBuild, rememberedSelection, revealRequest=0, saving=false, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean; rememberedSelection?:InventoryMemory; revealRequest?:number; saving?:boolean }) {
+  const [renaming,setRenaming]=useState<{kind:'slot'|'wheel';id:string;name:string}|null>(null)
   const { formatMultiplier, formatNumber, formatPercentage, slotText, options } = useFormatting()
   const kind = selection?.kind==='wheel'&&wheelCategoryUnlocked(state)?'wheel':'slot', slot = state.slots.find(s => s.id === selection?.id) ?? state.slots[0]
   const wheel = state.wheels.find(w => w.id === selection?.id) ?? state.wheels[0]
   const d = slot && slotDefinition(slot), frame = wheelDefinition(wheel), equipped = activeWheels(state).some(w => w.id === wheel.id)
   const mounted = kind === 'slot' ? !!slot && state.wheels.some(w => w.slots.includes(slot.id)) : equipped
+  const protectedItem = (kind==='wheel'||slot) && scrapProtected(state,kind,kind==='slot'?slot.id:wheel.id)
   const prestige = !!slot && canPrestigeSlot(slot)
   const slotQuote = slot && (prestige ? slotPrestigeQuote(state, slot) : slotLevelQuote(state, slot, 1))
   const slotMax = slot && slotLevelQuote(state, slot, 'max')
@@ -38,10 +43,10 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
   const wheelEffect = (level: number) => <><span>{formatMultiplier(wheelMultiplier(wheel.level, frame.type))}{level !== wheel.level && <> → {formatMultiplier(wheelMultiplier(level, frame.type))}</>} to All Eligible Slots</span><span>Capacity: {formatNumber(wheelCapacity(wheel))}{level!==wheel.level&&<> → {formatNumber(wheelCapacity({...wheel,level}))}</>}</span><span>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}{level !== wheel.level && <> → {formatPercentage(level + state.upgrades[UPGRADE.luckyWheels])}</>}</span></>
   return <section className="screen inventory-screen">
     <div className="screen-heading"><h1>Inventory</h1><ClearNotifications state={state} context="Inventory" action={action} disabled={notificationsDisabled} /></div>
-    <ItemTabs action={action} state={state} context="Inventory" kind={kind} select={kind => select({ kind, id: kind === 'slot' ? state.slots[0]?.id ?? '' : state.wheels[0].id })} />
+    <ItemTabs action={action} state={state} context="Inventory" kind={kind} select={kind => select({ kind, id: kind === 'slot' ? rememberedSelection?.slotId??state.slots[0]?.id??'' : rememberedSelection?.wheelId??state.wheels[0].id })} />
     <div className="collection-panel"><div className="split-screen">
 
-      <div className="collection-column">{kind === 'slot' ? <SlotList revealId={selection?.kind === 'slot' ? selection.id : undefined} state={state} selectedId={slot?.id ?? null} onSelect={id => { select({ kind: 'slot', id }); if (state.notifications.inventorySlots.includes(id)) action({ type: 'seen-item', group: 'inventorySlots', id }) }} /> : <WheelList revealId={selection?.kind === 'wheel' ? selection.id : undefined} state={state} selectedId={wheel.id} onSelect={id => { select({ kind: 'wheel', id }); if (state.notifications.inventoryWheels.includes(id)) action({ type: 'seen-item', group: 'inventoryWheels', id }) }} />}
+      <div className="collection-column">{kind === 'slot' ? <SlotList revealRequest={revealRequest} revealId={selection?.kind === 'slot' ? selection.id : undefined} state={state} selectedId={slot?.id ?? null} onSelect={id => { select({ kind: 'slot', id }); if (state.notifications.inventorySlots.includes(id)) action({ type: 'seen-item', group: 'inventorySlots', id }) }} /> : <WheelList revealRequest={revealRequest} revealId={selection?.kind === 'wheel' ? selection.id : undefined} state={state} selectedId={wheel.id} onSelect={id => { select({ kind: 'wheel', id }); if (state.notifications.inventoryWheels.includes(id)) action({ type: 'seen-item', group: 'inventoryWheels', id }) }} />}
       </div>
       <article className="item-detail inventory-detail"><div className="inventory-detail-body">
         {kind === 'slot' && slot && d ? <>
@@ -56,7 +61,8 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
           <p title={formatMultiplier(wheelMultiplier(wheel.level, frame.type), { display: 'exact' })}>{formatMultiplier(wheelMultiplier(wheel.level, frame.type))} Bonus to All Eligible Slots</p><p>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}</p>
           <div className="mods-area" aria-label="Wheel Mods and Attributes" />
         </> : <p>You do not own any slots.</p>}
-      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button>{scrapUnlocked(state,kind)&&<button className="scrap-button" disabled={disabled || mounted} title={mounted ? 'Unequip this item before scrapping it.' : 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={()=>action({type:'scrap',kind,id:kind==='slot'?slot.id:wheel.id})}>Scrap</button>}</footer>}</article>
+      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button><button disabled={disabled||saving} onClick={()=>setRenaming({kind,id:kind==='slot'?slot.id:wheel.id,name:kind==='slot'?slot.name:wheel.name})}>Rename</button>{scrapUnlocked(state,kind)&&<button className="scrap-button" disabled={disabled || mounted || !!protectedItem} title={protectedItem ? 'Starting and upgrade-granted items cannot be scrapped.' : mounted ? 'Unequip this item before scrapping it.' : 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={()=>action({type:'scrap',kind,id:kind==='slot'?slot.id:wheel.id})}>Scrap</button>}</footer>}</article>
     </div></div>
+    {renaming&&<RenameDialog name={renaming.name} kind={renaming.kind} disabled={disabled||saving} cancel={()=>setRenaming(null)} confirm={name=>{action({type:'rename-item',kind:renaming.kind,id:renaming.id,name});setRenaming(null)}} />}
   </section>
 }

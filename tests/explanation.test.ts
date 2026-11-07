@@ -41,8 +41,8 @@ describe('grouped explanations and progressive glossary', () => {
     expect(html).not.toContain('Expand Global')
     expect(html).not.toContain('▸'); expect(html).not.toContain('factor'); expect(html).not.toContain('Bonus')
     expect(html).not.toContain('Individual Level')
-    expect(html).toContain('31.4496')
-    expect(html.replace(/<[^>]*>/g, '').replace(/\s/g, '')).toContain('(((3×2)+3.36)×3.36)=31pies')
+    expect(html).toContain('26.47008')
+    expect(html.replace(/<[^>]*>/g, '').replace(/\s/g, '')).toContain('(((3×2)+3.36)×2.828)=26pies')
   })
   it('reveals support/build and multiplication glossary content with their respective unlocks', () => {
     const s = freshState()

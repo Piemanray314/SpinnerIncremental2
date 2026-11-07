@@ -38,11 +38,10 @@ main:focus-visible { outline: none; }
 .support-wheel { width: 180px; }
 .support-wheel figcaption { font-size: 17px; }
 .wheel-rim { fill: var(--surface); stroke: color-mix(in srgb, var(--wheel-color) 65%, #443a2d); stroke-width: 4px; }
-.wheel-slot { fill: var(--wheel-color); stroke: color-mix(in srgb, var(--wheel-color) 60%, #443a2d); stroke-width: 2.5px; }
-.wheel-slot.slot-tone-1 { fill: color-mix(in srgb, var(--wheel-color) 70%, #fff6df); }
+.wheel-slot { fill: var(--slot-color); stroke: color-mix(in srgb, var(--slot-color) 60%, #443a2d); stroke-width: 2.5px; }
 .wheel-slot.empty-position { fill: var(--bg); stroke: var(--bg); }
 .wheel-hub { fill: var(--surface); stroke: color-mix(in srgb, var(--wheel-color) 65%, #443a2d); stroke-width: 3px; pointer-events: none; }
-.slot-label { fill: #382e23; font-size: 26px; font-weight: 700; pointer-events: none; }
+.slot-label { fill: var(--slot-ink, #382e23); font-size: 26px; font-weight: 700; pointer-events: none; }
 .hub-label { fill: #43382b; font-size: 11px; font-weight: 700; pointer-events: none; }
 .wheel-pointer { fill: color-mix(in srgb, var(--wheel-color) 60%, #352a20); stroke: var(--surface); stroke-width: 3px; }
 .wheel-result { animation: result-fade 4s forwards; pointer-events: none; }
@@ -492,3 +491,13 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .upgrade-current {display:inline-block;margin-top:7px;}
 
 .wheel-result .result-combo {display:block;font-size:16px;margin-top:3px;color:#276e37;}
+
+.item-row.selected.last-selected { border-color: #d88657; outline-color: #d88657; }
+.wheel-slot.chosen-position.last-selected-position { stroke: #d88657; }
+
+.rename-dialog { width:min(480px,calc(100vw - 32px)); box-sizing:border-box; padding:20px; border:3px solid var(--stroke); background:var(--panel); color:var(--ink); }
+.rename-dialog::backdrop { background:#211a1280; }
+.rename-dialog h2 { margin:0 0 16px; }
+.rename-dialog label { display:block; margin-bottom:6px; }
+.rename-dialog input { width:100%; box-sizing:border-box; padding:10px; border:2px solid var(--stroke); background:var(--surface); color:var(--ink); font:inherit; }
+.rename-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }

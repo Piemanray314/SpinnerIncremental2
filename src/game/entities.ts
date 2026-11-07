@@ -35,11 +35,11 @@ export const slotName = (slot: SlotInstance) => slot.name
 export const wheelName = (wheel: WheelInstance) => wheel.name
 export function createSlot(id: string, definitionId: string): SlotInstance {
   const definition = slotDefinition({ definitionId })
-  return { id, definitionId, name: definition.name, level: 1, tier: 1, baseValue: definition.effect.value, quality: 1, purity: 1, color: definition.color }
+  return { scrapProtected:false, id, definitionId, name: definition.name, level: 1, tier: 1, baseValue: definition.effect.value, quality: 1, purity: 1, color: definition.color }
 }
 export function createWheel(id: string, definitionId: string): WheelInstance {
   const definition = wheelDefinition({ definitionId })
-  return { combo:freshCombo(), id, definitionId, name: definition.name, level: 0, quality: 1, purity: 1, priceRevision: 'wheel-4', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
+  return { scrapProtected:false, combo:freshCombo(), id, definitionId, name: definition.name, level: 0, quality: 1, purity: 1, priceRevision: 'wheel-5', slots: Array<string | null>(definition.maxSlots).fill(null), angle: initialAngle(definition.maxSlots), lastUpgradeCost: '0' }
 }
 export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPerTier
 export const slotAtMax = (slot: SlotInstance) => slot.level >= maxSlotLevel(slot)

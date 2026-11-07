@@ -1,6 +1,6 @@
 import { amount, decimal } from './numbers'
 import { assertNever } from './errors'
-import { wheelPriceAt,previousWheelPriceAt } from './itemMath'
+import { wheelPriceAt,wheelPriceAtV1,previousWheelPriceAt } from './itemMath'
 import { wheelDefinition } from './entities'
 import type { WheelInstance } from './types'
 
@@ -16,7 +16,8 @@ export function expectedWheelPayment(wheel: WheelInstance): string {
     case 'wheel-1': return originalWheelPrice(wheel.level)
     case 'wheel-2': return levelZeroWheelPrice(wheel.level - 1)
     case 'wheel-3': return previousWheelPriceAt(wheel.level-1,wheelDefinition(wheel).baseValue,wheel.quality,wheel.purity)
-    case 'wheel-4':return currentWheelPrice(wheel.level-1,wheel)
+    case 'wheel-4':return wheelPriceAtV1(wheel.level-1,wheelDefinition(wheel).baseValue,wheel.quality,wheel.purity)
+    case 'wheel-5':return currentWheelPrice(wheel.level-1,wheel)
     default: return assertNever(wheel.priceRevision, 'Wheel payment interpretation')
   }
 }

@@ -67,7 +67,7 @@ describe('approved opening guide',()=>{
  it('gates slot scrapping on Slotcha and leaves wheel scrapping unavailable',()=>{
   let s=funded();expect(scrapUnlocked(s,'slot')).toBe(false);expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s5'})).toThrow('Unlock Slotcha')
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1});expect(scrapUnlocked(s,'slot')).toBe(true)
-  expect(transact(s,{type:'scrap',kind:'slot',id:'s5'}).scraps).toBe('1');expect(scrapUnlocked(s,'wheel')).toBe(false)
+  expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s5'})).toThrow('cannot be scrapped');expect(scrapUnlocked(s,'wheel')).toBe(false)
  })
 })
 
@@ -88,9 +88,9 @@ describe('upgrades during accepted Play',()=>{
   const removed=transact(s,{type:'remove-slot',wheelId:'add',position:0});expect(removed.inventory).toContain('s6');expect(removed.pending).toEqual(s.pending)
   expect(spinEditProblem(s,{type:'upgrade-slot',slotId:'s2'})).toBeNull()
  })
- it('gives the newly unlocked multiplier an immutable base 1.5 and current intrinsic value 1.8',()=>{
+ it('gives the newly unlocked multiplier an immutable base 1.5 and current intrinsic value 1.515',()=>{
   let s=funded();s=transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1});s=transact(s,{type:'buy-global',upgradeId:UPGRADE.multipliers,mode:1})
-  expect(s.slots.find(x=>x.id==='s7')!.baseValue).toBe('1.5');expect(slotValue(s,'s7')).toBe('1.8')
+  expect(s.slots.find(x=>x.id==='s7')!.baseValue).toBe('1.5');expect(slotValue(s,'s7')).toBe('1.515')
  })
 })
 

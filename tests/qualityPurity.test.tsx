@@ -21,17 +21,17 @@ describe('quality/purity formulas from independent worked values', () => {
     expect(intrinsicSlotValue('3', 'resource', 6, 1)).toBe('18') // floor(6 ×1.05^1.55)=6.
     expect(intrinsicSlotValue('3', 'resource', 1, 16)).toBe('768') // 16^(16/8)=256.
     expect(intrinsicSlotValue('2', 'add', 1, 1)).toBe('2.4')
-    expect(intrinsicSlotValue('2', 'multiply', 1, 1)).toBe('2.4')
+    expect(intrinsicSlotValue('2', 'multiply', 1, 1)).toBe('2.02')
     expect(intrinsicSlotValue('2', 'add', 1, 16)).toBe('1640.4') // 2 +(16×2/5)×256.
-    expect(intrinsicSlotValue('2', 'multiply', 1, 16)).toBe('1640.4')
+    expect(intrinsicSlotValue('2', 'multiply', 1, 16)).toBe('83.92')
   })
   it('floors prices before applying the existing wheel ×100', () => {
     expect(slotPriceAt(1, '4', 1, 1)).toBe('2')
-    expect(slotPriceAt(4, '9', 4, 9)).toBe('1500000000000')
+    expect(slotPriceAt(4, '9', 4, 9)).toBe('15000000')
     expect(wheelPriceAt(0, '1', 1, 1)).toBe('300')
-    expect(wheelPriceAt(0, '2', 20, 1)).toBe('4e+21') // floor(3√2)×100, not floor(300√2).
+    expect(wheelPriceAt(0, '2', 20, 1)).toBe('400000000000000000000') // floor(3√2)×100, not floor(300√2).
     expect(wheelPriceAt(1, '1', 1, 1)).toBe('400')
-    expect(wheelPriceAt(2, '4', 4, 9)).toBe('230000000000000')
+    expect(wheelPriceAt(2, '4', 4, 9)).toBe('2300000000')
     expect(Number(wheelPriceAt(10, '1', 1, 20))).toBeLessThan(Number(wheelPriceAt(10, '1', 20, 1)))
   })
   it('uses log10, clamps capacity to one, and covers support logarithm boundaries', () => {
@@ -61,7 +61,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(14); expect(state.revision).toBe(v8.pending.revision + 6)
+    expect(state.version).toBe(15); expect(state.revision).toBe(v8.pending.revision + 7)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)
@@ -70,7 +70,7 @@ describe('preserved schema-8 progress and frozen accepted interpretation', () =>
     expect(original).toEqual(v8.pending)
     const done = settleSpin(decodeSave(encodeSave(state)), 3000)
     expect(done.pies).toBe('40'); expect(settleSpin(done, 99999)).toBe(done)
-    expect(acceptSpin(done, 5000, payingRandom()).pending?.pies.value).toBe('31.4496')
+    expect(acceptSpin(done, 5000, payingRandom()).pending?.pies.value).toBe('26.47008')
   })
   it('persists Hide Maxed independently of Shop mounting and survives new encoding round trips', () => {
     const fresh = freshState(); expect(fresh.hideMaxed).toBe(true)
@@ -164,7 +164,7 @@ describe('atomic rating/preference checkpoint migration and local diagnostics', 
     const malformed = encodeSave(freshState()); malformed.slots[0].q = 21
     await records(factory, store => { store.put(malformed, 'current'); store.put(encodeSave(decodeSave(v8.pending)), 'backup') })
     try {
-      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 14 } })
+      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 15 } })
       expect(await record(factory, 'current')).toEqual(malformed)
       expect(await record(factory, 'integrity-diagnostic')).toEqual({ checkId: 'ITEM_QUALITY_PURITY', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
       await repository.recover()

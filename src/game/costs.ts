@@ -37,7 +37,7 @@ export function assertUpgradeHandler(id: UpgradeId): void {
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
     case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
     case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
-    case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: case UPGRADE.comboGamer: case UPGRADE.strongoCombo: case UPGRADE.comboCongo: case UPGRADE.scalingCombo: return
+    case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: case UPGRADE.comboRotations: case UPGRADE.comboGamer: case UPGRADE.strongoCombo: case UPGRADE.comboCongo: case UPGRADE.scalingCombo: return
     default: return assertNever(id, 'Upgrade behavior')
   }
 }

@@ -1,7 +1,7 @@
 // Permanent catalog identities: X TT YYY. Do not renumber or reuse retired IDs.
 // X is reserved; TT=00 Slots, TT=01 Wheels; YYY identifies the upgrade.
 export const UPGRADE = Object.freeze({
-  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003',
+  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations: '000004',
   anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002',
   fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006', comboGamer:'001007', strongoCombo:'001008', comboCongo:'001009', scalingCombo:'001010',
 } as const)
@@ -21,3 +21,6 @@ export const LEGACY_SPIN_IDS = ['tastyPies', 'scrumptiousPies', 'economicBoom', 
 
 // Frozen complete schema-13 global record domain.
 export const V13_UPGRADE_IDS=Object.freeze(Object.values(LEGACY_UPGRADE_MAP))
+
+// Frozen complete schema-14 domain; do not extend with later catalog entries.
+export const V14_UPGRADE_IDS=Object.freeze([...V13_UPGRADE_IDS,'001007','001008','001009','001010'] as const)

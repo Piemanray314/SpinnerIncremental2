@@ -1,3 +1,4 @@
+import { SLOT_COLORS } from '../content/slotColors'
 import { resultMode } from '../game/spinResults'
 import { useFormatting } from './useFormatting'
 import { useEffect, useRef } from 'react'
@@ -5,12 +6,12 @@ import type { CSSProperties } from 'react'
 import { getSlot, slotDefinition, wheelDefinition } from '../game/entities'
 import { slotValue } from '../game/trace'
 import { point, wedge } from '../game/geometry'
-import { EFFECT_FORMAT, wheelLabelOptions } from '../presentation/numbers'
+import { wheelLabelOptions } from '../presentation/numbers'
 import type { GameState, WheelInstance } from '../game/types'
 
-export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResult = false, main = false, onSelect, selectedPosition = null, disabled = false, editor = false }: {
+export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResult = false, main = false, onSelect, selectedPosition = null, disabled = false, editor = false, recentPosition=false }: {
   wheel: WheelInstance; state: GameState; elapsed?: number; reduced?: boolean; showResult?: boolean; main?: boolean
-  onSelect?: (position: number) => void; selectedPosition?: number | null; disabled?: boolean; editor?: boolean
+  onSelect?: (position: number) => void; selectedPosition?: number | null; disabled?: boolean; editor?: boolean; recentPosition?:boolean
 }) {
   const { formatMultiplier, formatNumber, formatCurrency, formatTraceValue, slotText } = useFormatting()
   const rotating = useRef<SVGGElement>(null), frame = wheelDefinition(wheel)
@@ -31,7 +32,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
     const accepted = candidate?.slotId === id ? candidate : null
     const effect = accepted?.effect ?? slotDefinition(getSlot(state, id)).effect
     const value = accepted?.value ?? slotValue(state, id, wheel.id)
-    return effect.type === 'multiply' ? formatMultiplier(value, isEditor ? EFFECT_FORMAT : wheelLabelOptions(value)) : (effect.type === 'add' ? '+' : '') + formatNumber(value, isEditor ? EFFECT_FORMAT : wheelLabelOptions(value))
+    return effect.type === 'multiply' ? formatMultiplier(value, wheelLabelOptions(value)) : (effect.type === 'add' ? '+' : '') + formatNumber(value, wheelLabelOptions(value))
   })
   const displayedAngle = isEditor ? 0 : landing ? reduced ? landing.to : landing.from : wheel.angle
   return <figure className={'wheel-figure ' + (main ? 'main-wheel' : 'support-wheel') + (isEditor ? ' editor-wheel' : '')} style={{ '--wheel-color': frame.color } as CSSProperties}>
@@ -41,12 +42,14 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
       <circle cx="150" cy="150" r="142" className="wheel-rim" />
       <g ref={rotating} style={{ transformOrigin: '150px 150px', transform: 'rotate(' + displayedAngle + 'deg)' }}>
         {shownSlots.map((id, index) => ({ id, index })).sort((a, b) => Number(a.index === selectedPosition) - Number(b.index === selectedPosition)).map(({ id, index }) => {
-          const center = (index + 0.5) * 360 / wheel.slots.length, position = point(center, 100)
+          const center = (index + 0.5) * 360 / shownSlots.length, position = point(center, 100)
+          const color = id === null ? null : state.slots.find(slot => slot.id === id)?.color ?? (oldGeometry?.slotId === id ? oldGeometry.slotColor : null)
+          const slotStyle = { '--slot-color': color ? SLOT_COLORS[color] : SLOT_COLORS.gray, '--slot-ink': color === 'black' ? '#f4eee2' : '#382e23' } as CSSProperties
           const chosen = selectedPosition === index && !!onSelect
-          return <g key={index} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={onSelect ? 'Select position ' + (index + 1) + ': ' + (id ? labels[index] : 'Empty') : undefined} aria-pressed={onSelect ? chosen : undefined} aria-disabled={onSelect ? disabled : undefined} className={onSelect ? 'wheel-position' : undefined}
+          return <g key={index} style={slotStyle} role={onSelect ? 'button' : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={onSelect ? 'Select position ' + (index + 1) + ': ' + (id ? labels[index] : 'Empty') : undefined} aria-pressed={onSelect ? chosen : undefined} aria-disabled={onSelect ? disabled : undefined} className={onSelect ? 'wheel-position' : undefined}
             onClick={onSelect ? () => { if (!disabled) onSelect(index) } : undefined}
             onKeyDown={onSelect ? e => { if ((e.key === 'Enter' || e.key === ' ') && !disabled) { e.preventDefault(); e.stopPropagation(); onSelect(index) } } : undefined}>
-            {wheel.slots.length === 1 ? <circle cx="150" cy="150" r="138" className={'wheel-slot ' + (id === null ? 'empty-position' : '') + (chosen ? ' chosen-position' : '')} /> : <path d={wedge(index, wheel.slots.length)} className={'wheel-slot slot-tone-' + index % 2 + (id === null ? ' empty-position' : '') + (chosen ? ' chosen-position' : '')} />}
+            {shownSlots.length === 1 ? <circle cx="150" cy="150" r="138" className={'wheel-slot ' + (id === null ? 'empty-position' : '') + (chosen ? ' chosen-position'+(recentPosition?' last-selected-position':'') : '')} /> : <path d={wedge(index, shownSlots.length)} className={'wheel-slot' + (id === null ? ' empty-position' : '') + (chosen ? ' chosen-position'+(recentPosition?' last-selected-position':'') : '')} />}
             {(id !== null || onSelect) && <text x={position.x} y={position.y} textAnchor="middle" dominantBaseline="middle" transform={isEditor ? undefined : 'rotate(' + center + ', ' + position.x + ', ' + position.y + ')'} className={'slot-label ' + (id === null ? 'empty-label' : '')}>{id === null ? '—' : labels[index]}</text>}
           </g>
         })}
@@ -55,7 +58,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
       <text x="150" y="154" textAnchor="middle" className="hub-label">{isEditor ? onSelect ? 'Select' : 'Wheel' : pending || !main ? '' : 'Spin!'}</text>
       {!isEditor && <path d="M138 3 L162 3 L150 28 Z" className="wheel-pointer" />}
     </svg>
-      {last && (resultMode(state)==='permanent'||showResult) && resultMode(state)!=='never' && !isEditor && <div key={state.last!.id} className={"wheel-result"+(resultMode(state)==='permanent'?' permanent-result':'')}><strong>{last.operation === 'none' ? 'Empty' : last.operation === 'multiply' ? formatMultiplier(last.value) : last.operation==='resource'?'+'+formatCurrency(last.value,last.currency,EFFECT_FORMAT):'+'+formatNumber(last.value, EFFECT_FORMAT)}</strong>{last.combo&&last.combo.count>0&&<small className="result-combo">[{formatNumber(last.combo.count)} Combo!]</small>}{last.critical.hits > 0 && <small className="result-critical">{formatMultiplier(last.critical.calculation.value)} Critical</small>}</div>}
+      {last && (resultMode(state)==='permanent'||showResult) && resultMode(state)!=='never' && !isEditor && <div key={state.last!.id} className={"wheel-result"+(resultMode(state)==='permanent'?' permanent-result':'')}><strong>{last.operation === 'none' ? 'Empty' : last.operation === 'multiply' ? formatMultiplier(last.value, wheelLabelOptions(last.value)) : last.operation==='resource'?'+'+formatCurrency(last.value,last.currency,wheelLabelOptions(last.value)):'+'+formatNumber(last.value, wheelLabelOptions(last.value))}</strong>{last.combo&&last.combo.count>0&&<small className="result-combo">[{formatNumber(last.combo.count)} Combo!]</small>}{last.critical.hits > 0 && <small className="result-critical">{formatMultiplier(last.critical.calculation.value,wheelLabelOptions(last.critical.calculation.value))} Critical</small>}</div>}
     </div>
   </figure>
 }
