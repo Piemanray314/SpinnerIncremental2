@@ -12,7 +12,7 @@ export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
 let catalogChecked = false
 const size = (s: string) => new TextEncoder().encode(s).length
 export function info(row: Profile, env: CloudEnv): CloudInfo {
-  return { accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
+  return { progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
 function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
   try {

@@ -18,7 +18,7 @@ import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
 import { CloudAccountProvider } from './ui/CloudAccountProvider'
 import { Settings } from './ui/Settings'
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { activeWheels } from './game/entities'
 import { buildUnlocked } from './game/progression'
 import { orderedCurrencies } from './presentation/currencies'
@@ -55,7 +55,18 @@ function GameScreen() {
   const [buildRequest,requestBuild]=useState(0)
   const selection:ItemSelection={kind:inventoryMemory.kind,id:(inventoryMemory.kind==='slot'?inventoryMemory.slotId:inventoryMemory.wheelId)??''}
   const select=(item:ItemSelection)=>{if(item)setInventoryMemory(previous=>({...previous,kind:item.kind,...(item.kind==='slot'?{slotId:item.id}:{wheelId:item.id})}))}
-  const [systemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [animationProblems, setAnimationProblems] = useState<Record<string, boolean>>({})
+  const onAnimationProblem = useCallback((id: string, failed: boolean) => {
+    setAnimationProblems(previous => !!previous[id] === failed ? previous : { ...previous, [id]: failed })
+  }, [])
+  useEffect(() => {
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setSystemReduced(preference.matches)
+    update()
+    preference.addEventListener('change', update)
+    return () => preference.removeEventListener('change', update)
+  }, [])
   const pointer = useRef({ x: 0, y: 0, moved: false })
   const mainRef = useRef<HTMLElement>(null)
   const state = view.state, ready = !!state
@@ -66,6 +77,7 @@ function GameScreen() {
   const wheels = state ? activeWheels(state) : []
   const supportPositions=state?supportCapacity(state.upgrades):0
   const reduced = systemReduced || !!state?.reducedMotion
+  const motionProblem = reduced || wheels.some(wheel => animationProblems[wheel.id])
   const elapsed = game.getSpinElapsed()
   const action = game.action.bind(game)
   useEffect(() => { if (screen === 'Play' && ready && !welcomeOpen) mainRef.current?.focus({ preventScroll: true }) }, [screen, ready, welcomeOpen])
@@ -91,15 +103,15 @@ function GameScreen() {
     onKeyDown={e => { if (screen === 'Play' && !welcomeOpen && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
     <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&item!=='Leaderboards'&&<GuideBadge state={state} target={`screen:${item}`} />}</button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
     <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
-      {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}</div>}
+      {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}{view.diagnostics.at(-1)?.checkId === 'RESET_PENDING' && <a href="/api/cloud/login">Sign In to Finish Reset</a>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
       {view.mode === 'recovery' && <article className="item-detail recovery-card"><h2>Local save needs attention</h2><p>Your existing save has been preserved. {view.canRecover ? 'Restore a valid recovery point to continue. Some recent progress may be lost.' : 'No valid recovery point was found. Progress has not been reset.'}</p>{view.canRepair && <><p>An older support layout can be repaired by adding empty positions. Items, balances and accepted outcomes stay unchanged; originals are archived first.</p><button disabled={view.busy} onClick={() => void game.repairFrames()}>Repair Support Wheel Layout</button></>}{view.canRecover && <button disabled={view.busy} onClick={() => void game.recover()}>Restore Last Good Save</button>}</article>}
       {state && <>
         {screen === 'Play' && <section className={'play-screen' + (supportPositions===0 ? ' solo-play' : supportPositions>3 ? ' two-support-columns' : '')}>
           <div className="overall-result" aria-live="polite" aria-busy={!!state.pending}><strong title={formatCurrency(state.last?.pies.value ?? '0', 'pies', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.pies.value ?? '0', 'pies', { ...wheelLabelOptions(state.last?.pies.value??'0'), nameCase: 'title' })}</strong><span title={formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { ...wheelLabelOptions(state.last?.rotations.value??'0'), nameCase: 'title' })}</span></div>
-          <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
-          <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}{Array.from({length:Math.max(0,supportPositions-(wheels.length-1))},(_,i)=><EmptyWheel key={"empty-support-"+i} />)}</div></div>
-          <button className="spin-results-toggle" disabled={disabled} onClick={()=>void action({type:"spin-results",mode:SPIN_RESULT_MODES[(SPIN_RESULT_MODES.indexOf(resultMode(state))+1)%SPIN_RESULT_MODES.length]})}>Spin Results: {resultModeName(resultMode(state))}</button>
+          <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} onAnimationProblem={onAnimationProblem} main />
+          <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} onAnimationProblem={onAnimationProblem} />)}{Array.from({length:Math.max(0,supportPositions-(wheels.length-1))},(_,i)=><EmptyWheel key={"empty-support-"+i} />)}</div></div>
+          <div className="play-footer"><button className="spin-results-toggle" disabled={disabled} onClick={()=>void action({type:"spin-results",mode:SPIN_RESULT_MODES[(SPIN_RESULT_MODES.indexOf(resultMode(state))+1)%SPIN_RESULT_MODES.length]})}>Spin Results: {resultModeName(resultMode(state))}</button>{motionProblem && <p className="play-motion-note">Wheel animations may not show due to system reduced-motion settings or browser protections such as Brave Shields.</p>}</div>
         </section>}
         {screen === 'Inventory' && <Inventory saving={view.busy} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} focusRequest={buildRequest} />}

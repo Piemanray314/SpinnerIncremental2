@@ -38,12 +38,13 @@ export class GameController {
   private resultDeadline = 0
   private autoDue: number | null = null
   private catalogChecked = false
+  private beforeLoad: () => Promise<void>
   private checkCatalog: () => void
   private repository: SaveRepository
   private clock: RuntimeClock
   private random: () => number
-  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog) {
-    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog
+  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog, beforeLoad: () => Promise<void> = async () => {}) {
+    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog; this.beforeLoad = beforeLoad
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
@@ -65,6 +66,7 @@ export class GameController {
     try {
       if (!this.catalogChecked) { this.checkCatalog(); this.catalogChecked = true }
       phase = 'storage'
+      await this.beforeLoad()
       const loaded = await this.repository.load()
       if (!this.hasControl) return
       if (loaded.kind !== 'ready') {

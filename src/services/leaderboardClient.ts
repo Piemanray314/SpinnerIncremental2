@@ -12,6 +12,7 @@ export class LeaderboardClient {
   private listeners=new Set<()=>void>()
   private deps:Dependencies
   private epoch=0
+  private progressEpoch=0
   private account:string|null=null
   private active=false
   private unlocked=false
@@ -30,8 +31,8 @@ export class LeaderboardClient {
   private publish(update:Partial<LeaderboardView>){this.view={...this.view,...update};for(const listener of this.listeners)listener()}
   private remember(){if(!this.view.data)return;try{this.deps.storage?.setItem(LEADERBOARD_CACHE_KEY,JSON.stringify({version:1,snapshot:encodeLeaderboard(this.view.data),nextAllowedAt:this.view.nextAllowedAt}))}catch{/* Live data still works if optional browser caching is unavailable. */}}
   setUnlocked(unlocked:boolean){this.unlocked=unlocked}
-  start(account:string|null,active:boolean){
-    this.stop();this.running=true;this.account=account;this.active=active
+  start(account:string|null,active:boolean,progressEpoch=0){
+    this.stop();this.running=true;this.progressEpoch=progressEpoch;this.account=account;this.active=active
     if(account&&active)void this.refresh('initial')
     this.cancelTimer=this.deps.repeat(()=>{if(this.active&&(this.account||this.unlocked))void this.refresh('automatic')},LEADERBOARD_AUTOMATIC_MS)
   }
@@ -44,7 +45,7 @@ export class LeaderboardClient {
     const current=()=>this.running&&epoch===this.epoch&&!request.signal.aborted
     try {
       let reply:LeaderboardReply,remainingWait:number|undefined
-      try {reply=account&&totals?await this.deps.api.submit(account,totals,request.signal):await this.deps.api.read(request.signal)}
+      try {reply=account&&totals?await this.deps.api.submit(account,totals,request.signal,this.progressEpoch):await this.deps.api.read(request.signal)}
       catch(error){
         if(!current())return
         if(error instanceof CloudRequestError&&error.code==='leaderboard_cooldown'){

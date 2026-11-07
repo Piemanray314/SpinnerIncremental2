@@ -1,3 +1,4 @@
+import { startWheelAnimation } from './wheelAnimation'
 import { SLOT_COLORS } from '../content/slotColors'
 import { resultMode } from '../game/spinResults'
 import { useFormatting } from './useFormatting'
@@ -9,7 +10,8 @@ import { point, wedge } from '../game/geometry'
 import { wheelLabelOptions } from '../presentation/numbers'
 import type { GameState, WheelInstance } from '../game/types'
 
-export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResult = false, main = false, onSelect, selectedPosition = null, disabled = false, editor = false, recentPosition=false }: {
+export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResult = false, main = false, onSelect, selectedPosition = null, disabled = false, editor = false, recentPosition=false, onAnimationProblem }: {
+  onAnimationProblem?: (wheelId: string, failed: boolean) => void
   wheel: WheelInstance; state: GameState; elapsed?: number; reduced?: boolean; showResult?: boolean; main?: boolean
   onSelect?: (position: number) => void; selectedPosition?: number | null; disabled?: boolean; editor?: boolean; recentPosition?:boolean
 }) {
@@ -19,10 +21,8 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
   const isEditor = editor || !!onSelect
   useEffect(() => {
     if (!rotating.current || !landing || !pending || reduced || isEditor) return
-    const animation = rotating.current.animate([{ transform: 'rotate(' + landing.from + 'deg)' }, { transform: 'rotate(' + (landing.from + landing.travel) + 'deg)' }], { duration: pending.durationMs, easing: 'cubic-bezier(0.15, 0.65, 0.25, 1)', fill: 'forwards' })
-    animation.currentTime = Math.min(elapsed, pending.durationMs)
-    return () => animation.cancel()
-  }, [landing, pending, elapsed, reduced, isEditor])
+    return startWheelAnimation(rotating.current, landing.from, landing.travel, pending.durationMs, elapsed, failed => onAnimationProblem?.(wheel.id, failed))
+  }, [landing, pending, elapsed, reduced, isEditor, wheel.id, onAnimationProblem])
   const last = !pending && state.last?.landings.find(l => l.wheelId === wheel.id)
   const oldGeometry=landing??(last||null)
   const shownSlots=!isEditor&&oldGeometry&&oldGeometry.positionCount===1&&wheel.slots.length!==1?[oldGeometry.slotId]:wheel.slots
