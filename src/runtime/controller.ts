@@ -1,3 +1,5 @@
+import { claimSlotcha, rerollSlotcha } from '../game/slotchaChoice'
+import { slotchaGiftFits } from '../game/slotchaGift'
 import { projectPlaytime, withPlaytime } from '../game/playtime'
 import { slotchaDuration } from '../game/slotchaTiming'
 import { acceptSlotcha, settleSlotcha } from '../game/slotcha'
@@ -36,12 +38,13 @@ export class GameController {
   private resultDeadline = 0
   private autoDue: number | null = null
   private catalogChecked = false
+  private beforeLoad: () => Promise<void>
   private checkCatalog: () => void
   private repository: SaveRepository
   private clock: RuntimeClock
   private random: () => number
-  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog) {
-    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog
+  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog, beforeLoad: () => Promise<void> = async () => {}) {
+    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog; this.beforeLoad = beforeLoad
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
@@ -63,14 +66,19 @@ export class GameController {
     try {
       if (!this.catalogChecked) { this.checkCatalog(); this.catalogChecked = true }
       phase = 'storage'
+      await this.beforeLoad()
       const loaded = await this.repository.load()
       if (!this.hasControl) return
       if (loaded.kind !== 'ready') {
         this.publish({ diagnostics: [...this.view.diagnostics.slice(-19), { checkId: loaded.checkId, context: loaded.message, at: this.clock.wall() }], mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, canRepair: loaded.kind === 'recovery' && !!loaded.canRepair, busy: false, saved: false })
         return
       }
-      const state = loaded.state ?? freshState(this.clock.wall())
+      let state = loaded.state ?? freshState(this.clock.wall())
       if (!loaded.state) await this.repository.save(state, null)
+      if (state.upgrades[UPGRADE.spinningForSlots] && !state.slotcha.giftGranted && slotchaGiftFits(state)) {
+        const granted=transact(state,{type:'claim-slotcha-gift'},this.random)
+        await this.repository.save(granted,state.revision);state=granted
+      }
       if (!this.hasControl) return
       this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
       this.timeAnchor=this.clock.mono()
@@ -125,6 +133,15 @@ export class GameController {
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
+  async chooseSlot(choice:'claim'|'reroll') {
+    if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
+    this.running=true;this.publish({busy:true,saved:false,message:choice==='claim'?'Saving claimed slot…':'Saving reroll…'})
+    let phase:FailureContext='action'
+    try {
+      const next=choice==='claim'?claimSlotcha(this.view.state,this.clock.wall()):rerollSlotcha(this.view.state,this.clock.wall(),this.random)
+      phase='storage';await this.commit(next,false,choice==='reroll')
+    }catch(error){this.handleFailure(error,phase)}finally{this.running=false}
+  }
   async tick() {
     if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
@@ -169,7 +186,7 @@ export class GameController {
   async action(action: Action) {
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
     let next: GameState
-    try { next = transact(this.view.state, action) }
+    try { next = transact(this.view.state, action, this.random) }
     catch (error) { this.handleFailure(error, 'action'); return }
     this.running = true
     this.publish({ busy: true, saved: false, message: 'Saving change…' })

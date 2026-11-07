@@ -1,0 +1,73 @@
+import { freshState } from '../game/engine'
+import { decodeSave, encodeSave } from './codec'
+import { RevisionConflict, SaveProblem } from './errors'
+import { CHECKPOINT_RECENT, CHECKPOINT_OLDER } from './checkpoints'
+import type { ResetInput } from '../services/progressResetApi'
+export const RESET_INTENT = 'confirmed-progress-reset-v1'
+export interface ResetIntent { version: 1; input: ResetInput; revision: number; fresh: ReturnType<typeof encodeSave> }
+async function database(factory: IDBFactory, name: string): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const r = factory.open(name, 1)
+    r.onupgradeneeded = () => r.transaction!.abort()
+    r.onblocked = () => reject(new Error('Close incompatible game tabs before resetting.'))
+    r.onerror = () => reject(r.error)
+    r.onsuccess = () => resolve(r.result)
+  })
+}
+function intent(raw: unknown): ResetIntent | null {
+  if (raw === undefined) return null
+  const r = raw as ResetIntent
+  if (!r || r.version !== 1 || !r.input || typeof r.input.id !== 'string' || !/^[a-f0-9-]{36}$/.test(r.input.id) || typeof r.input.answer !== 'string' || !/^\d{10}$/.test(r.input.answer) || !(r.input.accountId === null || typeof r.input.accountId === 'string' && /^\d{17,20}$/.test(r.input.accountId)) || !Number.isSafeInteger(r.revision) || r.revision < 0 || decodeSave(r.fresh).revision !== r.revision + 1) throw new SaveProblem('RESET_PENDING', 'A confirmed reset needs attention. Existing progress is paused.')
+  return r
+}
+export async function readResetIntent(factory: IDBFactory, name = 'spinner-incremental-local'): Promise<ResetIntent | null> {
+  const db = await database(factory, name)
+  try { return await new Promise((resolve, reject) => {
+    const tx = db.transaction('saves'), r = tx.objectStore('saves').get(RESET_INTENT)
+    tx.oncomplete = () => { try { resolve(intent(r.result)) } catch (error) { reject(error) } }
+    tx.onabort = () => reject(tx.error)
+  }) } finally { db.close() }
+}
+// Caller owns the normal gameplay Web Lock and has drained the runtime before preparing.
+export async function prepareProgressReset(factory: IDBFactory, input: ResetInput, expectedRevision: number, now: number, name = 'spinner-incremental-local'): Promise<ResetIntent> {
+  const db = await database(factory, name)
+  try { return await new Promise((resolve, reject) => {
+    const tx = db.transaction('saves', 'readwrite'), store = tx.objectStore('saves'), current = store.get('current'), pending = store.get(RESET_INTENT)
+    let next: ResetIntent, failure: unknown
+    pending.onsuccess = () => { try {
+      if (pending.result !== undefined) throw new RevisionConflict('Finish the previously confirmed reset before starting another.')
+      if (decodeSave(current.result).revision !== expectedRevision) throw new RevisionConflict('Local progress changed. Reopen Reset Progress.')
+      next = { version: 1, input, revision: expectedRevision, fresh: encodeSave({ ...freshState(now), revision: expectedRevision + 1 }) }
+      intent(next)
+      store.put(next, RESET_INTENT)
+    } catch (error) { failure = error; tx.abort() } }
+    tx.oncomplete = () => resolve(next)
+    tx.onabort = () => reject(failure ?? tx.error)
+  }) } finally { db.close() }
+}
+export async function finishProgressReset(factory: IDBFactory, expected: ResetIntent, now: number, name = 'spinner-incremental-local'): Promise<void> {
+  const db = await database(factory, name)
+  try { await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('saves', 'readwrite'), store = tx.objectStore('saves'), pending = store.get(RESET_INTENT), current = store.get('current')
+    let failure: unknown
+    current.onsuccess = () => { try {
+      const saved = intent(pending.result)
+      if (!saved || saved.input.id !== expected.input.id || saved.revision !== expected.revision || decodeSave(current.result).revision !== expected.revision) throw new RevisionConflict('Local progress changed during reset. Reload to finish safely.')
+      // Intentionally irreversible: no old backup, quarantine, migration or safety archive survives.
+      store.clear()
+      store.put(saved.fresh, 'current'); store.put(saved.fresh, 'backup')
+      const checkpoint = { version: 1, capturedAt: now, save: saved.fresh }
+      store.put(checkpoint, CHECKPOINT_RECENT); store.put(checkpoint, CHECKPOINT_OLDER)
+    } catch (error) { failure = error; tx.abort() } }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(failure ?? tx.error)
+  }) } finally { db.close() }
+}
+export async function abandonRejectedReset(factory: IDBFactory, id: string, name = 'spinner-incremental-local'): Promise<void> {
+  const db = await database(factory, name)
+  try { await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('saves', 'readwrite'), store = tx.objectStore('saves'), r = store.get(RESET_INTENT)
+    r.onsuccess = () => { if ((r.result as ResetIntent | undefined)?.input.id === id) store.delete(RESET_INTENT) }
+    tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error)
+  }) } finally { db.close() }
+}

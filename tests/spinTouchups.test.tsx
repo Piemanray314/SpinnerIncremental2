@@ -1,3 +1,4 @@
+import {settleAndClaim} from './slotchaHelpers'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -15,7 +16,7 @@ import { SLOT_COLORS } from '../src/content/slotColors'
 import { formatNumber, wheelLabelOptions } from '../src/presentation/numbers'
 import { UPGRADES } from '../src/content/upgrades'
 import { slotchaDuration } from '../src/game/slotchaTiming'
-import { acceptSlotcha, settleSlotcha } from '../src/game/slotcha'
+import { acceptSlotcha } from '../src/game/slotcha'
 import { amount, decimal } from '../src/game/numbers'
 import { findTrace } from '../src/game/explanation'
 
@@ -47,7 +48,7 @@ describe('protected starter and grant items',()=>{
  })
  it('keeps new Slotcha acquisitions scrap eligible while leaving the starter spare intact',()=>{
   let state=unlocked();state.upgrades[UPGRADE.spinningForSlots]=1
-  state=acceptSlotcha(state,1000,()=>.1);state=settleSlotcha(state,slotchaDuration(state.slotcha.pending!));const acquired=state.slots.at(-1)!
+  state=acceptSlotcha(state,1000,()=>.1);state=settleAndClaim(state,slotchaDuration(state.slotcha.pending!));const acquired=state.slots.at(-1)!
   expect(acquired.scrapProtected).toBe(false);const done=transact(state,{type:'scrap',kind:'slot',id:acquired.id});expect(done.slots.some(s=>s.id===acquired.id)).toBe(false);expect(done.slots.find(s=>s.id==='s5')!.scrapProtected).toBe(true)
  })
 })
@@ -92,7 +93,7 @@ describe('format-9 criticals, combos and flat rotations',()=>{
 describe('schema-14 preserving transition',()=>{
  it('preserves accepted old combos and empty-slot criticals while adding protection and zero new purchases',()=>{
   for(const raw of [v14.occupied,v14.empty]){
-   const state=decodeSave(raw);expect(state.version).toBe(15);expect(state.revision).toBe(raw.revision+1)
+   const state=decodeSave(raw);expect(state.version).toBe(16);expect(state.revision).toBe(raw.revision+2)
    expect(state.pending!.calculationVersion).toBe(8);expect(state.pending!.pies.value).toBe(amount(raw.pending.r[0][0]+'e'+raw.pending.r[0][1]))
    expect(state.upgrades[UPGRADE.comboRotations]).toBe(0);expect(state.upgradeSpending[UPGRADE.comboRotations]).toEqual({})
    expect(state.slots.slice(0,6).every(s=>s.scrapProtected)).toBe(true);expect(state.wheels.every(w=>w.scrapProtected)).toBe(true)

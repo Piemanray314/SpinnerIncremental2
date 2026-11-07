@@ -1,9 +1,10 @@
+import {settleAndClaim} from './slotchaHelpers'
 import { describe,it,expect,vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { IDBFactory,IDBObjectStore } from 'fake-indexeddb'
 import { capacityFor } from '../src/game/itemMath'
 import { freshState,transact,acceptSpin,settleSpin } from '../src/game/engine'
-import { acceptSlotcha,settleSlotcha } from '../src/game/slotcha'
+import { acceptSlotcha } from '../src/game/slotcha'
 import { slotchaPhase,slotchaDuration } from '../src/game/slotchaTiming'
 import { generatedSlotName,slotBaseWord } from '../src/game/slotNames'
 import { SLOT_COLOR_WEIGHTS } from '../src/content/slotNames'
@@ -30,7 +31,7 @@ describe('capacity clamp and approved overflow transition',()=>{
  })
  it('preserves positions while returning overflow in order with all owned stats intact',()=>{
   const state=decodeSave(v10.overCapacity)
-  expect(state.version).toBe(15);expect(state.revision).toBe(v10.overCapacity.revision+5)
+  expect(state.version).toBe(16);expect(state.revision).toBe(v10.overCapacity.revision+6)
   expect(state.wheels.map(w=>w.slots)).toEqual([['s1','s2',null,null],[null,null,null,null,null],['s7',null,null,null,null,null]])
   expect(state.inventory).toEqual(['s5','s3','s4','s6'])
   expect(state.slots.map(s=>[s.id,s.level,s.quality,s.purity,s.baseValue,s.name,s.color])).toEqual(v10.overCapacity.slots.map(s=>[s.i,s.l,s.q,s.p,String(Number(s.b[0])*10**Number(s.b[1])),s.n,s.c]))
@@ -41,12 +42,12 @@ describe('capacity clamp and approved overflow transition',()=>{
   const state=decodeSave(v10.pending)
   expect(state.pending?.pies.value).toBe('33.3312')
   expect(slotchaDuration(state.slotcha.pending!)).toBe(12000)
-  expect(settleSlotcha(state,11999)).toBe(state)
-  const granted=settleSlotcha(state,12000)
+  expect(settleAndClaim(state,11999)).toBe(state)
+  const granted=settleAndClaim(state,12000)
   expect(granted.slots.at(-1)).toMatchObject({id:'s8',name:'Pie Slot',color:'brown',baseValue:'4'})
   const done=settleSpin(granted,3000)
   expect(done.pies).toBe('33.3312');expect(done.rotations).toBe('10.225')
-  expect(settleSlotcha(done,99999)).toBe(done)
+  expect(settleAndClaim(done,99999)).toBe(done)
  })
  it('rejects an invalid old capacity budget before repair can conceal it',()=>{
   const bad=structuredClone(v10.overCapacity);bad.slots[0].b=['1',2]
@@ -75,11 +76,11 @@ describe('weighted cosmetics and frozen slot naming',()=>{
  it('freezes color and word choice before saving and grants the same name once after all four holds',()=>{
   const state=acceptSlotcha(unlocked(),1000,samples([0,.99,.8,.35,.9,.999]))
   const wire=encodeSave(state)
-  expect(wire.slotcha.pending).toMatchObject({v:3,h:1000,f:['brown',4]})
-  expect(settleSlotcha(state,15999)).toBe(state)
-  const done=settleSlotcha(decodeSave(wire),16000)
+  expect(wire.slotcha.pending).toMatchObject({v:4,h:1000,f:['brown',4]})
+  expect(settleAndClaim(state,15999)).toBe(state)
+  const done=settleAndClaim(decodeSave(wire),16000)
   expect(done.slots.at(-1)).toMatchObject({quality:5,purity:3,baseValue:'4',color:'brown',name:'Lackluster Scary Boring Pie Slot'})
-  expect(settleSlotcha(done,99999)).toBe(done)
+  expect(settleAndClaim(done,99999)).toBe(done)
   const bad=structuredClone(wire);bad.slotcha.pending!.f![1]=5;expect(()=>decodeSave(bad)).toThrow()
  })
  it('gives every wheel a full one-second landing hold, including the final one',()=>{

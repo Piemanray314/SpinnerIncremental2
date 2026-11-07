@@ -47,7 +47,7 @@ describe('compact schema-8 encoding 1', () => {
   it('omits completed calculations while preserving every economic and ownership field', () => {
     const pending = acceptSpin(fullBuild(), 1000, payingRandom())
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version: 15, encoding: 1 })
+    expect(wire).toMatchObject({ version: 16, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
@@ -87,7 +87,7 @@ describe('compact schema-8 encoding 1', () => {
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
-    for (const bad of [{ ...wire, version: 16 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    for (const bad of [{ ...wire, version: 17 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
     const future = structuredClone(wire); Object.assign(future.pending!, { v: 11 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [

@@ -1,3 +1,6 @@
+import {settleAndClaim} from './slotchaHelpers'
+import {settleSlotcha} from '../src/game/slotcha'
+import {claimSlotcha} from '../src/game/slotchaChoice'
 import { createSlot } from '../src/game/entities'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cloudDatabase } from './fixtures/cloudDatabase'
@@ -5,7 +8,7 @@ import { handleCloud } from '../server/cloud/handler'
 import { hash } from '../server/cloud/http'
 import { CLOUD_COOLDOWN_MS } from '../server/cloud/saves'
 import { CLOUD_MAX_BYTES } from '../src/services/cloudTypes'
-import { acceptSlotcha, settleSlotcha } from '../src/game/slotcha'
+import { acceptSlotcha } from '../src/game/slotcha'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { encodeSave, decodeSave } from '../src/persistence/codec'
@@ -142,9 +145,16 @@ describe('Cloudflare D1 snapshot API', () => {
       const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
       const restored=decodeSave((await response.json() as CloudReceipt).snapshot)
       expect(restored).toEqual(pending)
-      const granted=settleSlotcha(restored,16000)
+      const offered=settleSlotcha(restored,16000)
+      f.advance(CLOUD_COOLDOWN_MS)
+      expect((await f.call('save',{...f.op(1),snapshot:encodeSave(offered)})).status).toBe(200)
+      f.advance(CLOUD_COOLDOWN_MS)
+      const offerResponse=await f.call('load',f.op(2));expect(offerResponse.status).toBe(200)
+      const offeredAgain=decodeSave((await offerResponse.json() as CloudReceipt).snapshot)
+      expect(offeredAgain).toEqual(offered);expect(offeredAgain.slots).toHaveLength(5)
+      const granted=claimSlotcha(offeredAgain,17000)
       expect(granted.slots).toHaveLength(6);expect(granted.pies).toBe('0');expect(granted.lifetimeRotations).toBe('0')
-      expect(settleSlotcha(granted,99999)).toBe(granted)
+      expect(settleAndClaim(granted,99999)).toBe(granted)
       const done=settleSpin(granted,3000)
       expect(done.pies).toBe('3');expect(done.slots).toHaveLength(6)
     } finally { f.close() }
