@@ -2,10 +2,14 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 6, 2026.
 
+## Play spacing follow-up
+
+- Focused Chromium checks at 1680×900 and 1280×520 confirmed Play content height equals its viewport and scrollbar styling is hidden. Build passed; the test suite was deliberately not repeated for this small GUI change. No save/economic change.
+
 ## Build and Play wheel layout
 
 - Previous/Next now belong to the right Build workbench, aligned to its lower corners. The wheel scales into remaining height; compact capacity/name/level/effect/support spacing keeps controls and text visible without an internal workbench scrollbar. The owned list can still scroll; narrow layouts stack it above the workbench and the outer mobile page scrolls normally.
-- Wide Play content has a large left main wheel and larger 220px supports stacked on the right; narrow content stacks supports below. Support Play hubs omit Spin!. Shared HTML result overlays measure 260×82px with 24px primary text on all wheels, including critical results, independently of SVG scale. Existing fade/preference/reward behavior is preserved.
+- Wide Play content has a large left main wheel and supports centered in the remaining right-side space. Supports scale for three rows, adding a second column from four active supports (six maximum) and slightly reducing the main wheel then; narrow content puts supports below. Play scrollbars are hidden, with verified desktop height fit. Support Play hubs omit Spin!. Shared HTML result overlays measure 260×82px with 24px primary text on all wheels, including critical results, independently of SVG scale. Existing fade/preference/reward behavior is preserved.
 - Inventory's Min Capacity label/input/filter state are removed; name/capacity/level sorting, direction, availability and type filters remain.
 - Chromium checks used a separate funded localhost origin: 1920×1080/1680×900, short 1280×520, and 390×844, including support navigation, workbench bounds, normal/critical popup dimensions, mobile placement and inventory filters. No owner saves or cloud accounts were used. Temporary fixture files/server are removed after verification. Production/main stay unchanged; no gameplay, balance, save or dependency change.
 
