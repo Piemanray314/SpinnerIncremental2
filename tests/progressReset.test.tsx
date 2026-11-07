@@ -135,6 +135,15 @@ describe('server-verified irreversible progress reset',()=>{
       expect(f.row().payload).toBe('private current')
     }finally{f.close()}
   })
+  it('reports missing reset schema as a server setup problem, without suggesting repeated cloud retries',async()=>{
+    const f=await serverFixture();try{
+      f.sqlite.exec('DROP TABLE progress_reset_challenges');vi.spyOn(console,'error').mockImplementation(()=>{})
+      const before=f.row(),response=await f.call('reset-challenge',{accountId:user}),body=await response.json() as {error:{code:string;message:string}}
+      expect(response.status).toBe(503);expect(body.error.code).toBe('reset_unavailable')
+      expect(body.error.message).toContain('contact the game owner');expect(body.error.message).not.toContain('Retry the same action')
+      expect(f.row()).toEqual(before)
+    }finally{f.close()}
+  })
   it('allows signed-out local-only confirmation without erasing any server profile',async()=>{
     const f=await serverFixture();try{
       const before=f.row(),c=await f.challenge(null,{Cookie:''})

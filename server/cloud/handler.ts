@@ -31,7 +31,9 @@ export async function handleCloud(request: Request, env: CloudEnv, dependencies:
     if (error instanceof CloudError) return json({ error: { code: error.code, message: error.message, ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }) } }, error.status)
     // Never log OAuth codes, cookies, tokens, snapshots, or credential values.
     const reference = crypto.randomUUID()
-    console.error('Spinner cloud request failed', { reference, action, category: cloudFailureCategory(error) })
+    const category = cloudFailureCategory(error)
+    console.error('Spinner cloud request failed', { reference, action, category })
+    if (['reset-challenge', 'reset-verify', 'reset'].includes(action) && category === 'd1_schema') return json({ error: { code: 'reset_unavailable', message: 'Reset Progress is unavailable on this server. Please contact the game owner.', reference } }, 503)
     return json({ error: { code: 'storage', message: action==='leaderboards'?'Leaderboards are unavailable. Local progress is unchanged.':'Cloud storage is unavailable. Local progress is unchanged. Retry the same action.', reference } }, 503)
   }
 }
