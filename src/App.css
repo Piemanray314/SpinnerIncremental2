@@ -540,3 +540,15 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .reset-dialog h3 {margin-top:0;color:#a32222;}
 .reset-dialog input {display:block;width:100%;margin:10px 0;padding:9px;font:inherit;letter-spacing:.12em;background:var(--bg);color:var(--ink);border:2px solid var(--stroke);}
 .reset-dialog-actions {display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+
+/* Stacked mobile collections reserve room for complete rows below all filters. */
+@media (max-width:720px) {
+  .build-screen {height:auto;min-height:650px;}
+  .build-screen .build-columns {grid-template-rows:auto auto;}
+  .build-screen .compact-browser .slot-row {grid-template-columns:64px minmax(0,1fr);}
+  .build-screen .compact-browser .slot-row .item-value {grid-column:2;align-items:flex-start;}
+  .inventory-screen .collection-column {height:auto;min-height:0;}
+  .inventory-screen .inventory-browser, .build-screen .inventory-browser {height:auto;min-height:0;max-height:none;flex-shrink:0;}
+  .inventory-screen .item-list, .build-screen .item-list {min-height:var(--minimum-two-rows,240px);flex:1 0 var(--minimum-two-rows,240px);}
+}
+.quests .quest-new {background:transparent;}
