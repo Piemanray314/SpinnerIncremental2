@@ -9,3 +9,5 @@ export function notifyOwned(state: GameState, slots: readonly string[], wheels: 
 }
 export const unread = (state: GameState, group: NotificationGroup, id?: string) => state.showNotifications && (id === undefined ? state.notifications[group].length > 0 : state.notifications[group].includes(id))
 export const screenUnread = (state: GameState, screen: string) => state.showNotifications && (screen === 'Inventory' ? state.notifications.inventorySlots.length + state.notifications.inventoryWheels.length > 0 : screen === 'Build' ? state.notifications.buildSlots.length + state.notifications.buildWheels.length > 0 : screen === 'Slotcha' && state.notifications.slotcha)
+
+export const notificationGroupsFor=(context:'Inventory'|'Build'): readonly NotificationGroup[]=>context==='Inventory'?['inventorySlots','inventoryWheels']:['buildSlots','buildWheels']

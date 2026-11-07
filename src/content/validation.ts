@@ -1,3 +1,4 @@
+import { SLOT_COLOR_WEIGHTS, SLOT_COLOR_WORDS, SLOT_RATING_WORDS } from './slotNames'
 import { SLOTCHA, SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, SLOTCHA_BASES, SLOTCHA_DEFINITIONS } from './slotcha'
 import { weightedSectors } from '../game/weightedWheel'
 import { validatePrice } from '../game/prices'
@@ -30,7 +31,8 @@ const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
 export function validateCatalog(catalog: Catalog = CATALOG): void {
   const { slots, wheels, upgrades, starter, grants } = catalog
   validatePrice(SLOTCHA.price)
-  for (const entries of [SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, ...Object.values(SLOTCHA_BASES)]) weightedSectors<string | number>(entries)
+  check(SLOT_RATING_WORDS.length===20 && Object.keys(SLOT_COLORS).every(color=>SLOT_COLOR_WORDS[color as keyof typeof SLOT_COLORS]?.length===5),'SLOTCHA_NAMES','Incomplete slot naming tables.')
+  for (const entries of [SLOT_COLOR_WEIGHTS, SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, ...Object.values(SLOTCHA_BASES)]) weightedSectors<string | number>(entries)
 
   unique(Object.values(slots).map(s => s.id), 'Slot definitions')
   unique(Object.values(wheels).map(w => w.id), 'Wheel definitions')

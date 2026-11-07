@@ -10,7 +10,7 @@ Read docs/FORMULAS.md before changing game math. It is the master formula refere
 
 Read the relevant important-object contract in docs/objects/ before changing that object. Maintain docs/objects/SLOTS.md and docs/objects/WHEELS.md whenever their parameters, defaults, derived properties, relationships, validation, or serialization change. Add an equivalent document for each newly introduced important object (modifiers when implemented). Keep complete parameter tables current; link to the formula master instead of creating competing formula catalogs.
 
-Read docs/SAVE_COMPATIBILITY.md and docs/objects/UPGRADES.md before save, upgrade-price, or reset work. Maintain them with relevant changes. Released price changes require explicit rules migration data and recorded actual payments; never reconstruct spending from current prices. Automatic resets currently cover eligible zero-based global upgrades only. Grant/capacity upgrades need owner retention decisions. Schema-6 progress starts the preserved baseline after the owner-approved prototype reset; schemas 7, 8, 9 and 10 preserve it through documented transitions; another destructive reset needs explicit approval. Keep supported snapshot interpretations frozen and independent of current owned content/prices.
+Read docs/SAVE_COMPATIBILITY.md and docs/objects/UPGRADES.md before save, upgrade-price, or reset work. Maintain them with relevant changes. Released price changes require explicit rules migration data and recorded actual payments; never reconstruct spending from current prices. Automatic resets currently cover eligible zero-based global upgrades only. Grant/capacity upgrades need owner retention decisions. Schema-6 progress starts the preserved baseline after the owner-approved prototype reset; schemas 7, 8, 9, 10 and 11 preserve it through documented transitions; another destructive reset needs explicit approval. Keep supported snapshot interpretations frozen and independent of current owned content/prices.
 
 Choose ordinary reversible engineering details without repeatedly seeking permission. Explain significant architectural choices. Do not invent gameplay or silently promote provisional tuning into release balance.
 
@@ -31,7 +31,7 @@ Maintain docs/SAVE_SCHEMA.md whenever wire fields, amount tuples, enum codes, or
 
 ## Verification and release
 
-Use proportional checks: focused tests during iteration; lint, typechecks, relevant tests, and build for substantial handoffs. Existing commands are npm test, npm run typecheck, npm run lint, and npm run build. Check npm ci after dependency changes/release preparation, not every minor edit.
+Run only potentially relevant tests unless pushing main, as the owner requested. Use proportional checks: focused tests during iteration; lint, typechecks, relevant tests, and build for substantial handoffs. Existing commands are npm test, npm run typecheck, npm run lint, and npm run build. Check npm ci after dependency changes/release preparation, not every minor edit.
 
 Test economic boundaries, effect order, resource accounting, identity/placement, timing/duplicate input, refresh recovery, save migrations, and storage failures as applicable. UI changes require actual browser checks when tools permit, including keyboard, reload, and narrow layouts. Report performed checks and browser/device limitations honestly.
 

@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 6, 2026 / state schema 10 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
+Current rules: November 6, 2026 / state schema 11 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -8,7 +8,7 @@ Current rules: November 6, 2026 / state schema 10 / encoding 1 / rules-2 / new c
 
 - Ls = cumulative individual slot level; Lw = individual wheel level; T = slot tier.
 - U(name) = global upgrade level, starting at 0. Slots begin at Level 1; wheels begin at Level 0.
-- b = positive immutable base effect from SlotDefinition.effect.value, or WheelDefinition.baseValue for wheel pricing (currently 1). q = owned quality, p = owned purity; both are integers 1..20, default 1. Currency amounts are nonnegative decimal values.
+- b = positive owned SlotInstance.baseValue (definition effect supplies its creation default), or WheelDefinition.baseValue for wheel pricing (currently 1). q = owned quality, p = owned purity; both are integers 1..20, default 1. Currency amounts are nonnegative decimal values.
 - Arithmetic: decimal.js, 40 significant digits. In-memory canonical strings; saved value = mantissa × 10^exponent, with normalized mantissa in [1,10), or zero represented by ["0",0]; wire amounts are [mantissaString, exponentNumber] tuples. Stored exponent magnitude ≤ 10^15 is an engineering guard.
 - Neutral additive value = 0; neutral multiplicative value = 1. Explanations omit these terms without changing payouts.
 - Source: [numbers.ts](../src/game/numbers.ts), [amountCodec.ts](../src/persistence/amountCodec.ts), [codec.ts](../src/persistence/codec.ts).
@@ -40,11 +40,11 @@ Derived capacity is independent of current level; log means **log10**:
 
 | Slot type | Capacity |
 | --- | --- |
-| Resource C_r | max(1, ceil(sqrt(q×p) × floor(log10(b)))) |
-| Addition C_a | b ≤ 2: 1; otherwise max(1, ceil(sqrt(q×p) × floor(2×log10(b−2)))) |
-| Multiplication C_m | b ≤ 2: 1; otherwise max(1, ceil(sqrt(q×p) × floor(4×log10(b−2)))) |
+| Resource C_r | ceil(sqrt(q×p) × max(1, floor(log10(b)))) |
+| Addition C_a | ceil(sqrt(q×p) × L), L = 1 if b ≤ 2, otherwise max(1, floor(2×log10(b−2))) |
+| Multiplication C_m | ceil(sqrt(q×p) × L), L = 1 if b ≤ 2, otherwise max(1, floor(4×log10(b−2))) |
 
-Current bases 1/3/2/2 at q=p=1 consume 1 each. Floor the logarithmic term before multiplying by sqrt(q×p), then ceil and clamp. All slots occupy one position. Modifier capacity remains undefined and fails configuration validation until designed.
+Current bases 1/3/2/2 at q=p=1 consume 1 each. Clamp the entire floored logarithmic term to at least 1 before multiplying by sqrt(q×p), then ceil. Thus even b=0.1 or support b≤2 costs ceil(sqrt(q×p)); q=4,p=9 costs 6. The approved schema-11 transition returns overflow slots to inventory in position order; accepted rewards stay frozen. Schemas 6..10 are first validated against their frozen old consumed-capacity rule (final clamp only, support b≤2 capacity 1). All slots occupy one position. Modifier capacity remains undefined and fails configuration validation until designed.
 
 Retained formats 5/6 use their frozen original arithmetic: resource base + (Ls−1) + Tasty flat, support base × (1+0.1×(Ls−1)), then original type factors and 2^Lw for all wheels. They are used only for already accepted spins, never new actions.
 
@@ -100,7 +100,7 @@ Source: [calculationV1.ts](../src/game/calculationV1.ts) / [current trace wrappe
 
 x is the **current** individual level. At a slot prestige boundary the manual prestige price replaces the ordinary next-level purchase. Tier 1 stops at 100. Buy Max never crosses a prestige boundary or automatically pays prestige.
 
-Individual wheels start at 0; the first 0→1 purchase costs 300 rotations at b=q=p=1. The ×100 applies **after flooring**, only to this individual wheel formula. Global upgrade prices are unchanged. The old 5-pie spare purchase is removed; the starting spare remains. Slotcha acquisition is not implemented yet.
+Individual wheels start at 0; the first 0→1 purchase costs 300 rotations at b=q=p=1. The ×100 applies **after flooring**, only to this individual wheel formula. Global upgrade prices are unchanged. The old 5-pie spare purchase is removed; the starting spare remains. Slotcha now acquires slots.
 
 Source: [costs.ts](../src/game/costs.ts), [wheelPrices.ts](../src/game/wheelPrices.ts), [itemMath.ts](../src/game/itemMath.ts), [entities.ts](../src/game/entities.ts), [engine.ts](../src/game/engine.ts).
 
@@ -119,7 +119,7 @@ Prices are per consecutive level, not cumulative totals. Formula x is the curren
 | Faster Wheels | 22 | 5^x pies |
 | Lucky Wheels | 50 | 3 × (10/3)^x pies |
 | Power Wheels | 50 | 100 × 10^x rotations |
-| Spinning for Slots | 1 | 10,000 pies; unlock blank Slotcha |
+| Spinning for Slots | 1 | 10,000 pies; unlock Slotcha |
 | Infinite Energy Glitch | 1 | 10,000 rotations; unlock Manual/Automatic |
 
 Small fractional formula prices (<10^6) are floored. Larger fractional formula prices retain arithmetic precision, unless their formula explicitly includes floor (individual prices do). Lucky price uses the equivalent 10^x / 3^(x-1) for x≥1 to avoid a repeating-third approximation changing exact small integer prices; x=0 costs 3.
@@ -221,10 +221,18 @@ Schema 9 preserves existing progress and assigns quality/purity 1 and Hide Maxed
 - Type weights: Pies 5, Rotations 1, Addition 3, Multiplier 2. P(type) = weight / 11. Weighted sector [start,end) = [360×priorWeight/totalWeight, 360×cumulativeWeight/totalWeight). Select from one uniform continuous angle; three full clockwise turns plus landing correction, with geometry checked against the selected sector. Slotcha travel does not earn rotations.
 - Available quality and purity maxima are independently 5. For maximum N, entry i=1..N has weight 2^(N−i), so P(i)=2^(N−i)/(2^N−1). At N=5 weights are 16/8/4/2/1; the highest has weight 1. Separate copied tables permit later independent quality/purity upgrades; no such upgrades exist yet. Interpretation guard N≤20.
 - Uniform base tables (10 entries, each weight 1): Pies b=1+i; Rotations b=0.1+0.1i; Addition b=0.5+0.5i; Multiplier b=1.6+0.1i; i=0..9. Construct using Decimal, never accumulated native fractions. Each conditional P(base)=1/10. Rolls use independent random samples.
-- Four stages ×3000 ms =12000 ms total. Display phase =min(4,floor(acceptedElapsed/3000)); stage 0 type, 1 quality, 2 purity, 3 base; phase 4 awaits persisted grant. Reveal each field after its stage. Faster Wheels/reduced motion do not change these durations.
-- Testing acquisition price =explicit { free:true }. Intended cooldown=60000 ms after the accepted 12000-ms sequence; current frozen cooldown=0. Next allowed time is 0 in testing, otherwise acceptedStart+12000+cooldown. An active cooldown replaces the wheel with ceil((readyAt−wallNow)/1000) remaining seconds, formatted minutes:seconds.
+- New Slotcha interpretation 2: four stages ×(3000 ms spin +1000 ms landing hold) =16000 ms total. For t=max(0,acceptedElapsed), stage=min(3,floor(t/4000)), start=4000×stage, completed=min(4,floor((t+1000)/4000)); holding iff t−start≥3000. Reveal at each landing, hold the landed wheel for one second, then advance; final hold precedes the atomic grant. Retained interpretation 1 uses 0-ms holds/12000-ms total. Faster Wheels/reduced motion do not change accepted durations.
+- Testing acquisition price =explicit { free:true }. Intended cooldown=60000 ms after the accepted sequence; current frozen cooldown=0. Next allowed time is 0 in testing, otherwise acceptedStart+4×(stageMs+pauseMs)+cooldown (pauseMs=0 for interpretation 1). An active cooldown replaces the wheel with ceil((readyAt−wallNow)/1000) remaining seconds, formatted minutes:seconds.
 - Grant exactly one individually owned slot at Level 1/Tier 1, rolled quality/purity/baseValue, unequipped. Balance/lifetimes and Play spin counters are unchanged. Both accepted/granted states save atomically; accepted=settled+1 while pending.
 - Current owned slot baseValue replaces the old definition-only b source. Existing slots retain b=1/3/2/2 through explicit frozen schema-6..9 defaults; formulas and accepted Play format 5/6/7 are unchanged. Some new positive fractional bases make P_s floor to 0; such computed levels explicitly return {free:true}, never an implicit empty/missing price. Example b=0.1,q=p=1: current levels 1 and 2 cost 0; at level 3 the next costs 1 pie.
-- The local-only 100-result batch samples four values per slot (400 samples), grants all 100 or none, and leaves lifetime earnings, Play/Slotcha counters and cooldown unchanged. Requires existing inventory/ID space; no batch action ships in the production engine.
+- The local-only 100-result batch samples six values per slot (600 samples: four parameter draws, color and color-word choice), grants all 100 or none, and leaves lifetime earnings, Play/Slotcha counters and cooldown unchanged. Requires existing inventory/ID space; no batch action ships in the production engine.
 
 Sources: content/slotcha.ts, game/weightedWheel.ts, game/slotcha.ts, game/slotchaValidation.ts, runtime/controller.ts, ui/Slotcha.tsx. Object/state contract: [SLOTCHA.md](objects/SLOTCHA.md).
+
+### Slotcha appearance and naming (interpretation 2)
+
+After the four parameter draws, sample color with weights Red/Orange/Yellow/Green/Blue/Purple/Brown=10 each, Gray=4, White=1, Black=1 (total 76). P(color)=weight/76. Sample one of its five approved words uniformly with index=floor(5r), r∈[0,1). These cosmetic outcomes are frozen at acceptance; they add no fifth animation wheel.
+
+Name = rating adjective + optional base adjective + color word + type word + “Slot”, separated by single spaces. Rating index=ceil(sqrt(q×p))−1 in the owner’s ordered 20-word list, interpreting square thresholds as inclusive upper bounds: 1 Useless, 2..4 Garbage, 5..9 Terrible, …, 362..400 Perfect. Round b to three significant digits for naming only; use normalized mantissa digits without insignificant trailing zeros, take the last two (duplicate a sole digit), and let d=(digit1+digit2) mod 10. d=0/2/4/6/8 gives Silly/Sussy/Slimy/Stinky/Scary; odd d omits the word. Examples: 10 or 0.1 → digits 11 → Sussy; 1.235 → rounded 1.24 → digits 24 → Stinky; 2.5 → digits 25 → omit. No economic rounding occurs. Exact vocabulary and type labels are in objects/SLOTCHA.md and content/slotNames.ts; game/slotNames.ts owns assembly. Existing owned names/colors and interpretation-1 pending grants remain unchanged.
+
+Rating filters compare both selected values using the shared Exactly (=), At Least (≥), or At Most (≤) condition; Any imposes no constraint. Dropdown domain is the sorted unique owned ratings in that item category, independent of other filters. No reward or saved amount uses these comparisons.

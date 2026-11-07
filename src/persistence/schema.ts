@@ -1,3 +1,4 @@
+import { previousUsedCapacity } from './capacityMigration'
 import { validateSlotcha } from '../game/slotchaValidation'
 import { validItemRating } from '../game/itemMath'
 import { UPGRADE } from '../content/upgradeIds'
@@ -28,10 +29,12 @@ export function validateUpgrades(value: unknown): asserts value is GlobalUpgrade
   requireCheck(record(value) && Object.keys(value).length === UPGRADES.length && UPGRADES.every(u => integer(value[u.id]) && Number(value[u.id]) <= u.maxLevel), 'UPGRADE_SCHEMA', 'Invalid global upgrade levels.')
   requireCheck(UPGRADES.every(u => !u.requires || value[u.id] === 0 || Number(value[u.requires]) > 0), 'UPGRADE_PREREQUISITE', 'A support upgrade is missing its prerequisite.')
 }
-export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current): GameState {
+export const validateSave=(raw:unknown,expectedRules=RULES_POLICY.current):GameState=>validateState(raw,expectedRules,usedCapacity)
+export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,previousUsedCapacity)
+function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 10) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 10, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 11) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 11, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
@@ -86,7 +89,7 @@ export function validateSave(raw: unknown, expectedRules = RULES_POLICY.current)
   for (const wheel of state.wheels) {
     const frame = wheelDefinition(wheel)
     requireCheck(wheel.slots.every(id => id === null || frame.compatibleTypes.includes(slotType(getSlot(state, id)))), 'SLOT_COMPATIBILITY', 'A slot does not fit its wheel.')
-    requireCheck(usedCapacity(state, wheel) <= frame.maxCapacity, 'WHEEL_CAPACITY', 'A wheel exceeds its capacity.')
+    requireCheck(capacityAt(state, wheel) <= frame.maxCapacity, 'WHEEL_CAPACITY', 'A wheel exceeds its capacity.')
     let validLevel = false
     try { validLevel = wheel.lastUpgradeCost === expectedWheelPayment(wheel) && decimal(wheel.lastUpgradeCost).lte(state.lifetimeRotations) } catch { /* bounded numeric range */ }
     requireCheck(validLevel, 'WHEEL_LEVEL_COST', 'A purchased wheel level disagrees with its cost or lifetime rotations. This local inconsistency does not prove cheating.')

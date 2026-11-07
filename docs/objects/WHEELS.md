@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 10 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 11 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -75,3 +75,7 @@ Inventory and Build use the same square preview with Q top-right/P bottom-right 
 Quality/purity and definition baseValue do not currently change after acquisition. A future feature that changes either after purchased levels must preserve the last purchase’s pricing inputs or add an explicit payment interpretation/transition, so consistency checks cannot misclassify a legitimate old payment. The present formula update retains wheel-1/2 specifically for this reason.
 
 Slotcha wheels are transient weighted parameter selectors, not owned/loadout WheelInstances. They grant slots only here, earn no travel rotations/criticals, and change no frame budgets/level prices/scaling. Rolled rotation Resource slots fit compatible resource frames subject to capacity; slot capacity uses the owned baseValue.
+
+Build uses equal-width list/workbench columns on wide content, retaining stacked compact layouts. Shared filters use owned-wheel Q/P values and Exactly/At Least/At Most comparisons. Frames have no intrinsic subtype: a selected subtype matches any currently mounted slot of that subtype, including inactive wheels; an empty wheel matches only All Subtypes. Changing type resets subtype. Clear Notifications clears both Build or Inventory source groups for that screen only.
+
+Schema 11 applies the owner-approved consumed-capacity transition to old supported saves: validate the old complete build first, keep fitting slots in position order, and return overflow to inventory without changing owned stats or loadout wheel identities. Empty positions remain legal. Current frame budgets, maxSlots, wheel production/price formulas and accepted Play inputs are unchanged.

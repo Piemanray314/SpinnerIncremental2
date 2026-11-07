@@ -3,7 +3,7 @@ import { amount, decimal } from '../game/numbers'
 import type { SlotchaKind, WeightedEntry } from '../game/slotchaTypes'
 
 // Owner-approved testing mode. The intended 60-second cooldown is disabled.
-export const SLOTCHA = Object.freeze({ stageMs: 3000 as const, cooldownMs: 0, intendedCooldownMs: 60000, price: Object.freeze({ free: true as const }), qualityMaximum: 5, purityMaximum: 5 })
+export const SLOTCHA = Object.freeze({ stageMs: 3000 as const, pauseMs: 1000 as const, cooldownMs: 0, intendedCooldownMs: 60000, price: Object.freeze({ free: true as const }), qualityMaximum: 5, purityMaximum: 5 })
 export const SLOTCHA_DEFINITIONS: Readonly<Record<SlotchaKind, string>> = { pies: 'pie1', rotations: 'rotation', addition: 'add2', multiplier: 'times2' }
 export const SLOTCHA_TYPES: readonly WeightedEntry<SlotchaKind>[] = Object.freeze([
   { value: 'pies', weight: 5 }, { value: 'rotations', weight: 1 }, { value: 'addition', weight: 3 }, { value: 'multiplier', weight: 2 },

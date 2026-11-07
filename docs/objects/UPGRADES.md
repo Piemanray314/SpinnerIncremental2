@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 10 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 11 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 

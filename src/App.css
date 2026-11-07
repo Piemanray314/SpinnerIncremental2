@@ -442,3 +442,14 @@ nav button[aria-current]::after { opacity: 0; }
 @media (max-height: 620px) and (min-width: 1001px) { .slotcha-machine h2 { font-size: 22px; } .slotcha-purchase { font-size: 19px; padding: 7px; } .slotcha-details dl > div { padding: 5px; } }
 
 @media (max-height: 620px) and (min-width: 1001px) { .slotcha-layout { grid-template-rows: minmax(0,1fr); } .slotcha-details dt { font-size: 16px; } .slotcha-details dd { font-size: 24px; } .slotcha-details p { margin: 7px 0; } .slotcha-status { min-height: 0; font-size: 16px; } }
+
+/* Item filters: sort row, then six filters in three columns/two rows. */
+.list-tools { display:flex; flex-direction:column; }
+.list-sort { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.list-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.item-rating-filter { display:flex; align-items:center; justify-content:space-between; min-width:0; gap:4px; font-size:13px; }
+.item-rating-filter select { min-width:0; max-width:55%; padding:4px; background:var(--surface); color:var(--stroke); border:2px solid var(--stroke); }
+.clear-notifications { margin-left:auto; font-size:15px; padding:8px 10px; }
+.build-screen .build-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container build (max-width:580px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:720px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } .list-filters button { font-size:12px; } .item-rating-filter {font-size:12px;} }

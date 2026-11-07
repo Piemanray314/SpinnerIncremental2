@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 10 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 11 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -33,8 +33,8 @@ currency is currently pies or rotations. Support target is main or an explicit s
 | --- | --- | --- |
 | id | string / allocated sN | Stable unique owned identity; hidden from ordinary player labels. |
 | definitionId | known definition ID | Resolves immutable effect/content. |
-| name | string / definition name | Owned display name; duplicates allowed. Future random naming is not implemented. |
-| color | SlotColor / definition default | Saved owned cosmetic identity, independent of effect/definition. Palette: warm muted Red, Orange, Yellow, Green, Blue, Purple, White, Gray, Black, Brown. No random color rolls yet; white/black are softened. |
+| name | string / definition name | Owned display name; duplicates allowed. New Slotcha interpretation-2 rolls use the approved rating/base/color/type name; earlier names remain unchanged. |
+| color | SlotColor / definition default | Saved owned cosmetic identity, independent of effect/definition. Palette: (light for all) Red, Orange, Yellow, Green, Blue, Purple, White, Gray, Black, Brown. New Slotcha rolls sample the approved weighted palette after parameter selection; earlier owned colors remain unchanged. White/black are softened. |
 | level | safe integer / 1 | Cumulative level from 1 through tier × 100. |
 | tier | safe integer / 1 | Controls max level and permitted slot prestiges. Tier acquisition remains undefined. |
 | baseValue | positive canonical Amount / definition base | Owned b, authoritative for production/level price/capacity; Slotcha rolls it independently. |
@@ -62,7 +62,7 @@ Accepted pending landing snapshots retain copied slot identity/name/level/tier, 
 
 Amounts use canonical decimal strings in memory and normalized mantissa/exponent pairs on disk. No production player save import/export or normal-game debug grants. Owner-only Git-ignored local transfers use the same canonical contracts; see SAVE_COMPATIBILITY.md.
 
-Encoding 1 selects every declared slot field explicitly: i=id, d=definitionId, n=name, l=level, t=tier, c=color, q=quality, p=purity, b=baseValue Amount tuple. There are no owned-slot Amount fields today. Unknown extras, including a non-economic value field, are discarded without currency conversion. Future real fields require a codec/contract/version update. Pending Amounts use canonical tuples; no recursive calculation trees or completed history are persisted. See SAVE_SCHEMA.md for tuple fields and SAVE_COMPATIBILITY.md for preserved schema-6/7/8 inputs, deterministic older colors, and global refund scope. The owner-approved reset boundary remains discarded schemas 1–5 only; current progress is not reset.
+Encoding 1 selects every declared slot field explicitly: i=id, d=definitionId, n=name, l=level, t=tier, c=color, q=quality, p=purity, b=baseValue Amount tuple. baseValue is an explicitly encoded owned-slot Amount. Unknown extras, including a non-economic value field, are discarded without currency conversion. Future real fields require a codec/contract/version update. Pending Amounts use canonical tuples; no recursive calculation trees or completed history are persisted. See SAVE_SCHEMA.md for tuple fields and SAVE_COMPATIBILITY.md for preserved schema-6/7/8 inputs, deterministic older colors, and global refund scope. The owner-approved reset boundary remains discarded schemas 1–5 only; current progress is not reset.
 
 Slot effect text is a one-way view from [presentation/calculations.ts](../../src/presentation/calculations.ts), with currency names/units and exact-value titles supplied through the [Formatting Contract](../FORMATTING.md). Play sector labels round values ≥100 to whole numbers in the selected notation; editor/inventory effects retain detail, and SVG titles remain exact. Compact explanations aggregate eligible factors and flat subtotals without rewriting accepted traces. Individual values, level effects, capacity, affordability, and serialization remain unchanged; no formatted string is an object parameter or economic input.
 
@@ -72,6 +72,10 @@ Inventory presents Buy 1 / Buy Max as two equal-height columns. Each displays it
 
 Derived capacity uses base/type/quality/purity (minimum 1), never current level; formulas and log10/fallback domains are in FORMULAS.md. Out-of-range owned/frozen ratings are local inconsistencies (ITEM_QUALITY_PURITY), not proof of cheating. Schema 9 adds q/p=1 to preserved progress and freezes them in new format-7 pending landings. Old pending formats keep their original interpretation.
 
-Inventory and Build share a square thumbnail: tier bottom-left, Q top-right, P bottom-right, with full-name tooltips and exact-rating filters (Any or 1..20). Multiplier text includes items. Inventory’s fixed bottom-right Equip/Equipped button navigates to Build without changing ownership; mounted slots focus their wheel/position even if inactive. Build stays locked until Another one?. Navigation mounts unfiltered lists and reveals the selected source; manual filters remain available.
+Inventory and Build share a square thumbnail: tier bottom-left, Q top-right, P bottom-right, with full-name tooltips and owned-only rating dropdowns (Any plus sorted values currently owned). Multiplier text includes items. Inventory’s fixed bottom-right Equip/Equipped button navigates to Build without changing ownership; mounted slots focus their wheel/position even if inactive. Build stays locked until Another one?. Navigation mounts unfiltered lists and reveals the selected source; manual filters remain available.
 
 Slotcha rolls Pies/Rotations/Addition/Multiplier slots with independent quality/purity and positive owned baseValue; see SLOTCHA.md. Definitions supply type/target/default name/color, while slotEffect overlays only the owned base. Starting slots retain old bases through a preserving schema-10 transition. Accepted Play traces already freeze their copied effect base, so interpretation 7 is unchanged. Fractional bases can produce explicitly Free floored ordinary levels. Rotation Resource rewards stay separate from physical travel within the same calculation tree.
+
+The shared Inventory/Build filter area has Sort/Direction above a 3-column ×2-row grid: availability/type/subtype, then quality/purity/condition. Resource subtypes are Pies/Rotations; Support subtypes are Addition/Multiplier. Exactly, At Least and At Most apply to both ratings. Changing parent type resets subtype. Color chips remain separate. Clear Notifications at the heading clears both slot/wheel source groups for this screen, preserves the other screen and Slotcha sources, works while dots are hidden, and can run during an accepted Play spin.
+
+Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings. With owner approval, old supported saves are validated under their original capacity rule, then positions are scanned in order: keep each fitting slot, replace overflow references with null and append those IDs to inventory. Every owned parameter, accepted outcome and balance is retained. Current schema-11 over-capacity data is rejected, not silently repaired. See SAVE_COMPATIBILITY.md.

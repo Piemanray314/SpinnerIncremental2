@@ -1,4 +1,5 @@
-import { acceptSlotcha, settleSlotcha, SLOTCHA_DURATION } from '../game/slotcha'
+import { slotchaDuration } from '../game/slotchaTiming'
+import { acceptSlotcha, settleSlotcha } from '../game/slotcha'
 import { UPGRADE } from '../content/upgradeIds'
 import { acceptSpin, freshState, settleSpin, transact } from '../game/engine'
 import type { Action, GameState } from '../game/types'
@@ -42,7 +43,7 @@ export class GameController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
   getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
-  getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(SLOTCHA_DURATION, this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
+  getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(slotchaDuration(this.view.state.slotcha.pending), this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
   private publish(update: Partial<View>) {
     this.view = { ...this.view, ...update }
     for (const listener of this.listeners) listener()
@@ -70,7 +71,7 @@ export class GameController {
       this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
       this.anchor = this.clock.mono()
       this.slotchaAnchor = this.clock.mono()
-      this.slotchaResumed = state.slotcha.pending ? Math.min(SLOTCHA_DURATION, Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
+      this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
       this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
@@ -119,7 +120,7 @@ export class GameController {
   async tick() {
     if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
-    if (this.view.state.slotcha.pending && this.getSlotchaElapsed() >= SLOTCHA_DURATION) {
+    if (this.view.state.slotcha.pending && this.getSlotchaElapsed() >= slotchaDuration(this.view.state.slotcha.pending)) {
       this.running = true
       let phase: FailureContext = 'calculation'
       try {

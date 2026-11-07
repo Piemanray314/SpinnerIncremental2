@@ -4,7 +4,9 @@ import { useItemReveal } from './useItemReveal'
 import { activeWheels, usedCapacity, wheelDefinition } from '../game/entities'
 import type { GameState, ItemType } from '../game/types'
 import { ItemThumbnail } from './ItemThumbnail'
-import { ItemAttributeFilters } from './ItemAttributeFilters'
+import { ratingMatches, ownedRatings, wheelHasSubtype } from './itemFilters'
+import type { RatingCondition, SlotSubtype } from './itemFilters'
+import { ItemAttributeFilters, SubtypeFilter } from './ItemAttributeFilters'
 import { unread } from '../game/notifications'
 import { NewBadge } from './NewBadge'
 
@@ -14,14 +16,17 @@ export function WheelList({ state, selectedId, onSelect, compact = false, notifi
   const list = useItemReveal(revealId)
   const [type, setType] = useState<(typeof types)[number]>('All Types'), [placement, setPlacement] = useState('All Owned')
   const [sort, setSort] = useState<'Name' | 'Capacity' | 'Level'>('Name'), [descending, setDescending] = useState(false)
-  const [quality, setQuality] = useState<number | null>(null), [purity, setPurity] = useState<number | null>(null)
+  const [qualityChoice,setQuality]=useState<number|null>(null),[purityChoice,setPurity]=useState<number|null>(null)
+  const [condition,setCondition]=useState<RatingCondition>('Exactly'),[subtype,setSubtype]=useState<SlotSubtype|null>(null)
+  const qualities=ownedRatings(state.wheels,'quality'),purities=ownedRatings(state.wheels,'purity')
+  const quality=qualityChoice!==null&&qualities.includes(qualityChoice)?qualityChoice:null,purity=purityChoice!==null&&purities.includes(purityChoice)?purityChoice:null
   const active = new Set(activeWheels(state).map(w => w.id))
-  const wheels = state.wheels.filter(w => (type === 'All Types' || wheelDefinition(w).type === type) && (quality === null || w.quality === quality) && (purity === null || w.purity === purity) && (placement === 'All Owned' || (placement === 'Available' ? !active.has(w.id) : active.has(w.id)))).sort((a, b) => {
+  const wheels = state.wheels.filter(w => (type === 'All Types' || wheelDefinition(w).type === type) && ratingMatches(w.quality,quality,condition) && ratingMatches(w.purity,purity,condition) && (subtype===null || wheelHasSubtype(state,w,subtype)) && (placement === 'All Owned' || (placement === 'Available' ? !active.has(w.id) : active.has(w.id)))).sort((a, b) => {
     const comparison = sort === 'Name' ? a.name.localeCompare(b.name) : sort === 'Level' ? a.level - b.level : wheelDefinition(a).maxCapacity - wheelDefinition(b).maxCapacity
     return descending ? -comparison : comparison
   })
   return <div className={'inventory-browser ' + (compact ? 'compact-browser' : '')}>
-    <div className="list-tools"><button onClick={() => setSort(sort === 'Name' ? 'Capacity' : sort === 'Capacity' ? 'Level' : 'Name')}>☷ Sort: {sort}</button><button aria-label="Toggle Sort Direction" onClick={() => setDescending(!descending)}>{descending ? '↓ Descending' : '↑ Ascending'}</button><button onClick={() => setPlacement(placement === 'All Owned' ? 'Available' : placement === 'Available' ? 'Equipped' : 'All Owned')}>▽ {placement}</button><button onClick={() => setType(types[(types.indexOf(type) + 1) % types.length])}>{type}</button><ItemAttributeFilters quality={quality} purity={purity} setQuality={setQuality} setPurity={setPurity} /></div>
+    <div className="list-tools"><div className="list-sort"><button onClick={() => setSort(sort === 'Name' ? 'Capacity' : sort === 'Capacity' ? 'Level' : 'Name')}>☷ Sort: {sort}</button><button aria-label="Toggle Sort Direction" onClick={() => setDescending(!descending)}>{descending ? '↓ Descending' : '↑ Ascending'}</button></div><div className="list-filters"><button onClick={() => setPlacement(placement === 'All Owned' ? 'Available' : placement === 'Available' ? 'Equipped' : 'All Owned')}>▽ {placement}</button><button onClick={() => {setType(types[(types.indexOf(type) + 1) % types.length]);setSubtype(null)}}>{type}</button><SubtypeFilter type={type} value={subtype} change={setSubtype} /><ItemAttributeFilters quality={quality} purity={purity} qualities={qualities} purities={purities} condition={condition} setCondition={setCondition} setQuality={setQuality} setPurity={setPurity} /></div></div>
     <div ref={list} className="item-list" aria-label={compact ? 'Build wheel inventory' : 'Owned wheels'}>
       {!wheels.length && <p className="empty-list">No matching wheels.</p>}
       {wheels.map(w => {

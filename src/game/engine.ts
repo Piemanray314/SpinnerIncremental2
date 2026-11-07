@@ -4,7 +4,7 @@ import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
 import { RULES_POLICY } from '../content/revisions'
 import { freshSpending, recordUpgradeSpending } from './spending'
 import { isNumberFormat } from '../content/numberFormats'
-import { freshNotifications, notifyOwned, NOTIFICATION_GROUPS } from './notifications'
+import { freshNotifications, notifyOwned, NOTIFICATION_GROUPS, notificationGroupsFor } from './notifications'
 import { STARTER, SUPPORT_GRANTS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
 import { freshUpgrades, UPGRADES } from '../content/upgrades'
@@ -21,7 +21,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(): GameState {
   return {
-    version: 10, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 11, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', lifetimePies: '0', lifetimeRotations: '0',
     slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
@@ -66,6 +66,10 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     wheels: state.wheels.map(w => ({ ...w, angle: spin.landings.find(l => l.wheelId === w.id)?.to ?? w.angle })) }
 }
 export function transact(state: GameState, action: Action): GameState {
+  if(action.type==='clear-notifications'){
+    if(action.context!=='Inventory'&&action.context!=='Build')throw new RuleRejection('Unknown notification context.')
+    return {...state,revision:state.revision+1,notifications:{...state.notifications,...Object.fromEntries(notificationGroupsFor(action.context).map(group=>[group,[]]))}}
+  }
   if (action.type === 'hide-maxed') return { ...state, revision: state.revision + 1, hideMaxed: action.enabled }
   if (action.type === 'number-format') {
     if (!isNumberFormat(action.mode)) throw new RuleRejection('Choose a supported number display.')
