@@ -61,7 +61,7 @@ function GameScreen() {
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
       {view.mode === 'recovery' && <article className="item-detail recovery-card"><h2>Local save needs attention</h2><p>Your existing save has been preserved. {view.canRecover ? 'Restore the last good recovery point to continue. It may be one action behind.' : 'No valid recovery point was found. Progress has not been reset.'}</p>{view.canRecover && <button disabled={view.busy} onClick={() => void game.recover()}>Restore Last Good Save</button>}</article>}
       {state && <>
-        {screen === 'Play' && <section className={'play-screen' + (wheels.length === 1 ? ' solo-play' : '')}>
+        {screen === 'Play' && <section className={'play-screen' + (wheels.length === 1 ? ' solo-play' : wheels.length > 4 ? ' two-support-columns' : '')}>
           <div className="overall-result" aria-live="polite" aria-busy={!!state.pending}><strong title={formatCurrency(state.last?.pies.value ?? '0', 'pies', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.pies.value ?? '0', 'pies', { nameCase: 'title' })}</strong><span title={formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { nameCase: 'title' })}</span></div>
           <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
           <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}</div></div>
