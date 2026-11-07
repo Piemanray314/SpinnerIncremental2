@@ -1,0 +1,41 @@
+import { LEADERBOARD_CURRENCIES, LEADERBOARD_LIMIT, LEADERBOARD_REFRESH_MS } from '../../src/services/leaderboardTypes'
+import type { LeaderboardCurrency, LeaderboardSnapshot, LeaderboardTotals } from '../../src/services/leaderboardTypes'
+import { decodeLeaderboard, decodeLeaderboardTotals, encodeLeaderboard } from '../../src/services/leaderboardCodec'
+import type { StoredLeaderboardSnapshot } from '../../src/services/leaderboardCodec'
+import { encodeAmount } from '../../src/persistence/amountCodec'
+import { profile } from './auth'
+import { CloudError, json, readJson } from './http'
+import type { CloudDatabase, CloudEnv } from './types'
+interface Row {playerId:number;name:string;avatarUrl:string;mantissa:string;exponent:number}
+// Per-binding/isolate cache: other isolates may retain their preceding snapshot
+// for at most one minute. A successful local submission invalidates this cache.
+const cache=new WeakMap<CloudDatabase,{until:number;snapshot:StoredLeaderboardSnapshot}>()
+export async function leaderboardSnapshot(env:CloudEnv,now:number):Promise<StoredLeaderboardSnapshot> {
+  const db=env.SPINNER_DB!,hit=cache.get(db)
+  if(hit&&now>=hit.snapshot.generatedAt&&now<hit.until)return hit.snapshot
+  const boards=Object.fromEntries(await Promise.all(LEADERBOARD_CURRENCIES.map(async currency=>{
+    // Currency is from the closed registry, never interpolated request input.
+    const m=currency+'_m',e=currency+'_e'
+    const rows=await db.prepare('SELECT p.player_id AS playerId,p.name AS name,p.avatar_url AS avatarUrl,s.'+m+' AS mantissa,s.'+e+' AS exponent FROM leaderboard_stats s JOIN player_profiles p ON p.player_id=s.player_id WHERE p.discord_id IS NOT NULL AND p.name IS NOT NULL AND p.avatar_url IS NOT NULL ORDER BY (s.'+m+" <> '0') DESC,s."+e+' DESC,s.'+m+' COLLATE BINARY DESC,s.player_id ASC LIMIT ?1').bind(LEADERBOARD_LIMIT).all<Row>()
+    return [currency,rows.results.map(row=>({playerId:row.playerId,name:row.name,avatarUrl:row.avatarUrl,total:[row.mantissa,row.exponent]}))]
+  })))
+  const snapshot=encodeLeaderboard(decodeLeaderboard({version:1,generatedAt:now,boards}))
+  cache.set(db,{until:now+LEADERBOARD_REFRESH_MS,snapshot})
+  return snapshot
+}
+export async function submitLeaderboard(request:Request,env:CloudEnv,account:string,now:number):Promise<Response> {
+  const raw=await readJson(request,2048)
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new CloudError('input',400,'Invalid leaderboard report.')
+  const input=raw as Record<string,unknown>
+  if(input.accountId!==account)throw new CloudError('account_changed',409,'The signed-in account changed. Refresh account status.')
+  if(input.version!==1||Object.keys(input).some(k=>!['version','accountId','totals'].includes(k)))throw new CloudError('input',422,'This leaderboard report is not supported.')
+  let totals:LeaderboardTotals
+  try {totals=decodeLeaderboardTotals(input.totals)}catch{throw new CloudError('invalid_stats',422,'Leaderboard totals could not be validated. Your previous report is unchanged.')}
+  const player=await profile(env,account),values=LEADERBOARD_CURRENCIES.flatMap(c=>encodeAmount(totals[c]))
+  const updated=await env.SPINNER_DB!.prepare('INSERT INTO leaderboard_stats(player_id,pies_m,pies_e,rotations_m,rotations_e,scraps_m,scraps_e,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(player_id) DO UPDATE SET pies_m=excluded.pies_m,pies_e=excluded.pies_e,rotations_m=excluded.rotations_m,rotations_e=excluded.rotations_e,scraps_m=excluded.scraps_m,scraps_e=excluded.scraps_e,updated_at=excluded.updated_at WHERE leaderboard_stats.updated_at<=?9 RETURNING updated_at').bind(player.player_id,...values,now,now-LEADERBOARD_REFRESH_MS).first<{updated_at:number}>()
+  if(!updated){const existing=await env.SPINNER_DB!.prepare('SELECT updated_at FROM leaderboard_stats WHERE player_id=?1').bind(player.player_id).first<{updated_at:number}>();throw new CloudError('leaderboard_cooldown',429,'Wait a minute before refreshing your leaderboard stats.',(existing?.updated_at??now)+LEADERBOARD_REFRESH_MS)}
+  cache.delete(env.SPINNER_DB!)
+  return json({snapshot:await leaderboardSnapshot(env,now),nextAllowedAt:now+LEADERBOARD_REFRESH_MS})
+}
+// Kept as named exports for a small, explicit API contract.
+export type { LeaderboardCurrency, LeaderboardSnapshot }

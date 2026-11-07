@@ -2,6 +2,14 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 7, 2026.
 
+## Lifetime Leaderboards
+
+- Added a minimal yellow Leaderboards screen unlocked by Spinning for Slots: independent top-100 lifetime Pie/Rotation/Scrap lists, exact descending amount order with increasing Player ID for ties, current game names and canonical avatars. Signed-out viewing is supported. The new glossary section is Slotcha-gated and TBA; owner copy is preserved.
+- Discord reports publish initially and every 15 loaded minutes; manual Refresh also submits. Only the controlling active runtime submits; signed-out/standby viewing is read-only. One-minute server submission gating includes the owner and stays independent of the one-hour Cloud Save/Load cooldown. Public list/cache and UI cooldown survive navigation/reload; remaining server wait is retained.
+- Additive D1 migration 0003 stores separate canonical reported totals; no gameplay save/schema/economy/profile/reset changes. Exact BINARY-mantissa/exponent sorting avoids native-number precision loss. Latest reports can decrease after restore/reset. These are client-reported values, not proof of earned progress.
+- Verification: 83 relevant tests (including 16 new D1/ranking/lifecycle/UI cases), strict app/tests/private checks, lint and frontend/Worker builds. Isolated Chromium with real SQLite handlers verified initial/manual stats (two accepted reports containing the exact lifetime tuples), three columns/huge values, cooldown/reload, sign-out/public viewing, keyboard Refresh, 1680×900 and 390×844 without horizontal overflow, and no console errors/warnings. Automatic timing uses controlled-clock tests rather than waiting 15 real minutes. Native mobile/Firefox/Safari and real Discord consent were not repeated; no owner saves/accounts were modified.
+- Migration 0003 is applied to staging. Isolated leaderboard-only Worker version 174ee2a5-c862-49b5-ba06-ab3339dd350f is deployed: root/current JS/public list return 200, anonymous reports return 401, Cloud Save availability remains true, and hosted assets exclude private controls and the earlier local-only Slotcha preview. Initial lists are empty until signed-in players submit. The owner subsequently authorized production migration 0003, applied on November 7, 2026. Leaderboard changes are published on staging for [production PR #2](https://github.com/Piemanray314/SpinnerIncremental2/pull/2); prior local-only Slotcha/motion/glossary work stays separate. No production application deployment, merge or owner account/snapshot write was performed.
+
 ## Slotcha gift, Reroll and Claim (schema 16)
 
 - Preserved the owner's glossary copy and added only Unlock Gift / Reroll & Claim sections with Slotcha unlock conditions and TBA text. AGENTS.md now requires that policy for future glossary additions.

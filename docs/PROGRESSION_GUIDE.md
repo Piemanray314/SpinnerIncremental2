@@ -55,3 +55,5 @@ Upgrade card/title interaction dismisses that upgrade's green notice even when u
 Hide Quest Highlights suppresses green dots and the green New! quest announcement without discarding unread state. Each newly reached quest displays New! beside Quests; clicking it acknowledges the displayed step, persists through reload, and never hides the quest text. A later step announces New! again. Settings retains the owner-approved unlock after equipping the second granted support.
 
 The existing guide milestones beyond the corrected support steps remain sticky. During preserving migration, an old Step 7 without Multipliers! returns to Step 6; already completed later unlocks remain retained. New games buy Another one? then Multipliers!, then equip the multiplier support. Its extra empty positions do not affect unlock conditions.
+
+Leaderboards navigation unlocks with the existing Spinning for Slots purchase alongside Slotcha. This adds no quest step or dialogue and does not change saved guide-destination identities.

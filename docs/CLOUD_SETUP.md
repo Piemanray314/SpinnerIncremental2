@@ -99,3 +99,11 @@ Schema 14 is a preserving gameplay-payload transition from schema 13, not a D1 t
 
 
 The schema-15/format-9 wheel touch-up revision requires matching frontend/server save validation. It adds no D1 migration, bindings, OAuth setting or account reset. Supported schema-13/14 payloads transition without resetting progress; older deployed validators refuse schema 15 safely.
+
+## Lifetime leaderboards (migration 0003)
+
+Migration 0003_leaderboard_stats.sql adds only the independent reported-lifetime table and three exact-sort indexes. It does not update/delete cloud snapshots, player profiles, cooldowns, sessions or balances. Existing accounts enter the lists after their first stats submission; no old snapshot is guessed/backfilled. Apply and test it on staging with the existing staging configuration before deploying the matching Worker/frontend. The owner explicitly authorized and applied this additive migration to production on November 7, 2026; application deployment/merging remains owner-controlled. No new secrets, bindings or services are required.
+
+GET/POST /api/cloud/leaderboards uses the existing API-first Worker route. GET exposes only public ranked game names, Player IDs, canonical CDN avatars and lifetime totals. POST derives identity from Discord and checks same-origin CSRF plus canonical bounded input. Automatic reports/refresh run every 15 minutes while loaded, plus initial sign-in and manual Refresh; the server enforces one minute between reports independently of the hour-long Save/Load cooldown. See objects/LEADERBOARDS.md and FORMULAS.md. These are client-reported values, not server-proven gameplay.
+
+Leaderboard migration 0003 is applied on staging, and Worker 174ee2a5-c862-49b5-ba06-ab3339dd350f serves the new API/frontend. Public native D1-backed list reads and unauthorized-report rejection passed. Authenticated report/reload/sign-out checks used an isolated localhost SQLite fixture; no real owner profile or cloud snapshot was used for test writes. The owner subsequently authorized production migration 0003, applied successfully on November 7, 2026 to spinnerincremental-production (612480c5-d1d0-4325-8ada-29385c0515d7). No production application deployment, merge, profile or snapshot write was performed.
