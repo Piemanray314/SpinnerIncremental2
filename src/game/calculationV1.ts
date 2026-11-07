@@ -73,6 +73,7 @@ export function calculate(landings: Landing[]) {
   let globalMultiplier = leaf('1', 'Starting Global Multiplier', 'all', 'pies', 'factor', 'global', 'global.start')
   for (const landing of landings) {
     const c = landing.currency
+    if(c==='scraps')throw new ConfigurationError('EFFECT_UNSUPPORTED','Scraps is not supported by this spin interpretation.')
     switch (landing.operation) {
       case 'resource': case 'add': totals[c] = operation('add', [totals[c], landing.calculation], landing.wheelName + ': Add Resource', landing.wheelId, c, c, 'reward', 'reward.add'); break
       case 'multiply': totals[c] = operation('multiply', [totals[c], landing.calculation], landing.wheelName + ': Multiply Resource', landing.wheelId, c, c, 'reward', 'reward.multiply'); break

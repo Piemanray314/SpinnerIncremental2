@@ -60,7 +60,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(11); expect(state.revision).toBe(v8.pending.revision + 3)
+    expect(state.version).toBe(12); expect(state.revision).toBe(v8.pending.revision + 4)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)
@@ -180,7 +180,7 @@ describe('atomic rating/preference checkpoint migration and local diagnostics', 
     const malformed = encodeSave(freshState()); malformed.slots[0].q = 21
     await records(factory, store => { store.put(malformed, 'current'); store.put(v8.pending, 'backup') })
     try {
-      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 11 } })
+      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 12 } })
       expect(await record(factory, 'current')).toEqual(malformed)
       expect(await record(factory, 'integrity-diagnostic')).toEqual({ checkId: 'ITEM_QUALITY_PURITY', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
       await repository.recover()

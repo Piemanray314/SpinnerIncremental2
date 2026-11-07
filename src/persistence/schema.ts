@@ -1,3 +1,4 @@
+import { LIFETIME_KEYS } from '../game/currencies'
 import { previousUsedCapacity } from './capacityMigration'
 import { validateSlotcha } from '../game/slotchaValidation'
 import { validItemRating } from '../game/itemMath'
@@ -33,19 +34,20 @@ export const validateSave=(raw:unknown,expectedRules=RULES_POLICY.current):GameS
 export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,previousUsedCapacity)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 11) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 11, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 12) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 12, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
   for (const key of ['revision', 'nextSlot', 'accepted', 'settled'] as const) requireCheck(integer(raw[key]), 'SAVE_COUNTER', 'Invalid ' + key + '.')
-  for (const key of ['pies', 'rotations', 'lifetimePies', 'lifetimeRotations'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
+  for (const key of ['pies', 'rotations', 'scraps', 'lifetimePies', 'lifetimeRotations', 'lifetimeScraps'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
   requireCheck(typeof raw.hideMaxed === 'boolean' && typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
   requireCheck(isNumberFormat(raw.numberFormat), 'SAVE_SETTINGS', 'Invalid number display preference.')
   validateUpgrades(raw.upgrades)
   requireCheck(!raw.automatic || raw.upgrades[UPGRADE.infiniteEnergyGlitch] > 0, 'AUTOMATIC_UNLOCK', 'Automatic spinning is not unlocked.')
   requireCheck(record(raw.creditedRefunds) && Object.entries(raw.creditedRefunds).every(([c, v]) => CURRENCIES.some(id => id === c) && isAmount(v)), 'REFUND_ACCOUNTING', 'Invalid separately credited refunds.')
-  const funding = { pies: plus(raw.lifetimePies as string, raw.creditedRefunds.pies as string ?? '0'), rotations: plus(raw.lifetimeRotations as string, raw.creditedRefunds.rotations as string ?? '0') }
+  const refunds=raw.creditedRefunds
+  const funding = Object.fromEntries(CURRENCIES.map(c=>[c,plus(raw[LIFETIME_KEYS[c]] as string, refunds[c] as string ?? '0')])) as Record<(typeof CURRENCIES)[number],string>
   requireCheck(record(raw.upgradeSpending) && Object.keys(raw.upgradeSpending).length === UPGRADES.length, 'UPGRADE_SPENDING', 'Missing actual upgrade spending records.')
   for (const u of UPGRADES) {
     const paid = raw.upgradeSpending[u.id]
@@ -71,7 +73,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   const state = structuredClone(raw) as unknown as GameState
   requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')
   requireCheck(state.slots.length + Number(!!state.slotcha.pending) <= 256 && state.nextSlot + Number(!!state.slotcha.pending) <= 999999, 'SLOT_COUNT', 'Missing reserved slot capacity.')
-  requireCheck(decimal(state.pies).lte(funding.pies) && decimal(state.rotations).lte(funding.rotations), 'BALANCE_LIFETIME', 'Balances and earned/returned funding disagree.')
+  requireCheck(CURRENCIES.every(currency=>decimal(state[currency]).lte(funding[currency])), 'BALANCE_LIFETIME', 'Balances and earned/returned funding disagree.')
   requireCheck(unique(state.slots.map(s => s.id)), 'OWNERSHIP_DUPLICATE', 'Duplicate owned slot IDs.')
   requireCheck(unique(state.wheels.map(w => w.id)), 'WHEEL_IDENTITY', 'Duplicate owned wheel IDs.')
   requireCheck(state.nextSlot > Math.max(0, ...state.slots.map(s => Number(s.id.slice(1)))) && state.nextSlot <= 999999, 'SLOT_SEQUENCE', 'Invalid slot ID sequence.')

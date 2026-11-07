@@ -12,7 +12,7 @@ import { assertRewardEffect, effectType } from '../game/effects'
 import { assertNever, requireConfiguration as check } from '../game/errors'
 import { decimal, isAmount } from '../game/numbers'
 import { SLOT_COLORS } from './slotColors'
-import { CURRENCIES, UPGRADE_IDS } from '../game/types'
+import { SPIN_CURRENCIES as CURRENCIES, UPGRADE_IDS } from '../game/types'
 import type { SlotDefinition, WheelDefinition } from '../game/types'
 
 export interface Catalog {
@@ -25,6 +25,7 @@ export interface Catalog {
 export const CATALOG: Catalog = { slots: SLOT_DEFINITIONS, wheels: WHEEL_DEFINITIONS, upgrades: UPGRADES, starter: STARTER, grants: SUPPORT_GRANTS }
 const unique = (ids: readonly string[], context: string) => check(new Set(ids).size === ids.length, 'CATALOG_DUPLICATE', context + ': duplicate IDs.')
 const reference = (condition: unknown, context: string) => check(condition, 'CATALOG_REFERENCE', context + ': missing or incompatible reference.')
+const validCurrency=(value:string)=>CURRENCIES.some(c=>c===value)
 const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
 
 // Run once before loading gameplay, and directly in tests. Never runs per frame/tick.
@@ -44,8 +45,8 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
     effectType(slot.effect.type)
     assertRewardEffect(slot.effect.type)
     switch (slot.effect.type) {
-      case 'resource': reference(CURRENCIES.includes(slot.effect.currency), key + ' currency'); break
-      case 'add': case 'multiply': reference(slot.effect.target === 'main' || CURRENCIES.includes(slot.effect.target), key + ' target'); break
+      case 'resource': reference(validCurrency(slot.effect.currency), key + ' currency'); break
+      case 'add': case 'multiply': reference(slot.effect.target === 'main' || validCurrency(slot.effect.target), key + ' target'); break
       case 'modifier': assertRewardEffect(slot.effect.type); break
       default: assertNever(slot.effect, 'Catalog effect')
     }
@@ -59,7 +60,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
     check(isAmount(wheel.baseValue) && decimal(wheel.baseValue).gt(0), 'CATALOG_AMOUNT', key + ': invalid wheel base.')
     check(key === wheel.id && key.length > 0, 'CATALOG_ID', 'Wheel key must equal its ID.')
     check(Number.isSafeInteger(wheel.maxSlots) && wheel.maxSlots > 0 && nonnegative(wheel.maxCapacity), 'CATALOG_CAPACITY', key + ': invalid positions or capacity.')
-    reference(CURRENCIES.includes(wheel.defaultCurrency), key + ' default currency')
+    reference(validCurrency(wheel.defaultCurrency), key + ' default currency')
     check(['Resource', 'Support', 'Modifier'].includes(wheel.type) && wheel.compatibleTypes.length > 0 && wheel.compatibleTypes.every(t => ['Resource', 'Support', 'Modifier'].includes(t)) && wheel.roles.length > 0 && wheel.roles.every(r => r === 'main' || r === 'support'), 'CATALOG_COMPATIBILITY', key + ': invalid types or roles.')
   }
   reference(upgrades.length === UPGRADE_IDS.length && UPGRADE_IDS.every(id => upgrades.some(u => u.id === id)), 'Upgrade registration')

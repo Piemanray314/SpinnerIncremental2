@@ -6,7 +6,7 @@ import { CLOUD_COOLDOWN_MS } from '../server/cloud/saves'
 import { CLOUD_MAX_BYTES } from '../src/services/cloudTypes'
 import { acceptSlotcha, settleSlotcha } from '../src/game/slotcha'
 import { UPGRADE } from '../src/content/upgradeIds'
-import { freshState, acceptSpin, settleSpin } from '../src/game/engine'
+import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { encodeSave, decodeSave } from '../src/persistence/codec'
 import type { CloudDependencies, CloudEnv } from '../server/cloud/types'
 import type { CloudReceipt, CloudSession } from '../src/services/cloudTypes'
@@ -138,7 +138,7 @@ describe('Cloudflare D1 snapshot API', () => {
     try {
       expect((await f.call('save', { ...f.op(), snapshot: v8.pending })).status).toBe(200)
       const original = JSON.parse(String(f.row().payload))
-      expect(original.version).toBe(11)
+      expect(original.version).toBe(12)
       expect(decodeSave(original)).toEqual(decodeSave(v8.pending))
       expect(settleSpin(decodeSave(original), 99999).pies).toBe('40')
       f.advance(CLOUD_COOLDOWN_MS)
@@ -149,6 +149,17 @@ describe('Cloudflare D1 snapshot API', () => {
       const response = await f.call('load', f.op(2)); expect(response.status).toBe(200)
       expect(decodeSave((await response.json() as CloudReceipt).snapshot)).toEqual(state)
     } finally { f.close() }
+  })
+  it('round-trips exact Scraps and removed ownership through Cloud Save/Load',async()=>{
+    const f=await fixture()
+    try{
+      const state=transact(freshState(),{type:'scrap',kind:'slot',id:'s5'})
+      expect((await f.call('save',{...f.op(),snapshot:encodeSave(state)})).status).toBe(200)
+      f.advance(CLOUD_COOLDOWN_MS)
+      const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
+      const loaded=decodeSave((await response.json() as CloudReceipt).snapshot)
+      expect(loaded).toEqual(state);expect(loaded.scraps).toBe('1');expect(loaded.inventory).not.toContain('s5')
+    }finally{f.close()}
   })
   it('round-trips an accepted Slotcha sequence through D1 without rerolling, double grants or lifetime earnings', async () => {
     const f = await fixture()

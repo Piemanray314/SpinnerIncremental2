@@ -79,7 +79,7 @@ function GameScreen() {
     </main>
     <aside className="right-sidebar" aria-label="Player statistics">{state ? <>
       {orderedCurrencies().map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
-      {orderedCurrencies().map(currency => <CurrencyStat key={'lifetime-' + currency} value={{ pies: state.lifetimePies, rotations: state.lifetimeRotations }[currency]} currency={currency} lifetime />)}
+      {(['pies','rotations'] as const).map(currency => <CurrencyStat key={'lifetime-' + currency} value={{ pies: state.lifetimePies, rotations: state.lifetimeRotations }[currency]} currency={currency} lifetime />)}
       <div className="stat-line minor"><strong data-testid="completed-spins">{formatNumber(state.settled)}</strong> <span>Completed Spins</span></div>
     </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}<CloudPanel view={view} openSettings={() => setScreen('Settings')} /><LocalDevPanel view={view} /></aside>
   </div>

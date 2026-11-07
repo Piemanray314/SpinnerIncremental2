@@ -1,0 +1,35 @@
+import { activeWheels, getSlot, getWheel, slotCapacity, wheelDefinition } from './entities'
+import { amount, decimal, plus } from './numbers'
+import { NOTIFICATION_GROUPS } from './notifications'
+import { RuleRejection, assertNever } from './errors'
+import type { GameState } from './types'
+export type ScrapKind = 'slot' | 'wheel'
+export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
+  switch(kind){
+    case 'slot': return amount(slotCapacity(getSlot(state,id)))
+    case 'wheel': return amount(decimal(wheelDefinition(getWheel(state,id)).maxCapacity).div(2))
+    default: return assertNever(kind,'Scrap kind')
+  }
+}
+// Called on the engine's transaction clone. Mounted slots survive wheel disposal.
+export function scrapItem(next:GameState,kind:ScrapKind,id:string):void {
+  const earned=scrapValue(next,kind,id)
+  switch(kind){
+    case 'slot':
+      if(!next.inventory.includes(id))throw new RuleRejection('Unequip this slot before scrapping it.')
+      next.inventory=next.inventory.filter(value=>value!==id)
+      next.slots=next.slots.filter(slot=>slot.id!==id)
+      break
+    case 'wheel': {
+      if(activeWheels(next).some(wheel=>wheel.id===id))throw new RuleRejection('Unequip this wheel before scrapping it.')
+      const wheel=getWheel(next,id)
+      next.inventory.push(...wheel.slots.filter((slot):slot is string=>slot!==null))
+      next.wheels=next.wheels.filter(value=>value.id!==id)
+      break
+    }
+    default:return assertNever(kind,'Scrap kind')
+  }
+  for(const group of NOTIFICATION_GROUPS)if(group.endsWith(kind==='slot'?'Slots':'Wheels'))next.notifications[group]=next.notifications[group].filter(value=>value!==id)
+  next.scraps=plus(next.scraps,earned)
+  next.lifetimeScraps=plus(next.lifetimeScraps,earned)
+}

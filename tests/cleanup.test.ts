@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(11); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(12); expect(s.rulesRevision).toBe('rules-2')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -225,7 +225,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       expect((await repo.load()).kind).toBe('ready')
       expect(await read('pre-rules-migration')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(11)
+      expect((await read('backup') as { version: number }).version).toBe(12)
     } finally { repo.close(); db.close() }
   })
 })

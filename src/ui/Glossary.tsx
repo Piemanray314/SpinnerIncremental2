@@ -38,6 +38,7 @@ const entries: { id: string; name: string; icon: string; requires?: Unlock; sect
   { id: 'currencies', name: 'Currencies', icon: '#859ba5', sections: [
     section(currencyName('pies', undefined, 'title'), 'Earned from resource slots. Pays for individual slot levels, selected upgrades, and support unlocks.'),
     section(currencyName('rotations', undefined, 'title'), 'Earned from active wheels’ actual angular travel divided by 360, plus any rotation Resource slot results. Pays for wheel levels, slot prestige, and selected upgrades. Criticals do not scale travel-based rotations.'),
+    section(currencyName('scraps', undefined, 'title'), 'Scrap an unequipped slot for its capacity, or an inactive wheel for half its maximum capacity. Mounted slots return to inventory when their wheel is scrapped. Fractional scraps are retained.'),
     section('Display & Storage', 'Balances below one million show rounded whole numbers; larger values show three significant figures. Small nonzero fractions and values close to one retain enough precision to avoid a misleading zero or one. Balance titles and Exact Cost show unrounded values. Calculations keep 40 significant digits and saves use decimal mantissa/exponent pairs.'),
   ] },
   { id: 'calculations', name: 'Spin Calculations', icon: '#739db4', sections: [
