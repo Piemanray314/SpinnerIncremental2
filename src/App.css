@@ -545,6 +545,9 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 @media (max-width:720px) {
   .build-screen {height:auto;min-height:650px;}
   .build-screen .build-columns {grid-template-rows:auto auto;}
+  .build-screen .wheel-workbench {container-type:inline-size;min-height:560px;}
+  .build-screen .editor-wheel, .build-screen .wheel-stage {flex:0 0 auto;}
+  .build-screen .wheel-stage svg {height:auto;}
   .build-screen .compact-browser .slot-row {grid-template-columns:64px minmax(0,1fr);}
   .build-screen .compact-browser .slot-row .item-value {grid-column:2;align-items:flex-start;}
   .inventory-screen .collection-column {height:auto;min-height:0;}
