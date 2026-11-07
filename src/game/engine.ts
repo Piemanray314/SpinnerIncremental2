@@ -1,3 +1,4 @@
+import { grantSlotchaGift, slotchaReserved } from './slotchaGift'
 import { itemNameProblem } from './itemNames'
 import { comboInputs,comboOutcome,calculateWithCombos,freshCombo } from './combos'
 import { SPIN_RESULT_MODES } from './spinResults'
@@ -30,7 +31,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(startedAt=0): GameState {
   return {
-    version: 15, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 16, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => ({...createSlot(id, definitionId),scrapProtected:true})),
@@ -75,7 +76,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     rotations: plus(state.rotations, spin.rotations.value), lifetimeRotations: plus(state.lifetimeRotations, spin.rotations.value),
     wheels: state.wheels.map(w => {const l=spin.landings.find(l=>l.wheelId===w.id);return {...w,angle:l?.to??w.angle,combo:l?.combo?{color:l.combo.color,count:l.combo.count}:w.combo}}) })
 }
-export function transact(state: GameState, action: Action): GameState {
+export function transact(state: GameState, action: Action, random?: () => number): GameState {
   if(action.type==='spin-results'){
     if(!SPIN_RESULT_MODES.includes(action.mode))throw new RuleRejection('Choose a supported spin results mode.')
     return {...state,revision:state.revision+1,spinResultsMode:action.mode,showWheelResults:action.mode!=='never'}
@@ -132,7 +133,9 @@ export function transact(state: GameState, action: Action): GameState {
     pay(quote.costs, quote.free)
     return quote.to
   }
+  const giftRandom = () => { if (!random) throw new ConfigurationError('SLOTCHA_RANDOM', 'Gift generation requires injected randomness.'); return random() }
   switch (action.type) {
+    case 'claim-slotcha-gift': grantSlotchaGift(next, giftRandom); break
     case 'rename-item': {
       const problem=itemNameProblem(action.name)
       if(problem)throw new RuleRejection(problem)
@@ -171,9 +174,9 @@ export function transact(state: GameState, action: Action): GameState {
       next.upgrades[action.upgradeId] = buy(quote)
       next.guide.seenUpgrades={...next.guide.seenUpgrades,[action.upgradeId]:next.guide.step}
       recordUpgradeSpending(next, action.upgradeId, quote, beforePayment)
-      if (action.upgradeId === UPGRADE.spinningForSlots) next.notifications.slotcha = true
+      if (action.upgradeId === UPGRADE.spinningForSlots) { next.notifications.slotcha = true; grantSlotchaGift(next, giftRandom) }
       if (definition.grant) {
-        if (next.slots.length + Number(!!next.slotcha.pending) >= 256 || next.nextSlot + Number(!!next.slotcha.pending) >= 999999 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
+        if (next.slots.length + slotchaReserved(next) >= 256 || next.nextSlot + slotchaReserved(next) >= 999999 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
         const recipe = SUPPORT_GRANTS[definition.grant]
         if (next.wheels.some(w => w.id === recipe.wheelId)) throw new RuleRejection('This support wheel is already owned.')
         const slot = { ...createSlot('s' + next.nextSlot++, recipe.slotDefinitionId), scrapProtected:true }

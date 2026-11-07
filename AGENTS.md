@@ -27,6 +27,7 @@ Maintain docs/SAVE_SCHEMA.md whenever wire fields, amount tuples, enum codes, or
 - Preserve saved IDs, balances, lifetime totals, and pending outcomes. Schema/content changes require explicit compatibility/migration handling. Test older saves, retain malformed/incompatible originals, and never claim a failed write succeeded. No production player-facing import/export. The owner authorized Git-ignored local development tools only: keep their implementation, options, tests, and exported snapshots under .local-dev/. The tracked optional loader must resolve to a null panel in production and when local files are absent. Do not move save-transfer operations into the production engine or bypass canonical validation/locks.
 - Preserve owner-approved copy, layout, geometry, and assets. No unrequested redesign, invented branding, generated art, progression, or balance changes. Keep debug fixtures separate from normal saves/UI.
 - Follow existing code style; avoid formatting unrelated files. Prefer focused modules and minimal dependencies. Keep nonsecret docs and AGENTS.md tracked; never add credentials, saves, databases, node_modules, or dist.
+- Glossary copy belongs to the owner. When new content requires a glossary update, add the section and explicit unlock condition, but set its contents to exactly "TBA". Preserve owner-written text; do not fill in or rewrite glossary explanations.
 - Keep docs current with one clear owner per topic. README stays overview/commands; avoid duplicate instructions, per-feature diaries, and speculative feature catalogs.
 
 ## Verification and release
@@ -52,7 +53,9 @@ Maintain docs/objects/COMBOS.md when combo histories, targeting, reset rules, fr
 Keep the independent spaced local checkpoint chain coordinated with whole-save replacements: archive displaced history and rebase it atomically on repair/recovery/reset/import/Cloud Load. Never weaken the normal decoder to accept malformed frames; use an explicit narrow validated repair and preserve originals. Regression-test both support grants through encode/decode after frame-definition changes.
 
 
-Schema 14 → 15 preserves progress, initializes protected starter/grant metadata conservatively under the owner-approved rule, and adds Combo Rotations at zero/empty spending. Current spins use format 9; keep game/combosV1.ts and accepted formats 5..8 frozen. Do not recreate previously scrapped items or reinterpret accepted empty-critical/combo payouts.
+Schema 14 → 15 preserves progress, initializes protected starter/grant metadata conservatively under the owner-approved rule, and adds Combo Rotations at zero/empty spending. Current spins use format 10; keep game/combosV1.ts and accepted formats 5..9 frozen. Do not recreate previously scrapped items or reinterpret accepted empty-critical/combo payouts.
 
 
 New individual prices use clamped half-purity scaling under wheel-5; keep wheel-4 full-purity payment validation frozen. UI session filter/selection memory must not enter gameplay saves or change ownership; explicit Open/Equip may reset only filters that hide the target.
+
+Schema 15 → 16 preserves progress and accepted v1..3 automatic Slotcha grants; new v4 acquisitions persist an unclaimed offer. Only Claim allocates ownership/starts cooldown; rerolls replace the candidate and pay escalating Scraps once. Keep giftGranted atomic with the four introductory Slotcha items; decoding never samples randomness, and full existing inventories defer the gift. Preserve the pre-slotcha-choices-v16 raw checkpoint archive.

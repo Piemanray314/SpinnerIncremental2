@@ -258,3 +258,5 @@ Current multiplier correction: Play format 10 dispatches intrinsic multiplicatio
 
 
 Collection navigation uses a small typed session cache (ui/uiSession.ts) with independent Inventory/Build × Slots/Wheels filters, Inventory's per-kind item IDs and Build's workbench/list selections. Components unmount normally; hidden screens do not keep calculating expensive upgrade quotes. Each hook retains local React state and writes its session entry through the cache API, so selection changes are retained even when navigation happens in the same event. Nothing is stored in the economy/codec. Explicit item-focus request counters distinguish Open/Equip from ordinary tab returns; filters reset only when a new requested item is hidden. Build's Open target and warmer highlight share the same last-selection source.
+
+Owner glossary policy: when implementing new content, register necessary glossary sections and their explicit unlock conditions with contents exactly TBA. Preserve existing owner-written explanations. Slotcha schema-16 choices are pure transitions; runtime owns injected time/randomness, codec validates frozen attempts, and UI never grants candidates directly.

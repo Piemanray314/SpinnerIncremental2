@@ -14,7 +14,7 @@ export function SlotchaWheel({ roll, labels, stageStart, elapsed, reduced, color
   }, [roll, stageStart, elapsed, reduced])
   return <svg className="slotcha-wheel" viewBox="0 0 300 310" role="img" aria-label={labels.join(', ')}>
     <circle cx="150" cy="150" r="143" className="slotcha-rim" />
-    <g ref={rotating} style={{ transformOrigin: '150px 150px', transform: 'rotate(' + (reduced && stageStart >= 0 ? roll.to : roll.from) + 'deg)' }}>
+    <g ref={rotating} style={{ transformOrigin: '150px 150px', transform: 'rotate(' + (reduced || stageStart < 0 ? roll.to : roll.from) + 'deg)' }}>
       {sectors.map((sector,i) => {
         const start=point(sector.start,140), end=point(sector.end,140), center=(sector.start+sector.end)/2, label=point(center,103)
         const path='M150 150 L'+start.x+' '+start.y+' A140 140 0 '+(sector.end-sector.start>180?1:0)+' 1 '+end.x+' '+end.y+' Z'

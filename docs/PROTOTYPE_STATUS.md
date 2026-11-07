@@ -2,6 +2,15 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 7, 2026.
 
+## Slotcha gift, Reroll and Claim (schema 16)
+
+- Preserved the owner's glossary copy and added only Unlock Gift / Reroll & Claim sections with Slotcha unlock conditions and TBA text. AGENTS.md now requires that policy for future glossary additions.
+- Spinning for Slots grants four slots total: Pie base 2.5, Rotation 1.5, Addition 3 and Multiplier 1.8; all Level/Tier/Purity/Quality 1, unequipped, with weighted random colors and generated names. Purchase/grant/notifications/once-only metadata commit atomically. Existing owners receive the gift once without a reset; full inventories defer it with Claim Starter Slots.
+- New rolls persist an unclaimed result after all four stages. Reroll? costs 1/2/4/8/... Scraps per purchase, replaces only that candidate and rerolls type/quality/purity/base/color/name through the full animation. Claim grants once and begins the frozen cooldown (still 0 while testing). Normal rotation prices/counts, live rewards, global balances/formulas and prior protection are unchanged. Gift slots are ordinary scrappable acquisitions.
+- Schema 13/14/15 preserves into 16 with paired archival/rollback/newer-version guards. Accepted v1..3 Slotcha outcomes still auto-grant under their original interpretation; Play formats/rewards stay unchanged. Typed pending/offer codecs validate geometry, sequence, canonical payments and appearance. Cloud frontend/validator ship together; no SQL/profile changes.
+- Verification: 283 relevant tests, including 16 new choice/gift/migration/runtime cases, and automated D1 round trips for pending and unclaimed results. App/tests/private typechecks, lint, frontend and staging Worker builds are verified before publication. Isolated Chromium verified refresh-restored offer, 1-Scrap reroll and next 2-Scrap quote, Claim by Enter, one owned replacement, all four gift items, paid next roll and reset 1-Scrap quote. Controls fit 390×844 and 1680×900 bounds. No application console errors; the disposable fixture refused an already-used test origin, so verification moved to a fresh origin. No owner saves/accounts were modified; live authenticated cloud transfers/native mobile/other browsers were not repeated.
+- Staging publication and production PR are recorded after the checks/deployment. Production remains owner-controlled.
+
 ## Inventory Rename and staging release preparation
 
 - Added Rename beside Equip for slots/wheels. Accessible native modal preselects the current name; Cancel/Escape discards edits, Confirm/Enter dispatches a validated rename-item action. Existing 128-unit name storage bound is retained; trimmed nonempty Unicode names and duplicates are supported, control characters refused. No fees, profile cooldown, schema change or gameplay effect. Accepted spin names/calculations remain frozen while active items can be renamed.

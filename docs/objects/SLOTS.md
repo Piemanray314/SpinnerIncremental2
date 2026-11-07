@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 15 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 16 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -101,3 +101,7 @@ Inventory remembers its last slot and wheel independently. Build remembers both 
 
 
 Inventory Rename edits only an owned instance's name through the validated rename-item action. The native modal preselects the current name and provides Cancel/Confirm, Enter submission and Escape cancellation. Names are trimmed, nonempty, at most the existing 128 UTF-16 units, and single-line; Unicode and duplicates are allowed. There is no item-name fee/cooldown or account-profile rename. Saving uses the existing name field with no schema change. Renaming active items during a spin is allowed: accepted snapshots retain original names/identity/calculations, and future spins use the new owned name. ID, base, levels, protection, ownership and loadout never change.
+
+## Slotcha gift and unclaimed candidates (schema 16)
+
+The Slotcha unlock grants four unequipped slots once: Pie b=2.5, Rotation b=1.5, Addition b=3, Multiplier b=1.8; each is Level/Tier/Quality/Purity 1 with weighted random color/generated name. These ordinary gift slots are scrappable; prior protected starter/support grants retain their protection. Acquired interpretation-4 candidates are not owned objects until Claim, cannot equip/upgrade/scrap, and consume one reserved position/ID. Reroll replaces their frozen full result for the approved escalating Scrap cost; no ownership duplication or partial grant. See SLOTCHA.md and FORMULAS.md.

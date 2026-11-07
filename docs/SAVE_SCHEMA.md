@@ -1,6 +1,6 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 15 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9 and 10**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 16 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9 and 10**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
@@ -9,7 +9,7 @@ The owner approved a fresh schema-13 development baseline. Pre-13 transition sec
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 15 / encoding 1. Schemas 13/14 have preserving transitions into 15; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
+- New writers emit only schema 16 / encoding 1. Schemas 13/14/15 have preserving transitions into 16; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -156,3 +156,11 @@ State schema 15 and encoding 1 are unchanged. New pending v=10 uses q×b/100 mul
 Schema 15 / encoding 1 adds the explicit wheel price code p=5 (wheel-5) for clamped half-purity scaling. Existing p=1..4 keep frozen meaning; p=4 still validates the full-purity factor even when today's quote is cheaper. New factories and subsequent level purchases record 5; current balance/levels and old p fields do not migrate or reset. Source schemas ≤14 refuse code 5, and older schema-15 builds already refuse unknown newer wheel-payment codes. Code 6+ remains protected. Play interpretation 10 and all accepted snapshots are unchanged.
 
 Collection filters, selected item identities, navigation focus counters and highlight source are not serialized; ui/uiSession.ts holds them only for the current mounted app session. Reload starts fresh UI controls without altering gameplay.
+
+## Schema 16 / Slotcha interpretation 4 (current writer)
+
+Current writer is schema 16 / encoding 1, rules-2, Play 10. Schemas 13/14/15 preserve into 16; earlier readers remain archive-only. No reset or SQL migration. Source-15 checkpoints advance revision once. Existing historical field/enum meanings are unchanged.
+
+slotcha adds required offer (null or a frozen acquisition) and giftGranted (boolean). pending and offer are mutually exclusive; accepted=settled+Number(pending||offer). offer must use interpretation 4. Both reserve one inventory position/ID. Encoding an acquisition uses existing keys plus j=attempt and k=paidScraps Amount tuple; v=4 and z=paidRotations retain the normal purchase identity/payment. These apply to pending and offer identically. No owned item or ID is created for offer. Future root/acquisition versions are protected, including unknown versions in offer. All numeric, geometry/table/appearance, sequence and payment semantics validate.
+
+Schemas <=15 default offer=null and giftGranted=false. Source pending v1..3 remains unchanged and auto-grants under its retained interpretation. Newly accepted v4 results require Claim. Existing owners' once-only gift occurs through a separate runtime transaction after the preserving paired migration; no random values are generated while decoding. A full inventory defers gift delivery instead of deleting objects or invalidating progress. See SLOTCHA.md for the full contract and SAVE_COMPATIBILITY.md for archives/retries.

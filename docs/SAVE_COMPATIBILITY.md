@@ -1,6 +1,6 @@
 # Save Compatibility and Price-Change Refunds
 
-Current playable baseline: schema **15**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **10**, new Slotcha interpretation **3**. IndexedDB remains spinner-incremental-local, version 1, store saves.
+Current playable baseline: schema **16**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **10**, new Slotcha interpretation **4**. IndexedDB remains spinner-incremental-local, version 1, store saves.
 
 ## Explicit owner-approved guide reset
 
@@ -96,3 +96,11 @@ Inventory/Build filters, separate slot/wheel selections, workbench focus and mos
 ## Owned item renaming
 
 Renaming writes the existing owned name field atomically with one action revision, using the same canonical codec and save lock. No amount, payment, lifetime, refund or schema transition occurs. Accepted spin names remain frozen; owner-edited current names cannot reinterpret historical calculations. Cancel/Escape never dispatch a rename. Blank, excessive-length or control-character input and unowned identities are rejected without mutation. This is distinct from the server's once-daily unique account display name.
+
+## Preserving schema 15 → 16: unclaimed Slotcha results
+
+Validate supported source state and its accepted rolls, retain a raw current/backup archive at pre-slotcha-choices-v16, then rewrite both independently in one transaction. Add offer=null and giftGranted=false, increment each source checkpoint revision once; preserve money/lifetimes, levels, spending, time, ownership, guide and pending Play/Slotcha outcomes. Earlier playable schemas retain their preceding transitions. A failed write rolls back archive/replacements; newer current/backup versions block migration/recovery. Reopening migrated records does not migrate twice.
+
+After activation, existing Slotcha owners get the approved four-slot gift in one separately saved transaction using injected randomness, guarded by giftGranted. Full inventory defers delivery with an explicit Claim Starter Slots control. No random generation in the decoder, invented refund, reset or deleted item. The flag, generated objects, IDs and notifications commit together. A preceding backup can legitimately restore the whole earlier state, never merge gifts with a later checkpoint.
+
+New accepted acquisition interpretation 4 freezes attempt, actual paidScraps and the original paidRotations. Completion persists an unclaimed offer without an owned grant. Reroll pays once/replaces only that offer; Claim atomically grants once and starts its frozen cooldown. Original v1..3 accepted acquisition behavior stays automatic. Cloud Save/Load supports pending and offered snapshots through the same validator; frontend/Worker must ship together. No D1 SQL/profile changes are required.

@@ -1,6 +1,6 @@
 # Currency Contract
 
-Current state schema 15 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
+Current state schema 16 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
 
 | Stable ID | Singular / plural | Display order | Current / lifetime state fields | Cost/refund wire code |
 | --- | --- | --- | --- | --- |
@@ -28,3 +28,5 @@ Combos and critical base 2 apply only to slot-generated pies/rotations in new fo
 
 
 Combo Rotations adds a new rotation earning source in spin interpretation 9: sum capped combo counts from all active wheels, appended flat after every multiplier and physical/resource rotation calculation. It increments current and lifetime rotations exactly once at settlement, never scraps or pies. Its one-time price is 1000 rotations. Initial slots/wheels and global-granted slots/wheels are scrap-protected independently of placement; new Slotcha slots remain eligible when unequipped and unlocked.
+
+Scraps now funds Slotcha rerolls: 1/2/4/8/... per successive attempt on one unclaimed purchase. Spending never reduces lifetimeScraps, is frozen as paidScraps, and grants no spin reward/refund. Claim is Free; the normal acquisition rotation curve is unchanged. See FORMULAS.md / SLOTCHA.md.
