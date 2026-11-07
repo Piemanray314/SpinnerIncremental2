@@ -2,7 +2,7 @@ import { UPGRADE } from '../src/content/upgradeIds'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { SaveRepository } from '../src/persistence/repository'
-import { decodeSave, encodeSave, decodeAmount, encodeAmount } from '../src/persistence/codec'
+import { decodeArchivedSave as decodeSave, encodeSave, decodeAmount, encodeAmount } from '../src/persistence/codec'
 import { acceptSpin, freshState, settleSpin } from '../src/game/engine'
 import { fullBuild } from './fixtures/build'
 import { createWheel } from '../src/game/entities'
@@ -10,7 +10,7 @@ import { v1State } from './fixtures/v1'
 import { v4Fixtures as old } from './fixtures/v4'
 
 let factory: IDBFactory, repository: SaveRepository
-beforeEach(async () => { factory = new IDBFactory(); repository = new SaveRepository(factory, 'migration'); await repository.open() })
+beforeEach(async () => { factory = new IDBFactory(); repository = new SaveRepository(factory, 'migration',undefined,()=>0); await repository.open() })
 async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => { const r = factory.open('migration', 1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error) })
 }
@@ -30,13 +30,13 @@ describe('owner-authorized development reset and release boundary', () => {
     await put('current', current); await put('backup', backup)
     const loaded = await repository.load()
     expect(loaded).toEqual({ kind: 'ready', state: freshState() })
-    expect(await read('pre-compatibility-reset-v6')).toEqual({ current, backup })
+    expect(await read('pre-guide-reset-v13')).toEqual({ current, backup })
     expect(await read('current')).toEqual(encodeSave(freshState()))
     const pending = acceptSpin(freshState(), 4000, () => 0.3)
     await repository.save(pending, 0)
     const again = await repository.load()
     expect(again.kind === 'ready' && again.state?.accepted).toBe(1)
-    expect(await read('pre-compatibility-reset-v6')).toEqual({ current, backup })
+    expect(await read('pre-guide-reset-v13')).toEqual({ current, backup })
   })
   it('never pays an old accepted spin after the authorized reset', async () => {
     await put('current', v1State('pending'))
@@ -50,7 +50,7 @@ describe('owner-authorized development reset and release boundary', () => {
       await put('current', current)
       expect((await repository.load()).kind).not.toBe('ready')
       expect(await read('current')).toEqual(current)
-      expect(await read('pre-compatibility-reset-v6')).toBeUndefined()
+      expect(await read('pre-guide-reset-v13')).toBeUndefined()
     }
   })
   it('does not overwrite a newer backup while resetting an older current record', async () => {
@@ -66,7 +66,7 @@ describe('owner-authorized development reset and release boundary', () => {
     await put('current', current); await put('backup', backup)
     expect((await repository.load()).kind).toBe('blocked')
     expect(await read('current')).toEqual(current); expect(await read('backup')).toEqual(backup)
-    expect(await read('pre-compatibility-reset-v6')).toBeUndefined()
+    expect(await read('pre-guide-reset-v13')).toBeUndefined()
   })
   it('rolls back all reset writes when any write fails', async () => {
     const current = v1State('completed'), backup = v1State('pending')
@@ -79,7 +79,7 @@ describe('owner-authorized development reset and release boundary', () => {
     try { await expect(repository.load()).rejects.toThrow('Simulated storage failure') } finally { fault.mockRestore() }
     expect(await read('current')).toEqual(current)
     expect(await read('backup')).toEqual(backup)
-    expect(await read('pre-compatibility-reset-v6')).toBeUndefined()
+    expect(await read('pre-guide-reset-v13')).toBeUndefined()
   })
 })
 describe('mantissa/exponent wire format', () => {

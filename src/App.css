@@ -456,3 +456,19 @@ nav button[aria-current]::after { opacity: 0; }
 
 .inventory-equip { gap:8px; }
 .scrap-button { border-color:#794b43; background:#af7870; color:#fff6ef; }
+
+/* Opening guide and Stats use the existing full-screen shell. */
+.inventory-equip .scrap-button {order:-1;margin-right:auto;}
+.nav-stats {--tab-tint:#aa8ac4;}
+.theme-stats {--bg:#dfd1e6;--surface:#eadeef;--panel:#bda4cd;--card:#a78cba;--stroke:#614973;--ink:#382746;--strong:#9979b1;}
+.stats-list {width:min(600px,100%);margin:20px auto;padding:0 18px;box-sizing:border-box;}
+.stats-list>div {padding:12px 0;text-align:center;}
+.stats-list dt {font-size:20px;font-weight:bold;}
+.stats-list dd {margin:5px 0 0;font-size:23px;}
+.quests {margin-top:20px;border-top:2px solid var(--stroke);padding-top:12px;}
+.quests h2 {font-size:20px;margin:0 0 8px;}
+.quests p {font-size:16px;line-height:1.5;}
+.welcome-backdrop {position:fixed;inset:0;z-index:100;background:#211a1266;display:grid;place-items:center;padding:20px;}
+.welcome-dialog {position:relative;width:min(620px,100%);box-sizing:border-box;padding:46px 28px 24px;border:4px solid #806d50;background:#eee1ca;color:#3d3325;box-shadow:0 6px 0 #382a2544;}
+.welcome-dialog p {font-size:22px;line-height:1.5;margin:0;}
+.welcome-close {position:absolute;top:6px;right:8px;font-size:24px;padding:1px 10px;}

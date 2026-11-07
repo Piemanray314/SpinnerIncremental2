@@ -10,7 +10,7 @@ import { notifyOwned, screenUnread, unread } from '../src/game/notifications'
 import { globalCost, wheelCost } from '../src/game/costs'
 import { SLOT_COLORS } from '../src/content/slotColors'
 import { breakdownOptions, formatNumber } from '../src/presentation/numbers'
-import { decodeSave, encodeSave } from '../src/persistence/codec'
+import { decodeArchivedSave as decodeSave, encodeSave } from '../src/persistence/codec'
 import { validateSave } from '../src/persistence/schema'
 import { SaveRepository } from '../src/persistence/repository'
 import { GameController } from '../src/runtime/controller'
@@ -21,7 +21,7 @@ import type { GameState } from '../src/game/types'
 
 const old = JSON.parse(readFileSync(new URL('./fixtures/v6.json', import.meta.url), 'utf8')) as Record<'fresh' | 'pending' | 'completed', Record<string, unknown>>
 afterEach(() => vi.restoreAllMocks())
-function funded() { const s = freshState(); s.pies = s.lifetimePies = '100000'; s.rotations = s.lifetimeRotations = '100000'; return s }
+function funded() { const s = freshState();s.guide.step=10; s.pies = s.lifetimePies = '100000'; s.rotations = s.lifetimeRotations = '100000'; return s }
 const grant = (s = funded()) => transact(s, { type: 'buy-global', upgradeId: UPGRADE.anotherOne, mode: 1 })
 const automaticState = () => transact(funded(), { type: 'buy-global', upgradeId: UPGRADE.infiniteEnergyGlitch, mode: 1 })
 
@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(12); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(13); expect(s.rulesRevision).toBe('rules-2')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -211,7 +211,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     Object.assign(future.pending!, { v: 8 })
     expect(() => decodeSave(future)).toThrow(/newer/)
   })
-  it('migrates current/backup atomically, archives originals, and retries without repeating level changes', async () => {
+  it('archives/reset pre-guide current/backup atomically and retries without resetting again', async () => {
     const factory = new IDBFactory(), repo = new SaveRepository(factory, 'schema-seven'); await repo.open()
     const db = await new Promise<IDBDatabase>(resolve => { const r = factory.open('schema-seven', 1); r.onsuccess = () => resolve(r.result) })
     const put = (key: string, value: unknown) => new Promise<void>(resolve => { const tx = db.transaction('saves', 'readwrite'); tx.objectStore('saves').put(value, key); tx.oncomplete = () => resolve() })
@@ -223,9 +223,9 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       try { await expect(repo.load()).rejects.toThrow(/Migration write fixture/) } finally { failure.mockRestore() }
       expect(await read('current')).toEqual(old.pending); expect(await read('backup')).toEqual(old.fresh)
       expect((await repo.load()).kind).toBe('ready')
-      expect(await read('pre-rules-migration')).toEqual({ current: old.pending, backup: old.fresh })
+      expect(await read('pre-guide-reset-v13')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(12)
+      expect((await read('backup') as { version: number }).version).toBe(13)
     } finally { repo.close(); db.close() }
   })
 })

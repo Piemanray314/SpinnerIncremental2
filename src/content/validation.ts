@@ -31,7 +31,7 @@ const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
 // Run once before loading gameplay, and directly in tests. Never runs per frame/tick.
 export function validateCatalog(catalog: Catalog = CATALOG): void {
   const { slots, wheels, upgrades, starter, grants } = catalog
-  validatePrice(SLOTCHA.price)
+  validatePrice(SLOTCHA.firstPrice)
   check(SLOT_RATING_WORDS.length===20 && Object.keys(SLOT_COLORS).every(color=>SLOT_COLOR_WORDS[color as keyof typeof SLOT_COLORS]?.length===5),'SLOTCHA_NAMES','Incomplete slot naming tables.')
   for (const entries of [SLOT_COLOR_WEIGHTS, SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, ...Object.values(SLOTCHA_BASES)]) weightedSectors<string | number>(entries)
 
@@ -68,6 +68,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   for (const upgrade of upgrades) {
     check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : '01'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
     check(['level-only', 'owner-policy-required'].includes(upgrade.refundReset) && (!upgrade.grant || upgrade.refundReset === 'owner-policy-required'), 'CATALOG_REFUND', upgrade.id + ': missing safe refund-reset classification.')
+    if(upgrade.visibility)check(Number.isInteger(upgrade.visibility.minGuideStep)&&upgrade.visibility.minGuideStep>=0&&upgrade.visibility.minGuideStep<=10,'CATALOG_VISIBILITY','Unsupported guide visibility condition.')
     assertUpgradeHandler(upgrade.id)
     check(Number.isSafeInteger(upgrade.maxLevel) && upgrade.maxLevel > 0, 'CATALOG_LEVEL', upgrade.id + ': invalid level limit.')
     if (upgrade.requires) reference(upgrades.some(u => u.id === upgrade.requires), upgrade.id + ' prerequisite')

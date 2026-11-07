@@ -1,4 +1,5 @@
-import { scrapValue } from '../game/scrapping'
+import {wheelCategoryUnlocked} from '../game/guide'
+import { scrapValue, scrapUnlocked } from '../game/scrapping'
 import { formatCurrency } from '../presentation/currencies'
 import { buildUnlocked } from '../game/progression'
 import type { ItemSelection } from './itemSelection'
@@ -24,7 +25,7 @@ function LevelBar({ slot }: { slot: SlotInstance }) {
 }
 export function Inventory({ state, disabled, action, selection, select, openBuild, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean }) {
   const { formatMultiplier, formatNumber, formatPercentage, slotText, options } = useFormatting()
-  const kind = selection?.kind ?? 'slot', slot = state.slots.find(s => s.id === selection?.id) ?? state.slots[0]
+  const kind = selection?.kind==='wheel'&&wheelCategoryUnlocked(state)?'wheel':'slot', slot = state.slots.find(s => s.id === selection?.id) ?? state.slots[0]
   const wheel = state.wheels.find(w => w.id === selection?.id) ?? state.wheels[0]
   const d = slot && slotDefinition(slot), frame = wheelDefinition(wheel), equipped = activeWheels(state).some(w => w.id === wheel.id)
   const mounted = kind === 'slot' ? !!slot && state.wheels.some(w => w.slots.includes(slot.id)) : equipped
@@ -55,7 +56,7 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
           <p title={formatMultiplier(wheelMultiplier(wheel.level, frame.type), { display: 'exact' })}>{formatMultiplier(wheelMultiplier(wheel.level, frame.type))} Bonus to All Eligible Slots</p><p>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}</p>
           <div className="mods-area" aria-label="Wheel Mods and Attributes" />
         </> : <p>You do not own any slots.</p>}
-      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button><button className="scrap-button" disabled={disabled || mounted} title={mounted ? 'Unequip this item before scrapping it.' : 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={()=>action({type:'scrap',kind,id:kind==='slot'?slot.id:wheel.id})}>Scrap</button></footer>}</article>
+      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button>{scrapUnlocked(state,kind)&&<button className="scrap-button" disabled={disabled || mounted} title={mounted ? 'Unequip this item before scrapping it.' : 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={()=>action({type:'scrap',kind,id:kind==='slot'?slot.id:wheel.id})}>Scrap</button>}</footer>}</article>
     </div></div>
   </section>
 }

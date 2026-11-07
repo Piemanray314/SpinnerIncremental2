@@ -1,8 +1,10 @@
+import { UPGRADE } from '../content/upgradeIds'
 import { activeWheels, getSlot, getWheel, slotCapacity, wheelDefinition } from './entities'
 import { amount, decimal, plus } from './numbers'
 import { NOTIFICATION_GROUPS } from './notifications'
 import { RuleRejection, assertNever } from './errors'
 import type { GameState } from './types'
+export const scrapUnlocked=(state:GameState,kind:'slot'|'wheel')=>kind==='slot'&&state.upgrades[UPGRADE.spinningForSlots]>0
 export type ScrapKind = 'slot' | 'wheel'
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
@@ -13,6 +15,7 @@ export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
 }
 // Called on the engine's transaction clone. Mounted slots survive wheel disposal.
 export function scrapItem(next:GameState,kind:ScrapKind,id:string):void {
+  if(!scrapUnlocked(next,kind))throw new RuleRejection(kind==='slot'?'Unlock Slotcha before scrapping slots.':'Wheel scrapping requires a future wheel-earning unlock.')
   const earned=scrapValue(next,kind,id)
   switch(kind){
     case 'slot':

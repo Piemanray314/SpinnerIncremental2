@@ -92,7 +92,7 @@ describe('explicit prices and quote failures', () => {
     const quote = quotePurchase({ pies: '0', rotations: '0' }, 0, 3, 'max', level => upgradeCost(free, level))
     expect(quote).toMatchObject({ count: 3, to: 3, costs: {}, free: true })
     expect(renderToStaticMarkup(createElement(PurchaseButton, { quote, disabled: false, onBuy() {} }))).toContain('Free')
-    const s = freshState(), mock = vi.spyOn(costs, 'globalCost').mockReturnValue({ free: true })
+    const s = freshState(); s.guide.step=10; const mock = vi.spyOn(costs, 'globalCost').mockReturnValue({ free: true })
     try {
       const next = transact(s, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })
       expect(next.upgrades[UPGRADE.tastyPies]).toBe(1); expect(next.pies).toBe('0')
@@ -103,7 +103,7 @@ describe('explicit prices and quote failures', () => {
     expect(quote.count).toBe(0); expect(quote.unavailable).toBe('configuration')
   })
   it('leaves engine state unchanged when a quoted price is missing', () => {
-    const s = freshState(), before = structuredClone(s)
+    const s = freshState();s.guide.step=10; const before = structuredClone(s)
     const mock = vi.spyOn(costs, 'globalCost').mockReturnValue({})
     try { expect(() => transact(s, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })).toThrow(ConfigurationError) }
     finally { mock.mockRestore() }

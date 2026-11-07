@@ -1,6 +1,7 @@
+import { isDevelopmentSave } from '../../src/persistence/migration'
 import { CLOUD_MAX_BYTES } from '../../src/services/cloudTypes'
 import type { CloudInfo, CloudOperation } from '../../src/services/cloudTypes'
-import { decodeSave, encodeSave } from '../../src/persistence/codec'
+import { decodeArchivedSave, decodeSave, encodeSave } from '../../src/persistence/codec'
 import { SaveProblem } from '../../src/persistence/errors'
 import { validateCatalog } from '../../src/content/validation'
 import type { CloudDependencies, CloudEnv, Profile } from './types'
@@ -13,10 +14,11 @@ const size = (s: string) => new TextEncoder().encode(s).length
 export function info(row: Profile, env: CloudEnv): CloudInfo {
   return { accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
-function snapshot(raw: unknown, stored: boolean) {
+function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
   try {
     if (!catalogChecked) { validateCatalog(); catalogChecked = true }
-    const canonical = encodeSave(decodeSave(raw)), payload = JSON.stringify(canonical)
+    if(isDevelopmentSave(raw)&&!archiveOnly)throw new CloudError(stored?'stored_state':'invalid_save',stored?409:422,'This snapshot predates the development guide reset. Start fresh locally and use Cloud Save to replace it. The old record is preserved.')
+    const canonical = encodeSave(archiveOnly?decodeArchivedSave(raw):decodeSave(raw)), payload = JSON.stringify(canonical)
     if (size(payload) > CLOUD_MAX_BYTES) throw new CloudError('size', 413, 'This save is too large for cloud storage.')
     return { canonical, payload }
   } catch (error) {
@@ -25,11 +27,11 @@ function snapshot(raw: unknown, stored: boolean) {
     throw error
   }
 }
-function storedSnapshot(row: Profile) {
+function storedSnapshot(row: Profile, archiveOnly=false) {
   if (typeof row.payload !== 'string' || size(row.payload) > CLOUD_MAX_BYTES) throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.')
   let raw: unknown
   try { raw = JSON.parse(row.payload) } catch { throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.') }
-  return snapshot(raw, true)
+  return snapshot(raw, true, archiveOnly)
 }
 function operation(raw: unknown, account: string): CloudOperation & { snapshot?: unknown } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CloudError('input', 400, 'Invalid cloud request.')
@@ -54,8 +56,8 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
   let row = await profile(env, account)
   if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
   if (kind === 'save') {
-    if (row.payload !== null) storedSnapshot(row)
-    if (row.backup_payload !== null) storedSnapshot({ ...row, payload: row.backup_payload })
+    if (row.payload !== null) storedSnapshot(row,true)
+    if (row.backup_payload !== null) storedSnapshot({ ...row, payload: row.backup_payload },true)
   }
   allowed(row, input, env, deps.now())
   // Validate saved interpretation before consuming a load cooldown. No fallback

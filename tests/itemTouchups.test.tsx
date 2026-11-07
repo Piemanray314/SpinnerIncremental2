@@ -11,7 +11,7 @@ import { weightedChoice } from '../src/game/weightedWheel'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { createSlot } from '../src/game/entities'
 import { screenUnread } from '../src/game/notifications'
-import { decodeSave,encodeSave } from '../src/persistence/codec'
+import { decodeArchivedSave as decodeSave,encodeSave } from '../src/persistence/codec'
 import { SaveRepository } from '../src/persistence/repository'
 import { ownedRatings,ratingMatches,slotSubtype,wheelHasSubtype } from '../src/ui/itemFilters'
 import { SlotList } from '../src/ui/SlotList'
@@ -30,7 +30,7 @@ describe('capacity clamp and approved overflow transition',()=>{
  })
  it('preserves positions while returning overflow in order with all owned stats intact',()=>{
   const state=decodeSave(v10.overCapacity)
-  expect(state.version).toBe(12);expect(state.revision).toBe(v10.overCapacity.revision+2)
+  expect(state.version).toBe(13);expect(state.revision).toBe(v10.overCapacity.revision+3)
   expect(state.wheels.map(w=>w.slots)).toEqual([['s1','s2',null,null],[null],['s7']])
   expect(state.inventory).toEqual(['s5','s3','s4','s6'])
   expect(state.slots.map(s=>[s.id,s.level,s.quality,s.purity,s.baseValue,s.name,s.color])).toEqual(v10.overCapacity.slots.map(s=>[s.i,s.l,s.q,s.p,String(Number(s.b[0])*10**Number(s.b[1])),s.n,s.c]))
@@ -75,7 +75,7 @@ describe('weighted cosmetics and frozen slot naming',()=>{
  it('freezes color and word choice before saving and grants the same name once after all four holds',()=>{
   const state=acceptSlotcha(unlocked(),1000,samples([0,.99,.8,.35,.9,.999]))
   const wire=encodeSave(state)
-  expect(wire.slotcha.pending).toMatchObject({v:2,h:1000,f:['brown',4]})
+  expect(wire.slotcha.pending).toMatchObject({v:3,h:1000,f:['brown',4]})
   expect(settleSlotcha(state,15999)).toBe(state)
   const done=settleSlotcha(decodeSave(wire),16000)
   expect(done.slots.at(-1)).toMatchObject({quality:5,purity:3,baseValue:'4',color:'brown',name:'Lackluster Scary Boring Pie Slot'})
@@ -127,12 +127,12 @@ async function record(factory:IDBFactory,key:string,value?:unknown){
  try{return await new Promise<unknown>((resolve,reject)=>{const tx=db.transaction('saves',value===undefined?'readonly':'readwrite'),store=tx.objectStore('saves'),r=value===undefined?store.get(key):store.put(value,key);tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error)})}finally{db.close()}
 }
 describe('paired capacity migration',()=>{
- it('archives and migrates current/backup once, without repeating unmounts or altering accepted outcomes',async()=>{
-  const factory=new IDBFactory(),repository=new SaveRepository(factory,'capacity-update');await repository.open()
+ it('archives and resets a discarded capacity-era pair once under the approved guide baseline',async()=>{
+  const factory=new IDBFactory(),repository=new SaveRepository(factory,'capacity-update',undefined,()=>0);await repository.open()
   await record(factory,'current',v10.pending);await record(factory,'backup',v10.overCapacity)
   try{
-   expect(await repository.load()).toEqual({kind:'ready',state:decodeSave(v10.pending)})
-   expect(await record(factory,'pre-rules-migration')).toEqual({current:v10.pending,backup:v10.overCapacity})
+   expect(await repository.load()).toEqual({kind:'ready',state:freshState(0)})
+   expect(await record(factory,'pre-guide-reset-v13')).toEqual({current:v10.pending,backup:v10.overCapacity})
    const once=await record(factory,'current');expect(await repository.load()).toEqual({kind:'ready',state:decodeSave(once)})
    expect(await record(factory,'current')).toEqual(once)
   }finally{repository.close()}
@@ -142,6 +142,6 @@ describe('paired capacity migration',()=>{
   await record(factory,'current',v10.pending);await record(factory,'backup',v10.overCapacity)
   const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('Capacity storage fixture');return put.call(this,value,key)})
   try{await expect(repository.load()).rejects.toThrow('Capacity storage fixture')}finally{fault.mockRestore();repository.close()}
-  expect(await record(factory,'current')).toEqual(v10.pending);expect(await record(factory,'backup')).toEqual(v10.overCapacity);expect(await record(factory,'pre-rules-migration')).toBeUndefined()
+  expect(await record(factory,'current')).toEqual(v10.pending);expect(await record(factory,'backup')).toEqual(v10.overCapacity);expect(await record(factory,'pre-guide-reset-v13')).toBeUndefined()
  })
 })

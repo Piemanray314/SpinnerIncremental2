@@ -38,9 +38,9 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(settleSpin(done, 9999999)).toBe(done)
     expect(done.settled).toBe(1)
   })
-  it('snapshots outcomes and blocks all economic actions while spinning', () => {
+  it('snapshots outcomes while permitting upgrades and blocking active loadout changes', () => {
     const state = acceptSpin(rich(), 1000, () => 0.3), before = JSON.stringify(state)
-    for (const action of [{ type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'upgrade-wheel', wheelId: 'main' }, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'remove-wheel', wheelId: 'add' }] as const) expect(() => transact(state, action)).toThrow('Finish the spin')
+    for (const action of [{ type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'upgrade-wheel', wheelId: 'main' }, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }, { type: 'remove-wheel', wheelId: 'add' }] as const) {if(action.type==='remove-wheel')expect(()=>transact(state,action)).toThrow('Finish the spin');else expect(transact(state,action).pending).toEqual(state.pending)}
     expect(JSON.stringify(state)).toBe(before)
     const setting = transact(state, { type: 'wheel-results', enabled: false })
     expect(setting.pending).toEqual(state.pending)
