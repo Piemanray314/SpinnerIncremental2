@@ -4,8 +4,9 @@ import type { UpgradeDefinition } from '../content/upgrades'
 import { assertNever, ConfigurationError, NumericRangeError, requireConfiguration } from './errors'
 import { priceCosts, validatePrice } from './prices'
 import { amount, decimal, plus } from './numbers'
+import type { Currency } from './types'
 import { CURRENCIES } from './types'
-import type { BuyMode, Costs, GameState, Price, PurchaseQuote, UpgradeId } from './types'
+import type { BuyMode, Costs, Price, PurchaseQuote, UpgradeId } from './types'
 import type { SlotInstance, WheelInstance } from './types'
 import { slotPriceAt } from './itemMath'
 import { maxSlotLevel } from './entities'
@@ -15,11 +16,11 @@ import { TUNING } from '../content/tuning'
 export const slotPrestige = (slot: SlotInstance) => Math.floor((slot.level - 1) / TUNING.levelsPerTier)
 export const canPrestigeSlot = (slot: SlotInstance) => slot.level % TUNING.levelsPerTier === 0 && slot.level < maxSlotLevel(slot)
 export const prestigeCost = (slot: SlotInstance): Costs => ({ rotations: amount(decimal(10000).pow(slotPrestige(slot) + 1)) })
-export function slotLevelQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance, mode: BuyMode) {
+export function slotLevelQuote(state: Partial<Record<Currency, string>>, slot: SlotInstance, mode: BuyMode) {
   const blockLimit = Math.ceil(slot.level / TUNING.levelsPerTier) * TUNING.levelsPerTier
   return quotePurchase(state, slot.level, Math.min(maxSlotLevel(slot), blockLimit), mode, level => slotCost(level, slot))
 }
-export function slotPrestigeQuote(state: Pick<GameState, 'pies' | 'rotations'>, slot: SlotInstance): PurchaseQuote {
+export function slotPrestigeQuote(state: Partial<Record<Currency, string>>, slot: SlotInstance): PurchaseQuote {
   if (!canPrestigeSlot(slot)) return { count: 0, costs: {}, from: slot.level, to: slot.level, capped: true }
   const costs = prestigeCost(slot), count = canAfford(state, costs) ? 1 : 0
   return { count, costs, from: slot.level, to: slot.level + count, capped: false }
@@ -74,7 +75,7 @@ export function globalCost(id: UpgradeId, level: number): Price {
   return upgradeCost(definition, level)
 }
 export const addCosts = (a: Costs, b: Costs): Costs => Object.fromEntries(CURRENCIES.filter(c => a[c] !== undefined || b[c] !== undefined).map(c => [c, plus(a[c] ?? '0', b[c] ?? '0')]))
-export const canAfford = (state: Pick<GameState, 'pies' | 'rotations'>, costs: Costs) => CURRENCIES.every(c => decimal(state[c]).gte(costs[c] ?? '0'))
+export const canAfford = (state: Partial<Record<Currency, string>>, costs: Costs) => CURRENCIES.every(c => decimal(state[c] ?? '0').gte(costs[c] ?? '0'))
 export interface PricingOptions { readonly monotone?: boolean }
 export function consecutiveCosts(from: number, count: number, costAt: (level: number) => Price, options: PricingOptions = {}): Costs {
   let total: Costs = {}
@@ -89,7 +90,7 @@ export function consecutiveCosts(from: number, count: number, costAt: (level: nu
   }
   return total
 }
-export function quotePurchase(state: Pick<GameState, 'pies' | 'rotations'>, from: number, maximum: number, mode: BuyMode, costAt: (level: number) => Price, options: PricingOptions = {}): PurchaseQuote {
+export function quotePurchase(state: Partial<Record<Currency, string>>, from: number, maximum: number, mode: BuyMode, costAt: (level: number) => Price, options: PricingOptions = {}): PurchaseQuote {
   requireConfiguration([1, 10, 100, 'max'].includes(mode), 'PURCHASE_MODE', 'Unknown purchase quantity.')
   const limit = Math.min(maximum - from, mode === 'max' ? Number.MAX_SAFE_INTEGER : mode)
   if (limit <= 0) return { count: 0, costs: {}, from, to: from, capped: true }

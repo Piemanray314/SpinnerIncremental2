@@ -7,7 +7,7 @@ import { amount, decimal, isAmount } from '../game/numbers'
 import { TUNING } from '../content/tuning'
 import { TERMS } from '../game/terms'
 import type { TraceTerm } from '../game/terms'
-import { CURRENCIES } from '../game/types'
+import { SPIN_CURRENCIES as CURRENCIES } from '../game/types'
 import type { Diagnostic, GameState, GlobalUpgrades, UpgradeSpending, Costs, SlotEffect, Landing, Loadout, SlotInstance, Spin, Trace, WheelInstance, CriticalResult, SpinUpgrades } from '../game/types'
 import { requireCheck, SaveProblem } from './errors'
 import { record, validateUpgrades } from './schema'
@@ -118,10 +118,10 @@ export function decodeLegacySave(raw: unknown, policy: RulesPolicy = RULES_POLIC
     const legacy = r.version === 6
     requireCheck(legacy || r.version === 7, 'SAVE_VERSION', 'This save version is not supported.')
     const revision = number(r.revision)
-    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 5 : 4), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
+    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 6 : 5), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
     requireCheck((r.settled === 0) === (r.last === null), 'SPIN_HISTORY', 'Missing previous completed spin.')
-    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), hideMaxed: true, version: 11, slotcha: freshSlotcha(), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 5 : 4),
-      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations),
+    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), hideMaxed: true, version: 12, slotcha: freshSlotcha(), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 6 : 5),
+      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations), scraps: '0', lifetimeScraps: '0',
       slots: list(r.slots, 256, s => readSlot(s, legacy)), wheels: list(r.wheels, 64, w => readWheel(w, legacy)), inventory: list(r.inventory, 256, text), loadout: readLoadout(r.loadout), upgrades: readUpgrades(r.upgrades, legacy),
       nextSlot: number(r.nextSlot), accepted: number(r.accepted), settled: number(r.settled), pending: readSpin(r.pending), last: readSpin(r.last),
       reducedMotion: boolean(r.reducedMotion), showWheelResults: boolean(r.showWheelResults), diagnostics: list(r.diagnostics, 20, readDiagnostic) }

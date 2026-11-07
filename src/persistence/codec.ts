@@ -10,7 +10,7 @@ import { NUMBER_FORMATS } from '../content/numberFormats'
 import { SLOT_COLORS } from '../content/slotColors'
 import { UPGRADE_IDS } from '../content/upgradeIds'
 import { NOTIFICATION_GROUPS } from '../game/notifications'
-import type { Notifications, GameState, Costs, UpgradeSpending, SlotInstance, WheelInstance } from '../game/types'
+import type { Notifications, GameState, Costs, Currency, UpgradeSpending, SlotInstance, WheelInstance } from '../game/types'
 import { CURRENCIES } from '../game/types'
 import { boundInput } from './bounds'
 import { record, validateSave, validateUpgrades, validateBeforeCapacityUpdate } from './schema'
@@ -27,19 +27,22 @@ export type { StoredAmount } from './amountCodec'
 
 interface StoredSlot { i: string; d: string; n: string; l: number; t: number; q: number; p: number; b: StoredAmount; c: SlotInstance['color'] }
 interface StoredWheel { i: string; d: string; n: string; l: number; s: (string | null)[]; a: number; c: StoredAmount; p: 1 | 2 | 3; q: number; u: number }
-type StoredCosts = Partial<Record<'p' | 'r', StoredAmount>>
-export type StoredState = Omit<GameState, 'last' | 'pending' | 'pies' | 'rotations' | 'lifetimePies' | 'lifetimeRotations' | 'slots' | 'wheels' | 'creditedRefunds' | 'upgradeSpending' | 'slotcha'> & {
+// Permanent currency wire meanings; adding a currency requires an explicit mapping.
+const COST_CURRENCIES = { p:'pies', r:'rotations', s:'scraps' } as const
+const CURRENCY_CODES = { pies:'p', rotations:'r', scraps:'s' } as const satisfies Readonly<Record<Currency,keyof typeof COST_CURRENCIES>>
+type StoredCosts = Partial<Record<keyof typeof COST_CURRENCIES, StoredAmount>>
+export type StoredState = Omit<GameState, 'last' | 'pending' | 'pies' | 'rotations' | 'lifetimePies' | 'lifetimeRotations' | 'scraps' | 'lifetimeScraps' | 'slots' | 'wheels' | 'creditedRefunds' | 'upgradeSpending' | 'slotcha'> & {
   encoding: 1
   slotcha: StoredSlotcha
-  pies: StoredAmount; rotations: StoredAmount; lifetimePies: StoredAmount; lifetimeRotations: StoredAmount
+  pies: StoredAmount; rotations: StoredAmount; lifetimePies: StoredAmount; lifetimeRotations: StoredAmount; scraps: StoredAmount; lifetimeScraps: StoredAmount
   slots: StoredSlot[]; wheels: StoredWheel[]; creditedRefunds: StoredCosts
   upgradeSpending: Record<keyof UpgradeSpending, StoredCosts>; pending: StoredSpin | null
 }
-function encodeCosts(costs: Costs): StoredCosts { return Object.fromEntries(CURRENCIES.filter(c => costs[c] !== undefined).map(c => [c === 'pies' ? 'p' : 'r', encodeAmount(costs[c]!)])) }
-function readCosts(raw: unknown): Costs {
+function encodeCosts(costs: Costs): StoredCosts { return Object.fromEntries(CURRENCIES.filter(c => costs[c] !== undefined).map(c => [CURRENCY_CODES[c], encodeAmount(costs[c]!)])) }
+function readCosts(raw: unknown, allowScraps: boolean): Costs {
   const r = object(raw)
-  requireCheck(Object.keys(r).every(k => k === 'p' || k === 'r'), 'UPGRADE_SPENDING', 'Invalid spending currency.')
-  return Object.fromEntries(Object.entries(r).map(([k, value]) => [k === 'p' ? 'pies' : 'rotations', decodeAmount(value)]))
+  requireCheck(Object.keys(r).every(k => Object.hasOwn(COST_CURRENCIES,k) && (allowScraps || k!=='s')), 'UPGRADE_SPENDING', 'Invalid spending currency.')
+  return Object.fromEntries(Object.entries(r).map(([k, value]) => [COST_CURRENCIES[k as keyof typeof COST_CURRENCIES], decodeAmount(value)]))
 }
 function readNotifications(raw: unknown): Notifications {
   const r = object(raw)
@@ -49,8 +52,8 @@ function readNotifications(raw: unknown): Notifications {
 export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY): StoredState {
   boundInput(input)
   const s = validateSave(input, policy.current)
-  return { version: 11, slotcha: encodeSlotcha(s.slotcha), encoding: 1, tuning: s.tuning, rulesRevision: s.rulesRevision, revision: s.revision,
-    pies: encodeAmount(s.pies), rotations: encodeAmount(s.rotations), lifetimePies: encodeAmount(s.lifetimePies), lifetimeRotations: encodeAmount(s.lifetimeRotations),
+  return { version: 12, slotcha: encodeSlotcha(s.slotcha), encoding: 1, tuning: s.tuning, rulesRevision: s.rulesRevision, revision: s.revision,
+    pies: encodeAmount(s.pies), rotations: encodeAmount(s.rotations), lifetimePies: encodeAmount(s.lifetimePies), lifetimeRotations: encodeAmount(s.lifetimeRotations), scraps: encodeAmount(s.scraps), lifetimeScraps: encodeAmount(s.lifetimeScraps),
     slots: s.slots.map(slot => ({ i: slot.id, d: slot.definitionId, n: slot.name, l: slot.level, t: slot.tier, q: slot.quality, p: slot.purity, b: encodeAmount(slot.baseValue), c: slot.color })),
     wheels: s.wheels.map(w => ({ i: w.id, d: w.definitionId, n: w.name, l: w.level, s: [...w.slots], a: w.angle, c: encodeAmount(w.lastUpgradeCost), p: w.priceRevision === 'wheel-1' ? 1 : w.priceRevision === 'wheel-2' ? 2 : 3, q: w.quality, u: w.purity })),
     inventory: [...s.inventory], loadout: { mainWheelId: s.loadout.mainWheelId, supportWheelIds: [...s.loadout.supportWheelIds] }, upgrades: { ...s.upgrades },
@@ -62,7 +65,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
 }
 export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): GameState {
   if (record(raw)) {
-    if (typeof raw.version === 'number' && raw.version > 11 || (raw.version === 8 || raw.version === 9 || raw.version === 10 || raw.version === 11) && typeof raw.encoding === 'number' && raw.encoding > 1) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+    if (typeof raw.version === 'number' && raw.version > 12 || (raw.version === 8 || raw.version === 9 || raw.version === 10 || raw.version === 11 || raw.version === 12) && typeof raw.encoding === 'number' && raw.encoding > 1) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
     if (typeof raw.tuning === 'string' && raw.tuning !== TUNING.revision) throw new SaveProblem('CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
     if (raw.version === 6 || raw.version === 7) return decodeLegacySave(raw, policy)
   }
@@ -71,8 +74,9 @@ export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): Ga
     const r = object(raw)
     const legacy = r.version === 8, previous = legacy || r.version === 9
     const capacityUpdate=previous || r.version===10
-    const steps = capacityUpdate ? 11 - Number(r.version) : 0
-    requireCheck((capacityUpdate || r.version === 11) && r.encoding === 1, 'SAVE_VERSION', 'Unsupported save schema or encoding.')
+    const currencyUpdate=capacityUpdate || r.version===11
+    const steps = currencyUpdate ? 12 - Number(r.version) : 0
+    requireCheck((currencyUpdate || r.version === 12) && r.encoding === 1, 'SAVE_VERSION', 'Unsupported save schema or encoding.')
     if (record(r.pending) && typeof r.pending.v === 'number' && r.pending.v > 7) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
     if (legacy && record(r.pending) && typeof r.pending.v === 'number' && r.pending.v > 6) throw new SaveProblem('SPIN_SCHEMA', 'Schema 8 cannot contain a newer calculation interpretation.')
     if (!previous && record(r.slotcha) && record(r.slotcha.pending) && typeof r.slotcha.pending.v === 'number' && r.slotcha.pending.v > (r.version===10?1:2)) throw new SaveProblem('SAVE_NEWER', 'This slot roll needs a newer version of the game. It has been left untouched.')
@@ -81,12 +85,12 @@ export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): Ga
     requireCheck(Object.keys(spending).length === UPGRADE_IDS.length && UPGRADE_IDS.every(id => Object.hasOwn(spending, id)), 'UPGRADE_SPENDING', 'Missing actual spending records.')
     const loadout = object(r.loadout)
     requireCheck(Number.isSafeInteger(r.revision) && Number(r.revision) >= 0 && Number(r.revision) <= Number.MAX_SAFE_INTEGER - steps, 'MIGRATION_COUNTER', 'The save revision cannot advance safely.')
-    const state: GameState = { version: 11, slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), revision: number(r.revision) + steps,
-      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations),
+    const state: GameState = { version: 12, slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), revision: number(r.revision) + steps,
+      pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations), scraps: currencyUpdate ? '0' : decodeAmount(r.scraps), lifetimeScraps: currencyUpdate ? '0' : decodeAmount(r.lifetimeScraps),
       slots: list(r.slots, 256, rawSlot => { const s = object(rawSlot); return { id: text(s.i), definitionId: text(s.d), name: text(s.n), level: number(s.l), tier: number(s.t), baseValue: previous ? legacySlotBase(text(s.d)) : decodeAmount(s.b), quality: legacy ? 1 : number(s.q), purity: legacy ? 1 : number(s.p), color: choice(s.c, Object.keys(SLOT_COLORS) as SlotInstance['color'][]) } }),
       wheels: list(r.wheels, 64, rawWheel => { const w = object(rawWheel); requireCheck(w.p === 1 || w.p === 2 || !legacy && w.p === 3, 'FRAME_SCHEMA', 'Invalid wheel price revision.'); return { id: text(w.i), definitionId: text(w.d), name: text(w.n), level: number(w.l), slots: list(w.s, 10000, id => id === null ? null : text(id)), angle: number(w.a), lastUpgradeCost: decodeAmount(w.c), priceRevision: w.p === 1 ? 'wheel-1' : w.p === 2 ? 'wheel-2' : 'wheel-3', quality: legacy ? 1 : number(w.q), purity: legacy ? 1 : number(w.u) } as WheelInstance }),
       inventory: list(r.inventory, 256, text), loadout: { mainWheelId: text(loadout.mainWheelId), supportWheelIds: list(loadout.supportWheelIds, 63, text) }, upgrades: { ...r.upgrades },
-      upgradeSpending: Object.fromEntries(UPGRADE_IDS.map(id => [id, readCosts(spending[id])])) as UpgradeSpending, creditedRefunds: readCosts(r.creditedRefunds),
+      upgradeSpending: Object.fromEntries(UPGRADE_IDS.map(id => [id, readCosts(spending[id],!currencyUpdate)])) as UpgradeSpending, creditedRefunds: readCosts(r.creditedRefunds,!currencyUpdate),
       nextSlot: number(r.nextSlot), accepted: number(r.accepted), settled: number(r.settled), pending: readSpin(r.pending), last: null,
       hideMaxed: legacy ? true : boolean(r.hideMaxed), reducedMotion: boolean(r.reducedMotion), showWheelResults: boolean(r.showWheelResults), showNotifications: boolean(r.showNotifications), automatic: boolean(r.automatic), numberFormat: choice(r.numberFormat, NUMBER_FORMATS),
       notifications: readNotifications(r.notifications), diagnostics: list(r.diagnostics, 20, rawDiagnostic => { const d = object(rawDiagnostic); return { checkId: text(d.checkId), context: text(d.context), at: number(d.at) } }) }

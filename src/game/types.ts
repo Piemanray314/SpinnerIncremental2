@@ -5,7 +5,8 @@ import type { SlotchaState } from './slotchaTypes'
 import type { TraceTerm } from './terms'
 import type { SlotColor } from '../content/slotColors'
 
-export const CURRENCIES = ['pies', 'rotations'] as const
+export const SPIN_CURRENCIES = ['pies', 'rotations'] as const
+export const CURRENCIES = [...SPIN_CURRENCIES, 'scraps'] as const
 export type Currency = typeof CURRENCIES[number]
 export type ItemType = 'Resource' | 'Support' | 'Modifier'
 export type EffectKind = 'resource' | 'add' | 'multiply' | 'modifier'
@@ -63,14 +64,15 @@ export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 11; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
-  pies: Amount; rotations: Amount; lifetimePies: Amount; lifetimeRotations: Amount
+  version: 12; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
   slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
   hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
 export type Action =
+  | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }
   | { type: 'number-format'; mode: NumberFormat }

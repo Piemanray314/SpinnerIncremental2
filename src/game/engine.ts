@@ -1,3 +1,5 @@
+import { scrapItem } from './scrapping'
+import { CURRENCIES } from './types'
 import { freshSlotcha } from './slotchaTypes'
 import { UPGRADE } from '../content/upgradeIds'
 import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
@@ -21,9 +23,9 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(): GameState {
   return {
-    version: 11, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 12, slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
-    pies: '0', rotations: '0', lifetimePies: '0', lifetimeRotations: '0',
+    pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
     wheels: STARTER.wheels.map(recipe => ({ ...createWheel(recipe.id, recipe.definitionId), slots: [...recipe.slots] })),
     inventory: [...STARTER.inventory], loadout: { mainWheelId: STARTER.mainWheelId, supportWheelIds: [...STARTER.supportWheelIds] }, upgrades: freshUpgrades(),
@@ -93,7 +95,7 @@ export function transact(state: GameState, action: Action): GameState {
   const pay = (costs: Costs, free = false) => {
     validatePrice(free ? { free: true } : costs)
     if (!canAfford(next, costs)) throw new RuleRejection('You cannot afford this purchase.')
-    for (const currency of ['pies', 'rotations'] as const) next[currency] = minus(next[currency], costs[currency] ?? '0')
+    for (const currency of CURRENCIES) next[currency] = minus(next[currency], costs[currency] ?? '0')
   }
   const buy = (quote: PurchaseQuote) => {
     if (quote.unavailable === 'configuration') throw new ConfigurationError(quote.problem!.checkId, quote.problem!.detail)
@@ -103,6 +105,7 @@ export function transact(state: GameState, action: Action): GameState {
     return quote.to
   }
   switch (action.type) {
+    case 'scrap': scrapItem(next,action.kind,action.id); break
     case 'upgrade-slot': {
       const slot = getSlot(next, action.slotId)
       if (slotDefinition(slot).levelRule === 'none') throw new RuleRejection('This slot has no defined level effect.')
@@ -128,7 +131,7 @@ export function transact(state: GameState, action: Action): GameState {
       if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade.')
       if (definition.requires && next.upgrades[definition.requires] === 0) throw new RuleRejection('Unlock the previous support upgrade first.')
       const quote = quotePurchase(next, next.upgrades[action.upgradeId], definition.maxLevel, action.mode, level => globalCost(action.upgradeId, level))
-      const beforePayment = { pies: next.pies, rotations: next.rotations }
+      const beforePayment = { pies: next.pies, rotations: next.rotations, scraps: next.scraps }
       next.upgrades[action.upgradeId] = buy(quote)
       recordUpgradeSpending(next, action.upgradeId, quote, beforePayment)
       if (action.upgradeId === UPGRADE.spinningForSlots) next.notifications.slotcha = true
@@ -194,7 +197,7 @@ export function transact(state: GameState, action: Action): GameState {
     default: return assertNever(action, 'Action')
   }
   next.revision++
-  amount(next.pies); amount(next.rotations)
+  for(const currency of CURRENCIES)amount(next[currency])
   if (next.wheels.some(w => decimal(w.lastUpgradeCost).gt(next.lifetimeRotations))) throw new CalculationError('WHEEL_LEVEL_COST', 'WHEEL_LEVEL_COST: purchased level exceeds lifetime rotations.')
   return next
 }

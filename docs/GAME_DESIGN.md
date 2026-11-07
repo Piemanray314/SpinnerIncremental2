@@ -379,3 +379,9 @@ Schema 10 preserves existing slots’ original bases, progress and accepted Play
 Clear Notifications at the upper-right heading clears both categories of the current Inventory or Build screen, preserving the other screen’s unread sources and Slotcha. Parent dots continue deriving from their children. This explicit clear works even while notifications are hidden. Wheel subtype filtering matches mounted slot subtypes because frames have no intrinsic subtype.
 
 The owner approved schema-11 overflow handling: validate the source build under its old capacity rule, keep fitting mounted slots in position order and return overflow to inventory with all stats retained. Accepted Play/Slotcha outcomes remain frozen; no reset or refund.
+
+### Confirmed Scraps and disposal
+
+Scraps is a new currency shown on the right bar. Inventory adds Scrap at the detail pane’s bottom right beside Equip/Equipped. An unequipped slot gives its capacity; an inactive wheel gives half its maximum capacity, with fractional values preserved. Slots mounted on any wheel, including inactive ones, cannot be scrapped. An inactive scrapped wheel returns mounted slots to inventory unchanged. Only the selected object is consumed. Unlocks and actual global spending stay unchanged; there is no item-level refund, replacement grant or new Scraps sink.
+
+The owner requested an ignored local-only currency dropdown/amount textbox/Set Balance button on the right bar. It overwrites that selected test balance, minimally raises lifetime funding if necessary, and uses archived locked replacement. It is absent from hosted builds and does not depend on Discord login. No synthetic grant is added to the production action dispatcher. Schema 12 preserves progress and pending outcomes, adding zero scraps funds without reset.

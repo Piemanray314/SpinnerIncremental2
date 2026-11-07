@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 11 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 12 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -25,7 +25,7 @@ Definitions, nested effect data, and trait lists are readonly in TypeScript. Sta
 | multiply | type, target, value | Multiplies the target total by evaluated magnitude. Current base 2; target main. |
 | modifier | type, value | Reserved typed preview variant with no level scaling. Catalog/reward dispatch rejects it until behavior is defined and implemented; it cannot silently consume a playable landing. Ask for each new modifier's behavior. |
 
-currency is currently pies or rotations. Support target is main or an explicit supported currency. “Main” follows the main landed resource, with frame default currency for an empty landing.
+Playable slot currency is currently pies or rotations; scraps is disposal-only. Support target is main or an explicit supported currency. “Main” follows the main landed resource, with frame default currency for an empty landing.
 
 ## Owned SlotInstance
 
@@ -79,3 +79,5 @@ Slotcha rolls Pies/Rotations/Addition/Multiplier slots with independent quality/
 The shared Inventory/Build filter area has Sort/Direction above a 3-column ×2-row grid: availability/type/subtype, then quality/purity/condition. Resource subtypes are Pies/Rotations; Support subtypes are Addition/Multiplier. Exactly, At Least and At Most apply to both ratings. Changing parent type resets subtype. Color chips remain separate. Clear Notifications at the heading clears both slot/wheel source groups for this screen, preserves the other screen and Slotcha sources, works while dots are hidden, and can run during an accepted Play spin.
 
 Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings. With owner approval, old supported saves are validated under their original capacity rule, then positions are scanned in order: keep each fitting slot, replace overflow references with null and append those IDs to inventory. Every owned parameter, accepted outcome and balance is retained. Current schema-11 over-capacity data is rejected, not silently repaired. See SAVE_COMPATIBILITY.md.
+
+Inventory’s bottom-right Scrap button is enabled only for an unequipped slot and outside accepted Play. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.

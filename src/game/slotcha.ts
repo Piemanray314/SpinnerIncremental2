@@ -35,7 +35,7 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
   const costs = priceCosts(SLOTCHA.price)
   if (!canAfford(state, costs)) throw new RuleRejection('You cannot afford this slot roll.')
   // Quote and frozen result commit together; current test price is explicitly Free.
-  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), revision: state.revision + 1, slotcha: { ...state.slotcha, accepted: state.slotcha.accepted + 1, pending: generateSlotcha(state.slotcha.accepted + 1, now, random) } }
+  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: state.revision + 1, slotcha: { ...state.slotcha, accepted: state.slotcha.accepted + 1, pending: generateSlotcha(state.slotcha.accepted + 1, now, random) } }
 }
 export function settleSlotcha(state: GameState, elapsed: number): GameState {
   const roll = state.slotcha.pending

@@ -7,7 +7,7 @@ import { landedIndex, normalize } from './geometry'
 import { isAmount } from './numbers'
 import { calculate, criticalCalculation, leaf, slotCalculationV1, spinDuration } from './calculationV1'
 import { sameCritical, sameTrace } from './traceComparison'
-import { CURRENCIES } from './types'
+import { SPIN_CURRENCIES as CURRENCIES } from './types'
 import type { Spin, SpinUpgrades } from './types'
 
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -26,7 +26,7 @@ export function snapshotUpgrades(value: SpinUpgrades): SpinUpgrades {
 export function validateSpinSnapshot(spin: Spin): void {
   check(object(spin), 'SPIN_SHAPE', 'Invalid spin snapshot.')
   validateSpinUpgrades(spin.upgrades)
-  check((spin.calculationVersion === 5 || spin.calculationVersion === 6 || spin.calculationVersion === 7) && integer(spin.id) && spin.id > 0 && typeof spin.startedAt === 'number' && Number.isFinite(spin.startedAt) && spin.startedAt >= 0 && spin.durationMs === spinDuration(spin.upgrades) && CURRENCIES.includes(spin.mainCurrency), 'SPIN_SCHEMA', 'Invalid spin timing or interpretation.')
+  check((spin.calculationVersion === 5 || spin.calculationVersion === 6 || spin.calculationVersion === 7) && integer(spin.id) && spin.id > 0 && typeof spin.startedAt === 'number' && Number.isFinite(spin.startedAt) && spin.startedAt >= 0 && spin.durationMs === spinDuration(spin.upgrades) && CURRENCIES.some(c=>c===spin.mainCurrency), 'SPIN_SCHEMA', 'Invalid spin timing or interpretation.')
   check(Array.isArray(spin.landings) && spin.landings.length > 0 && spin.landings.length <= 64, 'LANDING_SCHEMA', 'Invalid wheel outcomes.')
   check(new Set(spin.landings.map(l => l?.wheelId)).size === spin.landings.length, 'LANDING_ORDER', 'Duplicate wheel outcomes.')
   const slots = spin.landings.flatMap(l => l?.slotId === null ? [] : [l?.slotId])
@@ -35,7 +35,7 @@ export function validateSpinSnapshot(spin: Spin): void {
   check(main?.operation === 'none' || main?.operation === 'resource', 'LANDING_MAIN', 'Invalid main resource operation.')
   if (main.operation === 'resource') check(main.currency === spin.mainCurrency, 'LANDING_TARGET', 'Invalid main currency.')
   for (const l of spin.landings) {
-    check(object(l) && text(l.wheelId) && text(l.wheelDefinitionId) && text(l.wheelName) && text(l.wheelColor) && integer(l.wheelLevel) && l.wheelLevel >= (spin.calculationVersion === 5 ? 1 : 0) && text(l.slotName) && integer(l.positionCount) && l.positionCount > 0 && l.positionCount <= 10000 && integer(l.index) && l.index < l.positionCount && angle(l.from) && angle(l.to) && typeof l.travel === 'number' && Number.isFinite(l.travel) && CURRENCIES.includes(l.currency) && isAmount(l.value) && isAmount(l.base), 'LANDING_SCHEMA', 'Invalid landing snapshot.')
+    check(object(l) && text(l.wheelId) && text(l.wheelDefinitionId) && text(l.wheelName) && text(l.wheelColor) && integer(l.wheelLevel) && l.wheelLevel >= (spin.calculationVersion === 5 ? 1 : 0) && text(l.slotName) && integer(l.positionCount) && l.positionCount > 0 && l.positionCount <= 10000 && integer(l.index) && l.index < l.positionCount && angle(l.from) && angle(l.to) && typeof l.travel === 'number' && Number.isFinite(l.travel) && CURRENCIES.some(c=>c===l.currency) && isAmount(l.value) && isAmount(l.base), 'LANDING_SCHEMA', 'Invalid landing snapshot.')
     check(landedIndex(l.to, l.positionCount) === l.index && l.travel >= SPIN_RULES_V1.fullTurns * 360 && l.travel < (SPIN_RULES_V1.fullTurns + 1) * 360 && Math.abs(normalize(l.from + l.travel) - l.to) < 1e-7, 'LANDING_GEOMETRY', 'Landing and actual travel disagree.')
     check(object(l.critical) && integer(l.critical.chance) && sameCritical(l.critical, criticalCalculation(l.wheelId, l.wheelLevel, spin.upgrades, l.critical.roll)), 'CRITICAL_RESULT', 'Critical rolls and their calculation disagree.')
     if (spin.calculationVersion === 7) check(validItemRating(l.wheelQuality) && validItemRating(l.wheelPurity) && ['Resource', 'Support', 'Modifier'].includes(l.wheelType!) && (l.slotId === null ? l.slotQuality === 0 && l.slotPurity === 0 : validItemRating(l.slotQuality) && validItemRating(l.slotPurity)), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity or wheel type.')
@@ -47,7 +47,7 @@ export function validateSpinSnapshot(spin: Spin): void {
       check(text(l.slotId) && text(l.slotDefinitionId) && integer(l.slotLevel) && l.slotLevel >= 1 && integer(l.slotTier) && l.slotTier >= 1 && Number.isSafeInteger(l.slotTier * SPIN_RULES_V1.levelsPerTier) && l.slotLevel <= l.slotTier * SPIN_RULES_V1.levelsPerTier, 'LANDING_VALUE', 'Invalid slot snapshot.')
       const effect = l.effect
       check(object(effect) && ['resource', 'add', 'multiply'].includes(effect.type) && isAmount(effect.value) && (spin.calculationVersion === 7 ? ['quality-level', 'none'] : ['resource-flat', 'support-percent', 'none']).includes(l.levelRule), 'LANDING_EFFECT', 'Unsupported saved effect or level handler.')
-      check(effect.type === 'resource' ? CURRENCIES.includes(effect.currency) : 'target' in effect && (effect.target === 'main' || CURRENCIES.includes(effect.target)), 'LANDING_TARGET', 'Invalid saved effect targeting.')
+      check(effect.type === 'resource' ? CURRENCIES.some(c=>c===effect.currency) : 'target' in effect && (effect.target === 'main' || CURRENCIES.some(c=>c===effect.target)), 'LANDING_TARGET', 'Invalid saved effect targeting.')
       const currency = effect.type === 'resource' ? effect.currency : 'target' in effect && effect.target !== 'main' ? effect.target : spin.mainCurrency
       check(l.operation === effect.type && l.base === effect.value && l.currency === currency, 'LANDING_VALUE', 'The landing disagrees with its saved effect.')
       expected = spin.calculationVersion === 7 ? slotCalculationV2({ id: l.slotId, level: l.slotLevel, quality: l.slotQuality!, purity: l.slotPurity! }, { effect, levelRule: l.levelRule }, l.wheelLevel, l.wheelType!, spin.upgrades, l.currency) : slotCalculationV1({ id: l.slotId, level: l.slotLevel }, { effect, levelRule: l.levelRule }, l.wheelLevel, spin.upgrades, l.currency)

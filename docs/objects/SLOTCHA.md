@@ -1,6 +1,6 @@
 # Slotcha Contract
 
-Current state schema 11 / encoding 1 / new Slotcha interpretation 2 (retained 1 supported). Slotcha acquires slots; wheel acquisition and modifiers are not implemented. FORMULAS.md owns probability, timing and price math.
+Current state schema 12 / encoding 1 / new Slotcha interpretation 2 (retained 1 supported). Slotcha acquires slots; wheel acquisition and modifiers are not implemented. FORMULAS.md owns probability, timing and price math.
 
 ## Current approved behavior
 
@@ -69,3 +69,5 @@ Rating bands are inclusive upper bounds 1/4/9/16/25/36/49/64/81/100/121/144/169/
 Type words are Pie, Rotation, Addition and Multiplier, followed by Slot. Cosmetic duplicates are allowed. New rolls use six independent samples: four parameters, color, word. Accepted v2 inputs and vocabulary must keep these meanings through future updates; changing them requires an explicit interpretation strategy. Existing owned names/colors are retained; pending v1 grants retain original Pie Slot/Rotation Slot/Addition Slot/Multiplier Slot and brown/gray/green/blue defaults.
 
 Sources added: content/slotNames.ts, game/slotNames.ts, game/slotchaTiming.ts, persistence/capacityMigration.ts. Schema 11 validates supported old builds before the owner-approved ordered overflow return; no progress reset or accepted reward/timing rewrite.
+
+Scraps adds no acquisition type or reward. Normal grants keep their independent timing/reservation. If the latest completed slot is later scrapped, lastSlotId remains its completed source identity; the result view tolerates its absence and never grants it again. Schema 12 initializes disposal funds only, preserving accepted v1/v2 outcomes.

@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 11 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 12 / encoding 1 / rules-2 / calculation format 7 (retained formats 5/6 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -64,3 +64,5 @@ Slots/wheels are separately owned items with intrinsic baselines 1/0 respectivel
 Sources: [upgrades.ts](../../src/content/upgrades.ts), [types.ts](../../src/game/types.ts), [costs.ts](../../src/game/costs.ts), [spending.ts](../../src/game/spending.ts), [engine.ts](../../src/game/engine.ts), [rulesMigration.ts](../../src/persistence/rulesMigration.ts), [codec.ts](../../src/persistence/codec.ts).
 
 Hide Maxed is a saved presentation preference (GameState.hideMaxed), default true for new and earlier saves. It survives navigation/reload and is independent of purchased levels, spending and price migrations. Quality/purity and new individual formulas do not change global prices or reset policy; slot/wheel contracts and FORMULAS.md own that separate progression.
+
+Scraps is registered as a third cost/spending/refund currency in schema 12. No current upgrade price changes or uses it. Shared quotes/payments and actual-spending serialization include it; older s-coded maps are refused. Scrapping a granted item does not reset the granting upgrade, refund payments or allow repurchase. Grant-reset retention decisions remain required.

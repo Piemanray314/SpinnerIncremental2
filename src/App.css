@@ -453,3 +453,6 @@ nav button[aria-current]::after { opacity: 0; }
 .build-screen .build-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @container build (max-width:580px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:720px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } .list-filters button { font-size:12px; } .item-rating-filter {font-size:12px;} }
+
+.inventory-equip { gap:8px; }
+.scrap-button { border-color:#794b43; background:#af7870; color:#fff6ef; }

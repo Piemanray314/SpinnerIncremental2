@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 6, 2026 / state schema 11 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
+Current rules: November 7, 2026 / state schema 12 / encoding 1 / rules-2 / new calculation format 7 (retained formats 5/6 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -236,3 +236,14 @@ After the four parameter draws, sample color with weights Red/Orange/Yellow/Gree
 Name = rating adjective + optional base adjective + color word + type word + “Slot”, separated by single spaces. Rating index=ceil(sqrt(q×p))−1 in the owner’s ordered 20-word list, interpreting square thresholds as inclusive upper bounds: 1 Useless, 2..4 Garbage, 5..9 Terrible, …, 362..400 Perfect. Round b to three significant digits for naming only; use normalized mantissa digits without insignificant trailing zeros, take the last two (duplicate a sole digit), and let d=(digit1+digit2) mod 10. d=0/2/4/6/8 gives Silly/Sussy/Slimy/Stinky/Scary; odd d omits the word. Examples: 10 or 0.1 → digits 11 → Sussy; 1.235 → rounded 1.24 → digits 24 → Stinky; 2.5 → digits 25 → omit. No economic rounding occurs. Exact vocabulary and type labels are in objects/SLOTCHA.md and content/slotNames.ts; game/slotNames.ts owns assembly. Existing owned names/colors and interpretation-1 pending grants remain unchanged.
 
 Rating filters compare both selected values using the shared Exactly (=), At Least (≥), or At Most (≤) condition; Any imposes no constraint. Dropdown domain is the sorted unique owned ratings in that item category, independent of other filters. No reward or saved amount uses these comparisons.
+
+## Scraps (owner-approved)
+
+- Slot disposal gain = its current derived capacity C_r/C_a/C_m from the capacity formulas above, independent of level spending.
+- Wheel disposal gain = WheelDefinition.maxCapacity / 2, independent of occupied positions, used capacity or purchased levels. Do not floor: a current support with maxCapacity=1 gives 0.5 scraps.
+- Scrap balance and lifetimeScraps each increase by that gain in the same immutable transaction that removes the selected owned item. Pies/rotations, their lifetimes, actual upgrade payments and accepted outcomes are unchanged. Inventory disposal is not a wheel reward or price refund; no critical/production scaling applies. Equipped slots (including on inactive wheels) and active wheels cannot be scrapped. Scrapping an inactive wheel returns mounted slots unchanged to inventory; only the wheel is consumed.
+- Scraps is acquisition/disposal currency only in this release. No Scraps price, spin resource, Slotcha subtype, modifier or spending progression is introduced. Shared validated cost/refund machinery supports all three currencies without changing existing prices. Frozen spin formats 5/6/7 retain pies/rotations only.
+- Conservative funding for currency c: currentBalance(c)≤lifetime(c)+creditedRefunds(c). Add lifetimeScraps to the same bound; this is local consistency validation, not proof of provenance or cheating.
+- Private local dev editor: balance(c)=requested canonical nonnegative amount; lifetime(c)=max(oldLifetime(c), max(0,requested−creditedRefunds(c))). Other currencies, payments, refunds and accepted counters are unchanged. No production action exposes this test-fixture operation. It requires no pending spins, archives/replaces both checkpoints under the existing lock/revision/cancellation path, and changes no cloud data. Scientific inputs such as 1e1000 stay Decimal amounts.
+
+Sources: game/scrapping.ts, game/currencies.ts, game/engine.ts, presentation/currencies.ts, persistence/codec.ts and schema.ts. Currency contracts: objects/CURRENCIES.md. The balance editor implementation and tests remain Git-ignored under .local-dev/.
