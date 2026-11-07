@@ -12,6 +12,7 @@ import type { CloudDependencies, CloudEnv } from '../server/cloud/types'
 import type { CloudReceipt, CloudSession } from '../src/services/cloudTypes'
 import old from './fixtures/v7.json'
 import v8 from './fixtures/v8.json'
+import v10 from './fixtures/v10.json'
 
 afterEach(() => vi.restoreAllMocks())
 const user = '123456789012345678', other = '223456789012345678', owner = '323456789012345678'
@@ -137,11 +138,11 @@ describe('Cloudflare D1 snapshot API', () => {
     try {
       expect((await f.call('save', { ...f.op(), snapshot: v8.pending })).status).toBe(200)
       const original = JSON.parse(String(f.row().payload))
-      expect(original.version).toBe(10)
+      expect(original.version).toBe(11)
       expect(decodeSave(original)).toEqual(decodeSave(v8.pending))
       expect(settleSpin(decodeSave(original), 99999).pies).toBe('40')
       f.advance(CLOUD_COOLDOWN_MS)
-      const state = freshState(); state.hideMaxed = false; state.slots[0].quality = 16; state.slots[0].purity = 7; state.wheels[0].quality = 4; state.wheels[0].purity = 9
+      const state = freshState(); state.hideMaxed = false; state.slots[4].quality = 16; state.slots[4].purity = 7; state.wheels[0].quality = 4; state.wheels[0].purity = 9
       expect((await f.call('save', { ...f.op(1), snapshot: encodeSave(state) })).status).toBe(200)
       expect(f.row().backup_payload).toBe(JSON.stringify(original))
       f.advance(CLOUD_COOLDOWN_MS)
@@ -159,12 +160,25 @@ describe('Cloudflare D1 snapshot API', () => {
       const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
       const restored=decodeSave((await response.json() as CloudReceipt).snapshot)
       expect(restored).toEqual(pending)
-      const granted=settleSlotcha(restored,12000)
+      const granted=settleSlotcha(restored,16000)
       expect(granted.slots).toHaveLength(6);expect(granted.pies).toBe('0');expect(granted.lifetimeRotations).toBe('0')
       expect(settleSlotcha(granted,99999)).toBe(granted)
       const done=settleSpin(granted,3000)
       expect(done.pies).toBe('3');expect(done.slots).toHaveLength(6)
     } finally { f.close() }
+  })
+  it('preserves accepted schema-10 outcomes while returning capacity overflow on Cloud Load',async()=>{
+    const f=await fixture()
+    try{
+      const original=JSON.stringify(v10.pending)
+      await f.db.prepare('UPDATE cloud_profiles SET payload=?1, cloud_revision=1 WHERE discord_id=?2').bind(original,user).run()
+      const response=await f.call('load',f.op(1));expect(response.status).toBe(200)
+      const restored=decodeSave((await response.json() as CloudReceipt).snapshot)
+      expect(restored.inventory).toEqual(['s5','s3','s4','s6'])
+      expect(restored.pending?.pies.value).toBe('33.3312')
+      expect(settleSlotcha(restored,12000).slots.at(-1)).toMatchObject({name:'Pie Slot',color:'brown'})
+      expect(f.row().payload).toBe(original)
+    }finally{f.close()}
   })
   it('preserves both snapshots and cooldown when D1 fails, without exposing technical details', async () => {
     const f = await fixture(), errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -1,3 +1,4 @@
+import { ClearNotifications } from './ClearNotifications'
 import { useFormatting } from './useFormatting'
 import { buildFocus } from './itemSelection'
 import type { ItemSelection } from './itemSelection'
@@ -11,7 +12,7 @@ import { WheelList } from './WheelList'
 import { WheelView } from './WheelView'
 import { ItemTabs } from './ItemTabs'
 
-export function BuildEditor({ state, disabled, action, openItem, selection = null }: { state: GameState; disabled: boolean; action: (a: Action) => void; openItem: (kind: 'slot' | 'wheel', id: string) => void; selection?: ItemSelection }) {
+export function BuildEditor({ state, disabled, action, openItem, selection = null, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; openItem: (kind: 'slot' | 'wheel', id: string) => void; selection?: ItemSelection; notificationsDisabled?:boolean }) {
   const { formatMultiplier, formatNumber } = useFormatting()
   const initial = buildFocus(state, selection)
   const [kind, setKind] = useState<'slot' | 'wheel'>(initial.kind), [wheelId, setWheelId] = useState(initial.wheelId)
@@ -26,7 +27,7 @@ export function BuildEditor({ state, disabled, action, openItem, selection = nul
   const supportIndex = state.loadout.supportWheelIds.indexOf(wheel.id), selectedWheel = state.wheels.find(w => w.id === ownedWheelId)
   const canAdd = selectedWheel && wheelDefinition(selectedWheel).roles.includes('support') && !activeWheels(state).some(w => w.id === selectedWheel.id)
   const cycle = (direction: number) => { setWheelId(wheels[(wheelIndex + direction + wheels.length) % wheels.length].id); setPosition(null) }
-  return <section className="screen build-screen"><div className="screen-heading"><h1>Build</h1></div>
+  return <section className="screen build-screen"><div className="screen-heading"><h1>Build</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled} /></div>
     <ItemTabs state={state} context="Build" kind={kind} select={setKind} />
     <div className="collection-panel"><div className="split-screen build-columns">
 

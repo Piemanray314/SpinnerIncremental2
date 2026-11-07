@@ -2,6 +2,7 @@ import { buildUnlocked } from '../game/progression'
 import type { ItemSelection } from './itemSelection'
 export type { ItemSelection } from './itemSelection'
 import { UPGRADE } from '../content/upgradeIds'
+import { ClearNotifications } from './ClearNotifications'
 import { useFormatting } from './useFormatting'
 import { activeWheels, slotCapacity, slotColor, maxSlotLevel, slotDefinition, slotPlacement, usedCapacity, wheelDefinition } from '../game/entities'
 import { quotePurchase, wheelCost, slotLevelQuote, canPrestigeSlot, slotPrestigeQuote, slotPrestige } from '../game/costs'
@@ -19,7 +20,7 @@ function LevelBar({ slot }: { slot: SlotInstance }) {
   const max = maxSlotLevel(slot)
   return <div className="level-progress" role="progressbar" aria-label="Slot Level Progress" aria-valuemin={0} aria-valuemax={max} aria-valuenow={slot.level}><span style={{ width: (slot.level / max * 100) + '%' }} /><b>Lv {formatNumber(slot.level)} / {formatNumber(max)}</b></div>
 }
-export function Inventory({ state, disabled, action, selection, select, openBuild }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void }) {
+export function Inventory({ state, disabled, action, selection, select, openBuild, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean }) {
   const { formatMultiplier, formatNumber, formatPercentage, slotText, options } = useFormatting()
   const kind = selection?.kind ?? 'slot', slot = state.slots.find(s => s.id === selection?.id) ?? state.slots[0]
   const wheel = state.wheels.find(w => w.id === selection?.id) ?? state.wheels[0]
@@ -33,7 +34,7 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
   const slotEffect = (level: number) => <span title={slotEffectAtLevel(state, slot.id, slot.level, { ...options, display: 'exact' }) + ' → ' + slotEffectAtLevel(state, slot.id, level, { ...options, display: 'exact' })}>{slotEffectAtLevel(state, slot.id, slot.level, options)}{level !== slot.level && <> → {slotEffectAtLevel(state, slot.id, level, options)}</>}</span>
   const wheelEffect = (level: number) => <><span>{formatMultiplier(wheelMultiplier(wheel.level, frame.type))}{level !== wheel.level && <> → {formatMultiplier(wheelMultiplier(level, frame.type))}</>} to All Eligible Slots</span><span>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}{level !== wheel.level && <> → {formatPercentage(level + state.upgrades[UPGRADE.luckyWheels])}</>}</span></>
   return <section className="screen inventory-screen">
-    <div className="screen-heading"><h1>Inventory</h1></div>
+    <div className="screen-heading"><h1>Inventory</h1><ClearNotifications state={state} context="Inventory" action={action} disabled={notificationsDisabled} /></div>
     <ItemTabs state={state} context="Inventory" kind={kind} select={kind => select({ kind, id: kind === 'slot' ? state.slots[0]?.id ?? '' : state.wheels[0].id })} />
     <div className="collection-panel"><div className="split-screen">
 

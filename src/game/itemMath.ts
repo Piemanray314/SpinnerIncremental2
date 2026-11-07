@@ -47,8 +47,7 @@ export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply',
     case 'multiply': argument = b.minus(2); factor = 4; break
     default: return assertNever(kind, 'Slot capacity formula')
   }
-  if (kind !== 'resource' && b.lte(2)) return 1
-  const logged = argument.log(10).times(factor).floor()
+  const logged = kind !== 'resource' && b.lte(2) ? decimal(1) : argument.log(10).times(factor).floor().clamp(1,Infinity)
   const capacity = decimal(quality).times(purity).sqrt().times(logged).ceil().clamp(1, Infinity).toNumber()
   if (!Number.isSafeInteger(capacity)) throw new NumericRangeError()
   return capacity

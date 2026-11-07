@@ -68,8 +68,8 @@ function GameScreen() {
           <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
           <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}</div></div>
         </section>}
-        {screen === 'Inventory' && <Inventory state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} openBuild={item => { focusBuild(item); setScreen('Build') }} />}
-        {screen === 'Build' && buildUnlocked(state) && <BuildEditor state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} />}
+        {screen === 'Inventory' && <Inventory notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} openBuild={item => { focusBuild(item); setScreen('Build') }} />}
+        {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => setScreen('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <Slotcha view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} reduced={reduced} />}
         {screen === 'Glossary' && <Glossary state={state} />}

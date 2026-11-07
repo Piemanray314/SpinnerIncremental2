@@ -38,7 +38,7 @@ describe('quality/purity formulas from independent worked values', () => {
     expect(capacityFor('102', 'add', 4, 9)).toBe(24)
     expect(capacityFor('102', 'multiply', 4, 9)).toBe(48)
     for (const kind of ['resource', 'add', 'multiply'] as const) for (const base of ['1', '2', '2.5', '3']) expect(capacityFor(base, kind, 1, 1)).toBe(1)
-    expect(capacityFor('2', 'multiply', 20, 20)).toBe(1)
+    expect(capacityFor('2', 'multiply', 20, 20)).toBe(20)
     expect(slotCapacity(createSlot('s8', 'pie3'))).toBe(1)
   })
   it('separates Resource and Support wheel scaling and keeps modifier previews neutral', () => {
@@ -60,7 +60,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(10); expect(state.revision).toBe(v8.pending.revision + 2)
+    expect(state.version).toBe(11); expect(state.revision).toBe(v8.pending.revision + 3)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)
@@ -81,6 +81,7 @@ describe('preserved schema-8 progress and frozen accepted interpretation', () =>
   })
   it('round-trips all current attributes/frozen inputs and refuses out-of-range or missing new fields', () => {
     const state = fullBuild(); state.slots[0].quality = 20; state.slots[0].purity = 20; state.wheels[0].quality = 20; state.wheels[0].purity = 20
+    state.wheels[0].slots[0]=null;state.inventory.push(state.slots[0].id)
     const pending = acceptSpin(state, 1000, () => 0), wire = encodeSave(pending)
     expect(decodeSave(wire)).toEqual(pending)
     for (const invalid of [0, 21, -1, 1.5]) {
@@ -179,7 +180,7 @@ describe('atomic rating/preference checkpoint migration and local diagnostics', 
     const malformed = encodeSave(freshState()); malformed.slots[0].q = 21
     await records(factory, store => { store.put(malformed, 'current'); store.put(v8.pending, 'backup') })
     try {
-      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 10 } })
+      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version: 11 } })
       expect(await record(factory, 'current')).toEqual(malformed)
       expect(await record(factory, 'integrity-diagnostic')).toEqual({ checkId: 'ITEM_QUALITY_PURITY', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
       await repository.recover()

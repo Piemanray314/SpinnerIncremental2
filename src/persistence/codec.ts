@@ -1,3 +1,4 @@
+import { reconcileCapacity } from './capacityMigration'
 import { legacySlotBase } from './legacyItemBase'
 import { freshSlotcha } from '../game/slotchaTypes'
 import { encodeSlotcha, readSlotcha } from './slotchaCodec'
@@ -12,7 +13,7 @@ import { NOTIFICATION_GROUPS } from '../game/notifications'
 import type { Notifications, GameState, Costs, UpgradeSpending, SlotInstance, WheelInstance } from '../game/types'
 import { CURRENCIES } from '../game/types'
 import { boundInput } from './bounds'
-import { record, validateSave, validateUpgrades } from './schema'
+import { record, validateSave, validateUpgrades, validateBeforeCapacityUpdate } from './schema'
 import { requireCheck, SaveProblem } from './errors'
 import { migrateRules } from './rulesMigration'
 import { decodeLegacySave } from './legacyV7'
@@ -48,7 +49,7 @@ function readNotifications(raw: unknown): Notifications {
 export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY): StoredState {
   boundInput(input)
   const s = validateSave(input, policy.current)
-  return { version: 10, slotcha: encodeSlotcha(s.slotcha), encoding: 1, tuning: s.tuning, rulesRevision: s.rulesRevision, revision: s.revision,
+  return { version: 11, slotcha: encodeSlotcha(s.slotcha), encoding: 1, tuning: s.tuning, rulesRevision: s.rulesRevision, revision: s.revision,
     pies: encodeAmount(s.pies), rotations: encodeAmount(s.rotations), lifetimePies: encodeAmount(s.lifetimePies), lifetimeRotations: encodeAmount(s.lifetimeRotations),
     slots: s.slots.map(slot => ({ i: slot.id, d: slot.definitionId, n: slot.name, l: slot.level, t: slot.tier, q: slot.quality, p: slot.purity, b: encodeAmount(slot.baseValue), c: slot.color })),
     wheels: s.wheels.map(w => ({ i: w.id, d: w.definitionId, n: w.name, l: w.level, s: [...w.slots], a: w.angle, c: encodeAmount(w.lastUpgradeCost), p: w.priceRevision === 'wheel-1' ? 1 : w.priceRevision === 'wheel-2' ? 2 : 3, q: w.quality, u: w.purity })),
@@ -61,7 +62,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
 }
 export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): GameState {
   if (record(raw)) {
-    if (typeof raw.version === 'number' && raw.version > 10 || (raw.version === 8 || raw.version === 9 || raw.version === 10) && typeof raw.encoding === 'number' && raw.encoding > 1) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+    if (typeof raw.version === 'number' && raw.version > 11 || (raw.version === 8 || raw.version === 9 || raw.version === 10 || raw.version === 11) && typeof raw.encoding === 'number' && raw.encoding > 1) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
     if (typeof raw.tuning === 'string' && raw.tuning !== TUNING.revision) throw new SaveProblem('CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
     if (raw.version === 6 || raw.version === 7) return decodeLegacySave(raw, policy)
   }
@@ -69,17 +70,18 @@ export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): Ga
     boundInput(raw)
     const r = object(raw)
     const legacy = r.version === 8, previous = legacy || r.version === 9
-    const steps = previous ? 10 - Number(r.version) : 0
-    requireCheck((previous || r.version === 10) && r.encoding === 1, 'SAVE_VERSION', 'Unsupported save schema or encoding.')
+    const capacityUpdate=previous || r.version===10
+    const steps = capacityUpdate ? 11 - Number(r.version) : 0
+    requireCheck((capacityUpdate || r.version === 11) && r.encoding === 1, 'SAVE_VERSION', 'Unsupported save schema or encoding.')
     if (record(r.pending) && typeof r.pending.v === 'number' && r.pending.v > 7) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
     if (legacy && record(r.pending) && typeof r.pending.v === 'number' && r.pending.v > 6) throw new SaveProblem('SPIN_SCHEMA', 'Schema 8 cannot contain a newer calculation interpretation.')
-    if (!previous && record(r.slotcha) && record(r.slotcha.pending) && typeof r.slotcha.pending.v === 'number' && r.slotcha.pending.v > 1) throw new SaveProblem('SAVE_NEWER', 'This slot roll needs a newer version of the game. It has been left untouched.')
+    if (!previous && record(r.slotcha) && record(r.slotcha.pending) && typeof r.slotcha.pending.v === 'number' && r.slotcha.pending.v > (r.version===10?1:2)) throw new SaveProblem('SAVE_NEWER', 'This slot roll needs a newer version of the game. It has been left untouched.')
     validateUpgrades(r.upgrades)
     const spending = object(r.upgradeSpending)
     requireCheck(Object.keys(spending).length === UPGRADE_IDS.length && UPGRADE_IDS.every(id => Object.hasOwn(spending, id)), 'UPGRADE_SPENDING', 'Missing actual spending records.')
     const loadout = object(r.loadout)
     requireCheck(Number.isSafeInteger(r.revision) && Number(r.revision) >= 0 && Number(r.revision) <= Number.MAX_SAFE_INTEGER - steps, 'MIGRATION_COUNTER', 'The save revision cannot advance safely.')
-    const state: GameState = { version: 10, slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), revision: number(r.revision) + steps,
+    const state: GameState = { version: 11, slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), revision: number(r.revision) + steps,
       pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations),
       slots: list(r.slots, 256, rawSlot => { const s = object(rawSlot); return { id: text(s.i), definitionId: text(s.d), name: text(s.n), level: number(s.l), tier: number(s.t), baseValue: previous ? legacySlotBase(text(s.d)) : decodeAmount(s.b), quality: legacy ? 1 : number(s.q), purity: legacy ? 1 : number(s.p), color: choice(s.c, Object.keys(SLOT_COLORS) as SlotInstance['color'][]) } }),
       wheels: list(r.wheels, 64, rawWheel => { const w = object(rawWheel); requireCheck(w.p === 1 || w.p === 2 || !legacy && w.p === 3, 'FRAME_SCHEMA', 'Invalid wheel price revision.'); return { id: text(w.i), definitionId: text(w.d), name: text(w.n), level: number(w.l), slots: list(w.s, 10000, id => id === null ? null : text(id)), angle: number(w.a), lastUpgradeCost: decodeAmount(w.c), priceRevision: w.p === 1 ? 'wheel-1' : w.p === 2 ? 'wheel-2' : 'wheel-3', quality: legacy ? 1 : number(w.q), purity: legacy ? 1 : number(w.u) } as WheelInstance }),
@@ -88,6 +90,6 @@ export function decodeSave(raw: unknown, policy: RulesPolicy = RULES_POLICY): Ga
       nextSlot: number(r.nextSlot), accepted: number(r.accepted), settled: number(r.settled), pending: readSpin(r.pending), last: null,
       hideMaxed: legacy ? true : boolean(r.hideMaxed), reducedMotion: boolean(r.reducedMotion), showWheelResults: boolean(r.showWheelResults), showNotifications: boolean(r.showNotifications), automatic: boolean(r.automatic), numberFormat: choice(r.numberFormat, NUMBER_FORMATS),
       notifications: readNotifications(r.notifications), diagnostics: list(r.diagnostics, 20, rawDiagnostic => { const d = object(rawDiagnostic); return { checkId: text(d.checkId), context: text(d.context), at: number(d.at) } }) }
-    return migrateRules(state, policy)
+    return migrateRules(capacityUpdate?reconcileCapacity(validateBeforeCapacityUpdate(state,state.rulesRevision)):state, policy)
   } catch (error) { if (error instanceof SaveProblem) throw error; throw new SaveProblem('SAVE_SHAPE', 'The local save contains an invalid snapshot or numeric value.') }
 }
