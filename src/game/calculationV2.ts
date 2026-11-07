@@ -1,7 +1,7 @@
 import { UPGRADE } from '../content/upgradeIds'
 import { amount, decimal } from './numbers'
 import { leaf, operation } from './calculationV1'
-import { intrinsicSlotValue, assertItemRatings } from './itemMath'
+import { intrinsicSlotValueV1 as intrinsicSlotValue, assertItemRatings } from './itemMath'
 import { assertNever, ConfigurationError } from './errors'
 import type { Currency, ItemType, SlotDefinition, SlotInstance, SpinUpgrades, Trace } from './types'
 

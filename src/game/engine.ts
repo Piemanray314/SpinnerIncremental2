@@ -1,3 +1,4 @@
+import { itemNameProblem } from './itemNames'
 import { comboInputs,comboOutcome,calculateWithCombos,freshCombo } from './combos'
 import { SPIN_RESULT_MODES } from './spinResults'
 import { GUIDE_DESTINATIONS, guideDestinationUnlocked, isGuideDestination } from './guideHints'
@@ -29,11 +30,11 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(startedAt=0): GameState {
   return {
-    version: 14, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 15, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
-    slots: STARTER.slots.map(([id, definitionId]) => createSlot(id, definitionId)),
-    wheels: STARTER.wheels.map(recipe => ({ ...createWheel(recipe.id, recipe.definitionId), slots: [...recipe.slots] })),
+    slots: STARTER.slots.map(([id, definitionId]) => ({...createSlot(id, definitionId),scrapProtected:true})),
+    wheels: STARTER.wheels.map(recipe => ({ ...createWheel(recipe.id, recipe.definitionId), scrapProtected:true, slots: [...recipe.slots] })),
     inventory: [...STARTER.inventory], loadout: { mainWheelId: STARTER.mainWheelId, supportWheelIds: [...STARTER.supportWheelIds] }, upgrades: freshUpgrades(),
     nextSlot: STARTER.nextSlot, accepted: 0, settled: 0, pending: null, last: null, reducedMotion: false, showWheelResults: true, diagnostics: [],
   }
@@ -59,10 +60,10 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
     return { slotColor:slot?.color??null,combo:comboOutcome(wheel.id,wheel.combo,slot?.color??null,combos),positionCount: wheel.slots.length, effect: effect ? { ...effect } : null, levelRule: definition?.levelRule ?? 'none', wheelId: wheel.id, wheelDefinitionId: wheel.definitionId, wheelName: wheel.name, wheelColor: frame.color, wheelLevel: wheel.level,
       slotId, slotDefinitionId: slot?.definitionId ?? null, slotName: slot?.name ?? 'Empty', slotLevel: slot?.level ?? 0, slotTier: slot?.tier ?? 0, slotQuality: slot?.quality ?? 0, slotPurity: slot?.purity ?? 0, wheelQuality: wheel.quality, wheelPurity: wheel.purity, wheelType: frame.type,
       index, ...travel, currency, operation: effect?.type ?? 'none', value: calculation.value, base: effect?.value ?? '0', calculation,
-      critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random()) }
+      critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random(), slot !== null) }
   })
   return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
-    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 8, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateWithCombos(landings,combos) } }
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 10, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateWithCombos(landings,combos,state.upgrades[UPGRADE.comboRotations]>0) } }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
   const spin = state.pending
@@ -132,6 +133,13 @@ export function transact(state: GameState, action: Action): GameState {
     return quote.to
   }
   switch (action.type) {
+    case 'rename-item': {
+      const problem=itemNameProblem(action.name)
+      if(problem)throw new RuleRejection(problem)
+      const item=action.kind==='slot'?getSlot(next,action.id):action.kind==='wheel'?getWheel(next,action.id):assertNever(action.kind,'Rename item kind')
+      item.name=action.name.trim()
+      break
+    }
     case 'scrap': scrapItem(next,action.kind,action.id); break
     case 'upgrade-slot': {
       const slot = getSlot(next, action.slotId)
@@ -150,7 +158,7 @@ export function transact(state: GameState, action: Action): GameState {
       const wheel = getWheel(next, action.wheelId)
       wheel.level = buy(quotePurchase(next, wheel.level, Number.MAX_SAFE_INTEGER, action.mode ?? 1, level => wheelCost(level, wheel), { monotone: true }))
       wheel.lastUpgradeCost = wheelCost(wheel.level - 1, wheel).rotations!
-      wheel.priceRevision = 'wheel-4'
+      wheel.priceRevision = 'wheel-5'
       break
     }
     case 'buy-global': {
@@ -168,8 +176,8 @@ export function transact(state: GameState, action: Action): GameState {
         if (next.slots.length + Number(!!next.slotcha.pending) >= 256 || next.nextSlot + Number(!!next.slotcha.pending) >= 999999 || next.wheels.length >= 64) throw new RuleRejection('The prototype owned-item limit has been reached.')
         const recipe = SUPPORT_GRANTS[definition.grant]
         if (next.wheels.some(w => w.id === recipe.wheelId)) throw new RuleRejection('This support wheel is already owned.')
-        const slot = createSlot('s' + next.nextSlot++, recipe.slotDefinitionId)
-        const wheel = createWheel(recipe.wheelId, recipe.wheelDefinitionId)
+        const slot = { ...createSlot('s' + next.nextSlot++, recipe.slotDefinitionId), scrapProtected:true }
+        const wheel = { ...createWheel(recipe.wheelId, recipe.wheelDefinitionId), scrapProtected:true }
         wheel.slots[0] = slot.id
         next.slots.push(slot); next.wheels.push(wheel)
         notifyOwned(next, [slot.id], [wheel.id])

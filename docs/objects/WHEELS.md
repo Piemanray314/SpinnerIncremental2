@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 13 / encoding 1 / rules-2 / new calculation format 8 (retained formats 5/6/7 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 15 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -24,6 +24,7 @@ Definitions and their compatibility/role lists are readonly in TypeScript. Start
 
 | Parameter | Type / Default | Contract |
 | --- | --- | --- |
+| scrapProtected | readonly boolean / false for ordinary new acquisitions | Starter and upgrade-granted items are true; no in-game action removes protection. |
 | id | unique string | Stable owned identity; no effect/role branching on ID. |
 | definitionId | known definition ID | Resolves frame rules/content. |
 | name | string / definition name | Owned display name; duplicate names allowed. |
@@ -34,7 +35,7 @@ Definitions and their compatibility/role lists are readonly in TypeScript. Start
 | combo | {color, count} / null,0 | Owned color history; see COMBOS.md. |
 | angle | finite degrees [0,360) | Last settled play orientation; initial center offset from geometry helper. |
 | lastUpgradeCost | Amount / 0 | Actual retained previous purchased wheel-level price in rotations; checked against its price revision and lifetime rotations. |
-| priceRevision | wheel-1 / wheel-2 / wheel-3 / wheel-4 (new default) | Retained original / Level-0 ×100 / original quality-purity / current post-floor rating-factor interpretations. Next purchase records wheel-4. |
+| priceRevision | wheel-1 / wheel-2 / wheel-3 / wheel-4 / wheel-5 (new default) | Retained original / Level-0 ×100 / original quality-purity / full-purity post-floor / current clamped half-purity interpretations. Next purchase records wheel-5. |
 
 A wheel has no duplicated mutable usedCapacity, active flag, support-order index, tier, max-level, or prestige field. Those relationships/values derive from definitions or loadout.
 
@@ -69,7 +70,7 @@ Sources: [types.ts](../../src/game/types.ts), [entities.ts](../../src/game/entit
 
 Inventory's Buy 1 and Buy Max use equal-height columns with validated quoted prices (Max cumulative), level progression, current → quoted all-slot scaling, and current → quoted critical chance including Lucky Wheels. Both previews use the existing wheel scaling/percentage formatting; they do not mutate current levels, trigger rolls or alter costs.
 
-Schema 9 preserves existing owned levels, last payments, balances, placements and pending outcomes, assigning q/p=1 to earlier items. Original wheel-1/wheel-2 prices remain frozen for payment consistency; all new purchases use wheel-4, current definition baseValue and owned ratings. Current first upgrade is 300 rotations at b=q=p=1, retaining ×100 after flooring. No individual refund or reset is fabricated. The established global refund policy is unchanged.
+Schema 9 preserves existing owned levels, last payments, balances, placements and pending outcomes, assigning q/p=1 to earlier items. Wheel-1/2/3/4 prices remain frozen for payment consistency; new purchases use wheel-5, current definition baseValue and owned ratings. Current first upgrade is 300 rotations at b=q=p=1, retaining ×100 after flooring. No individual refund or reset is fabricated. The established global refund policy is unchanged.
 
 Inventory and Build use the same square preview with Q top-right/P bottom-right and no tier. Exact-quality/purity filters use Any or 1..20. Equip/Equipped navigates and selects without activating a wheel; an inactive wheel holding the selected slot can be previewed/edited without becoming active. Explicit Add Support still enforces unlocked positions.
 
@@ -88,3 +89,16 @@ Current wheel scrapping is locked: its future wheel-earning prerequisite is not 
 Schema 14 adds combo={color:null|paletteID,count:safe nonnegative integer}; current wire h=[color,count]. It is owned history, updated once from accepted format-8 outcomes. See COMBOS.md for matching, caps, reset and targeting. Frame position count remains fixed. Effective maximum capacity is definition base + floor((level+1)^2/4); every placement check, list, sort, Inventory/Build readout and wheel-upgrade preview uses the same helper. Upgrading never adds positions or moves owned slots. Initial supports retain one granted slot; additional positions start empty. An unlocked active support position with no wheel renders a No Equipped Wheel circle; it is not an owned/active wheel and earns no travel/critical/combo result.
 
 Source-13 support frames expand with nulls, preserving levels, old payments, angle and accepted results; histories start at zero. Retained wheel-3 prices validate the old rating curve. New wheel-4 prices add 10^(purity+quality−2) after the prior floor/×100. See SAVE_COMPATIBILITY.md. Play result modes are saved Permanent/Brief/Never, with Brief default. Permanent retains the session's last result box without fading, until another accepted spin; refresh still clears session-only history. Resource popups include currency names, and positive combos add [N Combo!]. Settings Show Results remains synchronized with the mode.
+
+Known malformed schema-14 development supports with one legacy position can use the explicit validated repair described in SAVE_COMPATIBILITY.md. It only adds null positions to the frozen 5/6-position shapes, retains the settled angle and accepted visual/reward snapshot, and archives originals before replacing both checkpoints. Normal construction and serialization must always round-trip both support grants with the complete position arrays; the ordinary validator reports frame identity plus expected/actual counts and does not accept arbitrary shortened frames.
+
+
+Schema 15 persists readonly scrapProtected as z. Fresh starter and both upgrade-granted wheels are protected even when inactive; future ordinary acquisitions default false. This does not unlock wheel disposal. In format 9 an empty landed position has effective critical chance/hits 0 and factor 1; a critical random sample is still consumed. Retained accepted formats 5..8 preserve their own empty-critical semantics. The frame color remains on rim/hub/identity visuals, while occupied sectors use each slot's palette color and empty positions use background color.
+
+
+Current individual prices multiply by 10^max(0,quality+floor(purity/2)−2), after the unchanged floor/×100. Existing wheel-4 payments retain 10^(purity+quality−2), and next purchases record wheel-5; validation checks the saved interpretation, not today's quote. There is no reset/refund or new gameplay limit. Wire price code 5 is explicit; unknown newer codes stay protected.
+
+Inventory and Build remember wheel filters and selected owned identities independently for the current UI session, including their Wheels subtab. Build Open targets the latest selected left-list wheel, even if a different wheel is loaded on the workbench. Latest selection uses a warm orange outline; the other retained selection stays yellow. Explicit Open/Equip focus resets only filters hiding the target; ordinary navigation keeps them. UI memory is not a wheel parameter or gameplay save field.
+
+
+Inventory Rename edits only an owned instance's name through the validated rename-item action. The native modal preselects the current name and provides Cancel/Confirm, Enter submission and Escape cancellation. Names are trimmed, nonempty, at most the existing 128 UTF-16 units, and single-line; Unicode and duplicates are allowed. There is no item-name fee/cooldown or account-profile rename. Saving uses the existing name field with no schema change. Renaming active items during a spin is allowed: accepted snapshots retain original names/identity/calculations, and future spins use the new owned name. ID, base, levels, protection, ownership and loadout never change.

@@ -399,3 +399,8 @@ Schema 13→14 preserves progress. The second-wheel quests refer to the second s
 Combo Gamer! and its three approved upgrades implement literal coefficient × effectiveCount^exponent growth, per owned wheel and after global criticals. Empty landings/unequipping reset; active reordering preserves. The formula master and COMBOS.md own exact math, unlocks, pricing and fields. No wheel acquisition/Scraps sink or account prestige is added.
 
 Presentation adds card-level green dismissal, Hide Quest Highlights, a dismissible New! quest announcement, empty support circles, resource-name result labels, contribution summaries, and Permanent/Brief/Never result visibility. These do not change payout timing or save completed results. Existing testing Slotcha cooldown remains disabled.
+
+
+Owner-confirmed wheel touch-up: occupied slot colors render on Play/Build and drive combo identity; empty landings cannot be critical for new spins. Starter and upgrade-granted slots/wheels cannot be scrapped. Current combo growth keeps the first 1.1 flat, then grows matches after the first; Combo Rotations is a one-time 1000-rotation Slots upgrade after Combo Gamer! and grants capped combo counts flat across all active wheels. Exact formulas and supported saved interpretations are in FORMULAS.md and COMBOS.md. Existing progress/accepted spins are preserved.
+
+Owner-confirmed multiplier correction: intrinsic multiplication growth uses q×b/100, while addition retains q×b/5. New spins/previews use format 10; accepted prior spins keep their original payouts. See FORMULAS.md for the exact expressions. No price or progress reset.

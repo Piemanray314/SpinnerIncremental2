@@ -1,5 +1,12 @@
 // Stable calculation meaning. Labels are replaceable presentation copy.
 export const TERMS = {
+  'combo.first':{category:'global',label:'First Combo'},
+  'combo.additionalCount':{category:'global',label:'Matches After First'},
+  'combo.extra':{category:'global',label:'Additional Combo Growth'},
+  'combo.rotationsStart':{category:'reward',label:'Starting Combo Rotations'},
+  'combo.rotations':{category:'reward',label:'Combo Rotations'},
+  'combo.rotationsSum':{category:'reward',label:'All Combo Rotations'},
+  'reward.rotationSources':{category:'reward',label:'Travel & Resource Rotations'},
   'combo.start':{category:'global',label:'Starting Combos'},
   'combo.count':{category:'global',label:'Effective Combo Count'},
   'combo.coefficient':{category:'global',label:'Combo Coefficient'},

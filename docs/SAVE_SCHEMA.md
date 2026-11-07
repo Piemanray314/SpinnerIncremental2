@@ -1,6 +1,6 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 14 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7 and 8**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 15 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9 and 10**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
@@ -9,7 +9,7 @@ The owner approved a fresh schema-13 development baseline. Pre-13 transition sec
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 14 / encoding 1. Schema 13 has a preserving reader/transition into 14; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
+- New writers emit only schema 15 / encoding 1. Schemas 13/14 have preserving transitions into 15; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -51,7 +51,7 @@ Root names stay readable. These are the complete encoded fields:
 | Wheel | i / d / n | Owned ID / definition ID / owned name |
 | Wheel | l / s / a | Level / ordered slot references including nulls / settled angle |
 | Wheel | q / u | Integer quality / purity, each 1..20 (p retains its old payment meaning) |
-| Wheel | c / p | Last upgrade cost Amount / price revision (1 = wheel-1, 2 = wheel-2, 3 = wheel-3, 4 = wheel-4) |
+| Wheel | c / p | Last upgrade cost Amount / price revision (1 = wheel-1, 2 = wheel-2, 3 = wheel-3, 4 = wheel-4, 5 = wheel-5) |
 
 Owned names and colors are retained; there is no implicit regeneration. Slots are owned once; inventory and mounted positions store references. Unknown extra fields are not treated as gameplay parameters. Future real parameters need an explicit contract/version transition.
 
@@ -130,3 +130,29 @@ Current writer is schema 14 / encoding 1. Owned wheel h=[color,count] records nu
 Format-8 spin j=[comboUnlocked,strongoLevel,congoLevel,scalingLevel]; landing h=[previousColor,previousCount,landedColor,resultColor,resultCount]. Existing q/y rating/type fields apply to formats 7/8. Regenerate combo factor ASTs from the frozen interpretation and verify color/count, criticals, all accepted totals and geometry. Owned prior history is checked when that owned wheel is still present. No current catalog lookup is needed to validate an accepted outcome. Header v>8 is refused; schema 13 cannot contain v8. Old accepted v5/6/7 retains base-3 criticals; v8 uses base 2. Empty placeholder circles are UI only and are never serialized as owned or accepted wheels.
 
 Guide optional seenUpgrades maps registered IDs to integer quest steps 0..current step; seenQuestStep is also 0..current step, and hideHighlights is boolean. Unknown IDs, duplicates in destination lists and malformed values are refused. Missing optional fields do not trigger a reset. spinResultsMode, when present, must agree with showWheelResults (Never=false, otherwise true). UI mode does not persist completed result history.
+
+## Local checkpoint envelope (outside gameplay payload)
+
+The IndexedDB saves store also supports checkpoint-recent and checkpoint-older, each {version:1,capturedAt:safe nonnegative wall-time milliseconds,save:encoded gameplay snapshot}. This envelope version is independent of the contained schema/encoding/rules. Unknown newer envelopes or snapshots are preserved and not used; malformed optional history is skipped. Normal saves rotate at five-minute spacing, not per animation. Ordinary current/backup wire contracts are unchanged.
+
+Explicit replacements archive safety envelopes under the matching operation archive key plus :checkpoints, then rebase both to the replacement atomically. Repair archives use pre-support-frame-repair:<time>:<repaired revision>; normal recovery also retains the displaced raw pair at pre-local-recovery:<time>:<restored revision> in addition to the existing quarantine record. See SAVE_COMPATIBILITY.md for the narrow one-position support repair eligibility and no-reset guarantees.
+
+
+## Schema 15 / calculation 9
+
+Owned slot and wheel rows require z:boolean for scrapProtected. This row field is not currency and is distinct from format-9 pending spin z:boolean (the frozen Combo Rotations unlock). Spin j remains the exact four-field combo input tuple; formats 8/9 use the same five-field per-landing h outcome tuple. Format 9 preserves the critical roll in k but empty landings require effective chance/hits zero. Its combo AST and capped flat rotation terms are regenerated by the version-specific interpreter and compared against accepted totals.
+
+Frozen V14_UPGRADE_IDS retains the preceding 15 upgrade identities; schema 15 requires the new 000004 level/spending maps too. Source-14 input must have the exact old key domain; normalize zero new purchase/empty spending, initialize protection using the approved legacy matching rule, preserve every economic/owned/time/pending field, and advance revision once. Source 13 takes its existing frame transition plus this step. Format-8 pending calculations remain version 8; no new flag or arithmetic is added to them. Unknown state >15, spin >10, newer encoding/payment/acquisition headers remain protected.
+
+Normal schema-14 current/backup migration archives the untouched pair at pre-item-protection-v15 and rewrites both atomically. Migration failure retains originals; repeated loading is idempotent. Safety checkpoint envelopes remain version 1 and their supported payloads are decoded through the same preserving readers.
+
+## Play format 10: corrected multiplication growth
+
+State schema 15 and encoding 1 are unchanged. New pending v=10 uses q×b/100 multiplier growth; retained formats 7..9 use q×b/5. Format 10 has the same fields and combo/critical/rotation semantics as format 9 (including j, h and z); selection of the intrinsic handler is the only interpretation change. Both codec and snapshot validator dispatch by v. Unknown v>=11 is protected. No owned amounts, progress or prices are migrated.
+
+
+## Individual wheel payment code 5
+
+Schema 15 / encoding 1 adds the explicit wheel price code p=5 (wheel-5) for clamped half-purity scaling. Existing p=1..4 keep frozen meaning; p=4 still validates the full-purity factor even when today's quote is cheaper. New factories and subsequent level purchases record 5; current balance/levels and old p fields do not migrate or reset. Source schemas ≤14 refuse code 5, and older schema-15 builds already refuse unknown newer wheel-payment codes. Code 6+ remains protected. Play interpretation 10 and all accepted snapshots are unchanged.
+
+Collection filters, selected item identities, navigation focus counters and highlight source are not serialized; ui/uiSession.ts holds them only for the current mounted app session. Reload starts fresh UI controls without altering gameplay.

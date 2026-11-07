@@ -1,3 +1,5 @@
+import { UiSessionContext, useUiState, createUiSession } from './ui/uiSession'
+import { wheelLabelOptions } from './presentation/numbers'
 import { EmptyWheel } from './ui/EmptyWheel'
 import { supportCapacity } from './game/progression'
 import { resultMode,resultModeName,SPIN_RESULT_MODES } from './game/spinResults'
@@ -14,7 +16,7 @@ import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
 import { CloudAccountProvider } from './ui/CloudAccountProvider'
 import { Settings } from './ui/Settings'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { activeWheels } from './game/entities'
 import { buildUnlocked } from './game/progression'
 import { orderedCurrencies } from './presentation/currencies'
@@ -46,13 +48,17 @@ function GameScreen() {
   const view = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const [requestedScreen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
   const [buildSelection, focusBuild] = useState<ItemSelection>(null)
-  const [selection, select] = useState<ItemSelection>(null)
+  const [inventoryMemory,setInventoryMemory]=useUiState('inventory',remembered=>remembered??{kind:'slot',slotId:null,wheelId:null,slotRequest:0,wheelRequest:0})
+  const memory=useContext(UiSessionContext)
+  const [buildRequest,requestBuild]=useState(0)
+  const selection:ItemSelection={kind:inventoryMemory.kind,id:(inventoryMemory.kind==='slot'?inventoryMemory.slotId:inventoryMemory.wheelId)??''}
+  const select=(item:ItemSelection)=>{if(item)setInventoryMemory(previous=>({...previous,kind:item.kind,...(item.kind==='slot'?{slotId:item.id}:{wheelId:item.id})}))}
   const [systemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const pointer = useRef({ x: 0, y: 0, moved: false })
   const mainRef = useRef<HTMLElement>(null)
   const state = view.state, ready = !!state
   const screen:Screen=state&&screenUnlocked(state,requestedScreen)?requestedScreen:'Play'
-  const welcomeOpen=!!state&&!state.guide.welcomeDismissed
+  const welcomeOpen=!!state&&view.mode==='active'&&!state.guide.welcomeDismissed
   const disabled = editsDisabled(view.mode)
   const wheels = state ? activeWheels(state) : []
   const supportPositions=state?supportCapacity(state.upgrades):0
@@ -67,33 +73,33 @@ function GameScreen() {
   const navigate = (item:Screen, category?:GuideDestination) => {
     setScreen(item)
     if(!state||view.mode!=='active')return
-    const child=category??(item==='Inventory'?(selection?.kind==='wheel'&&guideDestinationUnlocked(state,'Inventory:wheel')?'Inventory:wheel':'Inventory:slot'):defaultGuideCategory[item])
+    const child=category??(item==='Inventory'?(selection?.kind==='wheel'&&guideDestinationUnlocked(state,'Inventory:wheel')?'Inventory:wheel':'Inventory:slot'):item==='Build'?('Build:'+(memory?.read('build')?.kind??'slot')) as GuideDestination:defaultGuideCategory[item])
     const targets:GuideDestination[]=[`screen:${item}`,...(child?[child]:[])]
     const unseen=targets.filter(t=>guideDestinationUnlocked(state,t)&&!(state.guide.seenTargets??[]).includes(t))
     if(item==='Slotcha'&&(state.notifications.slotcha||unseen.length))void action({type:'seen-slotcha'})
     else if(unseen.length)void action({type:'seen-guide',targets:unseen})
   }
-  const openItem = (kind: 'slot' | 'wheel', id: string) => { select({ kind, id }); navigate('Inventory',`Inventory:${kind}`) }
+  const openItem = (kind: 'slot' | 'wheel', id: string) => { setInventoryMemory(previous=>({...previous,kind,...(kind==='slot'?{slotId:id,slotRequest:previous.slotRequest+1}:{wheelId:id,wheelRequest:previous.wheelRequest+1})})); navigate('Inventory',`Inventory:${kind}`) }
   return <div className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
     onPointerMoveCapture={e => { if (Math.hypot(e.clientX - pointer.current.x, e.clientY - pointer.current.y) > 8) pointer.current.moved = true }}
     onPointerCancelCapture={() => { pointer.current.moved = true }}
     onClick={e => { if (screen === 'Play' && !welcomeOpen && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
     onKeyDown={e => { if (screen === 'Play' && !welcomeOpen && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
-    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { if (item === 'Build') focusBuild(null); navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&<GuideBadge state={state} target={`screen:${item}`} />}</button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
+    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&<GuideBadge state={state} target={`screen:${item}`} />}</button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
     <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
       {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
-      {view.mode === 'recovery' && <article className="item-detail recovery-card"><h2>Local save needs attention</h2><p>Your existing save has been preserved. {view.canRecover ? 'Restore the last good recovery point to continue. It may be one action behind.' : 'No valid recovery point was found. Progress has not been reset.'}</p>{view.canRecover && <button disabled={view.busy} onClick={() => void game.recover()}>Restore Last Good Save</button>}</article>}
+      {view.mode === 'recovery' && <article className="item-detail recovery-card"><h2>Local save needs attention</h2><p>Your existing save has been preserved. {view.canRecover ? 'Restore a valid recovery point to continue. Some recent progress may be lost.' : 'No valid recovery point was found. Progress has not been reset.'}</p>{view.canRepair && <><p>An older support layout can be repaired by adding empty positions. Items, balances and accepted outcomes stay unchanged; originals are archived first.</p><button disabled={view.busy} onClick={() => void game.repairFrames()}>Repair Support Wheel Layout</button></>}{view.canRecover && <button disabled={view.busy} onClick={() => void game.recover()}>Restore Last Good Save</button>}</article>}
       {state && <>
         {screen === 'Play' && <section className={'play-screen' + (supportPositions===0 ? ' solo-play' : supportPositions>3 ? ' two-support-columns' : '')}>
-          <div className="overall-result" aria-live="polite" aria-busy={!!state.pending}><strong title={formatCurrency(state.last?.pies.value ?? '0', 'pies', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.pies.value ?? '0', 'pies', { nameCase: 'title' })}</strong><span title={formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { nameCase: 'title' })}</span></div>
+          <div className="overall-result" aria-live="polite" aria-busy={!!state.pending}><strong title={formatCurrency(state.last?.pies.value ?? '0', 'pies', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.pies.value ?? '0', 'pies', { ...wheelLabelOptions(state.last?.pies.value??'0'), nameCase: 'title' })}</strong><span title={formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { display: 'exact', nameCase: 'title' })}>+{formatCurrency(state.last?.rotations.value ?? '0', 'rotations', { ...wheelLabelOptions(state.last?.rotations.value??'0'), nameCase: 'title' })}</span></div>
           <div className="play-wheels"><WheelView wheel={wheels[0]} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} main />
           <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} />)}{Array.from({length:Math.max(0,supportPositions-(wheels.length-1))},(_,i)=><EmptyWheel key={"empty-support-"+i} />)}</div></div>
           <button className="spin-results-toggle" disabled={disabled} onClick={()=>void action({type:"spin-results",mode:SPIN_RESULT_MODES[(SPIN_RESULT_MODES.indexOf(resultMode(state))+1)%SPIN_RESULT_MODES.length]})}>Spin Results: {resultModeName(resultMode(state))}</button>
         </section>}
-        {screen === 'Inventory' && <Inventory notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} select={select} openBuild={item => { focusBuild(item); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
-        {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} />}
+        {screen === 'Inventory' && <Inventory saving={view.busy} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
+        {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} focusRequest={buildRequest} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => navigate('Inventory')} />}
         {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <Slotcha view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} reduced={reduced} />}
         {screen === 'Glossary' && <Glossary state={state} action={a=>void action(a)} />}
@@ -110,7 +116,8 @@ function GameScreen() {
   </div>
 }
 function App() {
+  const [uiMemory]=useState(createUiSession)
   const { state } = useSyncExternalStore(game.subscribe, game.getSnapshot)
-  return <CloudAccountProvider><FormatContext.Provider value={{ notation: NOTATIONS[state?.numberFormat ?? 'standard'] }}><GameScreen /></FormatContext.Provider></CloudAccountProvider>
+  return <UiSessionContext.Provider value={uiMemory}><CloudAccountProvider><FormatContext.Provider value={{ notation: NOTATIONS[state?.numberFormat ?? 'standard'] }}><GameScreen /></FormatContext.Provider></CloudAccountProvider></UiSessionContext.Provider>
 }
 export default App

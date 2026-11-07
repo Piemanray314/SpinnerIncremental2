@@ -1,6 +1,6 @@
 # Save Compatibility and Price-Change Refunds
 
-Current playable baseline: schema **14**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **8**, new Slotcha interpretation **3**. IndexedDB remains spinner-incremental-local, version 1, store saves.
+Current playable baseline: schema **15**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **10**, new Slotcha interpretation **3**. IndexedDB remains spinner-incremental-local, version 1, store saves.
 
 ## Explicit owner-approved guide reset
 
@@ -8,7 +8,7 @@ On November 7, 2026 the owner requested **Reset progress** for the opening-guide
 
 Preserve an existing archive instead of overwriting it. Validation/write failure rolls back all replacements. A current/newer or incompatible backup blocks an old-current reset; a mixed current schema-13/pre-reset backup also blocks automatic replacement. Newer schema, encoding, content family or calculation/acquisition headers stay protected. Missing current with only a recognized discarded backup can be archived/reset as a pair. Reopening schema 13 never resets again. Malformed discarded data is archived, not trusted as earned progress. No D1/profile deletion or SQL migration.
 
-decodeSave accepts schema 14 directly and schema 13 through its preserving transition; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
+decodeSave accepts schema 15 directly and schemas 13/14 through preserving transitions; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
 
 ## Current state, accepted outcomes and history
 
@@ -47,3 +47,52 @@ New purchases record wheel-4; retained wheel-1/2/3 prices remain frozen for earl
 For guide correction, an old Step 7 that has not bought Multipliers! returns to the second-support purchase step, clearing incompatible later notice acknowledgements. Already-completed later guide steps/unlocks remain retained. New progression explicitly requires buying Multipliers! and equipping its granted wheel.
 
 Optional guide metadata now also records dismissed upgrade IDs with their quest step, the last acknowledged quest step and Hide Quest Highlights. Absent fields retain prior defaults. Optional spinResultsMode uses permanent/brief/never and stays consistent with showWheelResults; old true/false means Brief/Never. Typed selectors validate these without interpreting native counters as economic amounts. No D1 table/profile migration is needed; frontend/server validation must ship together.
+
+## Local-only error recovery controls
+
+The Git-ignored dev panel remains available in recovery, blocked and error modes, even without loaded state. Export preserves the raw current/backup pair and concise runtime diagnostics in a clearly marked recovery report (not an importable gameplay save). Import still validates the supplied gameplay save. An explicit import or confirmed Reset Progress stops/drains the runtime, obtains the existing exclusive lock, checks the raw pair has not changed, archives that pair under a unique pre-local-dev-recovery key, and atomically replaces both checkpoints. Failed writes preserve originals; no automatic reset or cloud change occurs. Recovery controls stay accessible beneath introductory UI; the welcome popup appears only while active. Hosted builds still exclude all private tools.
+
+## Explicit mixed-frame repair and independent safety checkpoints
+
+A development incident contained schema-14 addition/multiplication supports with 5/1 positions, although the contract requires 5/6. Both consecutive autosave records shared it, so neither passed the normal decoder. This is a stale-layout compatibility inconsistency, not evidence of cheating. The report cannot establish the exact HMR/session sequence that produced it. Current grants already create complete 5/6-position frames; both grant/reload paths now have a focused regression.
+
+The normal decoder remains strict. An explicit Repair Support Wheel Layout action is offered only for the known schema-14/encoding-1 one-position support rows with pre-wheel-4 payment codes and null/zero combo history, and only when padding them to the frozen 5/6 sizes makes the entire current/backup pair valid. Other frame damage, bad ownership/economics/snapshots, incompatible content and newer versions refuse repair. Add null positions only; preserve angles, levels, payments, amounts, ownership and frozen accepted outcomes. Advance each changed checkpoint revision once. Recheck the transaction's current records, archive the untouched pair under a unique pre-support-frame-repair key, then replace atomically. No automatic repair, reset, refund or definition inference from labels. Reloading repaired records never repairs twice.
+
+Every ordinary write now verifies its encoded payload through the current decoder before touching storage, as well as validating state before encoding. This guards serializer/read-contract drift; it cannot prove a future content revision will support an older save. Such revisions still require explicit frozen readers/transitions and grant round-trip tests.
+
+In addition to current and the immediately preceding backup, IndexedDB retains checkpoint-recent/checkpoint-older. On the first save and then eligible writes at least five minutes apart, rotate the previous validated current snapshot into this bounded two-point history. The older point changes only on rotation. No animation polling or network traffic is added; history payloads are decoded for rotation only when due. Existing saves need no root-schema reset; checkpoints build from future successful writes. Backward wall-clock changes can postpone rotation without affecting earnings or creating a flag.
+
+When current fails, prefer the ordinary backup, then recent, then older, using full supported validation for each. Unknown/newer primary or ordinary backup still blocks restoration. Optional unreadable/newer history is not used; normal rotation preserves newer envelopes/payloads. Recovery remains a deliberate action, may lose work since its checkpoint, and restores a whole snapshot without merging money, rewards or refunded amounts. Accepted outcomes still settle once.
+
+Repair, normal recovery, the approved old-development reset, Cloud Load, and private import/reset archive displaced safety history and rebase both safety points to the selected replacement in the same transaction. This prevents fallback from crossing a reset/import boundary and resurrecting unrelated progress. Failed safety writes roll back the main replacement too. Preserving migrations can retain older supported history; each fallback is decoded/migrated independently. All checkpoints remain local to this browser and are not a substitute for a separate cloud/export backup.
+
+Recovery diagnostics include the frame identity and expected/actual position counts, and the controller retains startup check IDs without rewriting saved diagnostics or assigning cheat flags. Private recovery reports also include the spaced checkpoints when present. Owner-provided incident snapshots and repaired exports stay Git-ignored; no account/database operation is needed.
+
+Sources: persistence/frameRepair.ts, checkpoints.ts, repository.ts, schema.ts, runtime/controller.ts and tests/saveSafeguards.test.ts.
+
+
+## Preserving schema 14 → 15
+
+The owner approved preserving existing progress and accepted spins. Add protected-item provenance metadata and zero/empty records for Combo Rotations (000004). Surviving starter slot identities and initial wheel identities are protected. Old grant provenance is not recoverable exactly: for each purchased support grant, conservatively protect all extant matching definition/base/default q=p=1/color slot candidates, regardless of names/current levels. New grants mark their actual new identities directly; new Slotcha slots default unprotected. Missing/deleted items are never recreated, and previous scrap rewards are not reversed.
+
+Validate the complete supported source, archive current/backup at pre-item-protection-v15 before replacement, and migrate each independently in one transaction. Increment a source-14 revision once; retain schema-13 frame expansion and both cumulative steps when necessary. No reset, price refund, replay, time merge, D1 schema or account change. The preceding narrow mixed-frame repair still applies only to eligible malformed schema-14 rows; its result then passes this preserving transition too.
+
+New Play acceptance uses format 9: no empty-slot critical hits, the flat-first combo formula and optional capped Combo Rotations. Frozen format 8 uses the captured old combo/critical interpreter, including critical hits on empty landings that were already accepted. Formats 5..7 remain frozen. Purchases during pending animation cannot retroactively activate the new reward. Completed results remain session-only. Local/Cloud Save validation must use the matching frontend/server revision; an older application safely refuses schema 15.
+
+Source-14 raw golden fixtures are synthetic; owner exports remain ignored. Regression tests cover actual ordered payouts, default/Strongo/Scaling terms, capped flat awards, duplicate settlement, old pending outcomes, protected acquisition, both grant frame sizes and migration rollback/idempotence.
+
+## Multiplier correction without a state migration
+
+Schema 15 / encoding 1 now writes Play format 10. Multiplication growth uses q×b/100; addition/resource effects and prices are unchanged. Accepted formats 5..9 remain supported, with 7..9 retaining q×b/5 multiplication. Decode and snapshot validation select the intrinsic handler by accepted format, never current owned state. No reset, refund or balance rewrite; format 11+ remains protected as newer data. Frontend and cloud validation must be released together before transferring new pending spins.
+
+
+## Half-purity prices without rewriting paid progression
+
+New individual quotes apply the owner-approved 10^max(0,q+floor(p/2)−2) factor. Preserve all existing levels, balances, spending and accepted outcomes. New wheel purchases use wheel-5; wheel-4 validates its frozen previous factor instead of comparing old payments with new prices. No state-schema bump or replay is needed: the payment code is explicit and older readers already safely refuse unknown codes. Global released-price refunds are outside this individual-price change. Frontend/server validation must match before cloud transfer of wheel-5 saves; there is no D1 migration or account operation.
+
+Inventory/Build filters, separate slot/wheel selections, workbench focus and most-recent Open source persist only inside the UI session. They never enter gameplay saves, refunds, ownership or cloud payloads. Imported/deleted item references resolve through current owned collections; navigation does not equip or scrap anything.
+
+
+## Owned item renaming
+
+Renaming writes the existing owned name field atomically with one action revision, using the same canonical codec and save lock. No amount, payment, lifetime, refund or schema transition occurs. Accepted spin names remain frozen; owner-edited current names cannot reinterpret historical calculations. Cancel/Escape never dispatch a rename. Blank, excessive-length or control-character input and unowned identities are rejected without mutation. This is distinct from the server's once-daily unique account display name.

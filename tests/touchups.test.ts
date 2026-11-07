@@ -83,15 +83,15 @@ describe('context-specific rounding and compact explanations', () => {
     expect(html).toContain('10 rotations</strong>')
     expect(html).toContain('9.908333333333333333333333333333333333333') // source value remains accessible
   })
-  it('rounds Play sector labels from 100, leaving editor previews precise', () => {
-    expect(formatNumber('99.1234', wheelLabelOptions('99.1234'))).toBe('99.123')
+  it('uses the same magnitude-based rounding on Play and Build labels', () => {
+    expect(formatNumber('99.1234', wheelLabelOptions('99.1234'))).toBe('99')
     expect(formatNumber('100.49', wheelLabelOptions('100.49'))).toBe('100')
     expect(formatNumber('100.5', wheelLabelOptions('100.5'))).toBe('101')
     const s = freshState(); s.slots[0].level = 92; s.upgrades[UPGRADE.economicBoom] = 1; s.upgrades[UPGRADE.tastyPies] = 2
     const wheel = s.wheels[0]
     const play = renderToStaticMarkup(createElement(WheelView, { wheel, state: s }))
     const editor = renderToStaticMarkup(createElement(WheelView, { wheel, state: s, editor: true }))
-    expect(play).toContain('>302</text>'); expect(editor).toContain('>302.4</text>')
+    expect(play).toContain('>302</text>'); expect(editor).toContain('>302</text>')
     expect(play).toContain('+302.4 pies') // exact SVG title
   })
   it('aggregates eligible factors and flat subtrees with all original terms in details', () => {
@@ -101,16 +101,16 @@ describe('context-specific rounding and compact explanations', () => {
     const summary = slotSummary(spin.landings[0].calculation)
     expect(summary).toMatchObject({ base: { value: '21' }, scale: '5.6', equivalent: true })
     expect(summary.factors.map(t => t.value)).toEqual(['2', '1.4', '2'])
-    expect(spin.pies.value).toBe('406.4256') // (21 ×5.6 +3.36) ×3.36
+    expect(spin.pies.value).toBe('342.07488') // (21 ×5.6 +3.36) ×2.828
     const text = renderToStaticMarkup(createElement(Breakdown, { spin })).replace(/<[^>]*>/g, '').replace(/\s/g, '')
-    expect(text).toContain('(((21×5.6)+3.36)×3.36)=406pies')
+    expect(text).toContain('(((21×5.6)+3.36)×2.828)=342pies')
     expect(text).not.toContain('TastyPies'); expect(text).not.toContain('Scrumptious')
     expect(spin).toEqual(before)
     const rename = (t: typeof summary.base) => { t.label = 'unrelated words'; t.children.forEach(rename) }
     rename(spin.landings[0].calculation)
     expect(slotSummary(spin.landings[0].calculation).scale).toBe('5.6')
     s.loadout.supportWheelIds.reverse()
-    expect(acceptSpin(s, 0, payingRandom()).pending!.pies.value).toBe('398.496') // 117.6 ×3.36 +3.36
+    expect(acceptSpin(s, 0, payingRandom()).pending!.pies.value).toBe('335.9328') // 117.6 ×2.828 +3.36
   })
   it('falls back when Decimal regrouping would change the accepted effect', () => {
     const base = leaf('1.23456789012345678901234567890123456789', 'base', 's1')

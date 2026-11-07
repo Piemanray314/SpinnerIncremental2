@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 14 / encoding 1 / rules-2 / calculation format 8 (retained formats 5/6/7 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 15 / encoding 1 / rules-2 / calculation format 9 (retained formats 5/6/7/8 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -12,6 +12,7 @@ All global upgrade IDs are six-digit **strings**, including leading zeros: `XTTY
 | 000001 | scrumptiousPies | Scrumptious Pies |
 | 000002 | economicBoom | Economic Boom |
 | 000003 | spinningForSlots | Spinning for Slots |
+| 000004 | comboRotations | Combo Rotations |
 | 001000 | anotherOne | Another one? |
 | 001001 | multipliers | Multipliers! |
 | 001002 | additionalWheelSlot | Additional Wheel Slot |
@@ -75,3 +76,6 @@ Scraps is registered as a third cost/spending/refund currency in schema 12. No c
 UpgradeDefinition.visibility is optional readonly {minGuideStep}, integer 0..10. Default means no guide condition. UI and purchase dispatch share the predicate; prerequisites are separate. Current Slots visibility: Tasty 2, other Slots 3; Wheels: Another one? 6, others 7. Wheels categories appear at guide step 6. Another one? now costs 100 pies. The owner approved resetting all pre-13 development gameplay rather than refunding/resetting this grant upgrade in place. Released global refund/retention policy remains unchanged. Levels/global purchases and individual upgrades are allowed during accepted Play; their effects apply to later spins.
 
 Combo Gamer! is visible above 20,000 lifetime pies and costs 100,000 pies. Its three dependent combo upgrades require the purchased unlock; exact formulas are in FORMULAS.md. Combo Gamer! is owner-policy-required for future reset retention; its level-only dependents use existing actual-paid accounting. All new records start at zero under schema 14. Current effects display through pure presentation/upgradeEffects.ts and never drive rewards. Unaffordable card/title clicks may dismiss a green highlight without purchasing; actual purchases acknowledge their hint atomically. Visibility now supports optional minGuideStep and canonical lifetimePiesAbove, checked jointly with prerequisites. Multipliers! uses Step 6 so the second-support quest is achievable.
+
+
+Combo Rotations (000004) is a level-only one-time Slots upgrade with the explicit price {rotations:'1000'} and purchased Combo Gamer! prerequisite for both visibility and dispatch. It records actual payment through the existing spending contract. Current effect text reports the capped per-wheel flat-rotation reward; its frozen boolean belongs to format-9 spins, not the six retained resource/critical upgrade inputs. Existing schema-14 saves append level 0 and empty spending without refund/reset. Strongo's current contribution is the growth coefficient after the first match; Scaling applies to the same additional-match count. Their prices/caps do not change.

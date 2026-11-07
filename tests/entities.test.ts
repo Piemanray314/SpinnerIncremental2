@@ -36,7 +36,7 @@ describe('entity identities, names and owned placements', () => {
     expect(validateSave(s)).toEqual(s)
     expect(activeWheels(s).map(w => w.id)).toEqual(ids)
     const done = settleSpin(acceptSpin(s, 0, payingRandom()), 3000)
-    expect(done.pies).toBe('31.4496')
+    expect(done.pies).toBe('26.47008')
     expect(done.last!.landings.map(l => l.wheelName)).toEqual(['Same Name', 'Same Name', 'Same Name'])
   })
   it('swaps slots reversibly and preserves individual names and upgrades', () => {
@@ -97,19 +97,19 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
     expect(() => transact(next, { type: 'upgrade-slot', slotId: slot.id })).toThrow('Maximum')
     expect(validateSave(next)).toEqual(next)
   })
-  it('spins an entirely empty loadout for travel; empty wheels still roll criticals', () => {
+  it('spins an entirely empty loadout for travel without critical hits', () => {
     let s = freshState()
     for (const w of activeWheels(s)) for (let position = 0; position < w.slots.length; position++) if(w.slots[position]!==null)s = transact(s, { type: 'remove-slot', wheelId: w.id, position })
     const done = settleSpin(acceptSpin(s, 0, () => 0), 3000)
     expect(done.pies).toBe('0'); expect(Number(done.rotations)).toBeGreaterThan(0)
     expect(done.inventory).toHaveLength(7)
-    expect(done.last!.landings.every(l => l.critical.hits === 1)).toBe(true)
-    expect(done.last!.globalMultiplier.value).toBe('8')
+    expect(done.last!.landings.every(l => l.critical.hits === 0)).toBe(true)
+    expect(done.last!.globalMultiplier.value).toBe('1')
     expect(validateSave(done)).toEqual(done)
   })
   it('treats empty multiply as no operation rather than multiplication by zero', () => {
     let s = transact(freshState(), { type: 'remove-slot', wheelId: 'main', position: 1 })
-    expect(settleSpin(acceptSpin(s, 0, payingRandom()), 3000).pies).toBe('11.2896')
+    expect(settleSpin(acceptSpin(s, 0, payingRandom()), 3000).pies).toBe('9.50208')
     s = transact(s, { type: 'remove-slot', wheelId: 'multiply', position: 0 })
     const done = settleSpin(acceptSpin(s, 0, payingRandom()), 3000)
     expect(done.pies).toBe('3.36')
@@ -131,7 +131,7 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
     {
       const s = freshState(); s.slots[1].definitionId = 'rotation-fixture'; s.slots[1].baseValue = '10'
       const done = settleSpin(acceptSpin(s, 0, payingRandom()), 3000)
-      expect(done.pies).toBe('0'); expect(done.rotations).toBe(amount(decimal('78.4896').plus(decimal(3567).div(360))))
+      expect(done.pies).toBe('0'); expect(done.rotations).toBe(amount(decimal('66.06208').plus(decimal(3567).div(360))))
       expect(validateSave(done)).toEqual(done)
     }
   })

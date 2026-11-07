@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(14); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(15); expect(s.rulesRevision).toBe('rules-2')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -194,7 +194,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     const done = settleSpin(s, 3000)
     expect(done.pies).toBe('719'); expect(settleSpin(done, 99999)).toBe(done)
     const leveled = transact(done, { type: 'upgrade-wheel', wheelId: 'main' })
-    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-4', lastUpgradeCost: '400' })
+    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-5', lastUpgradeCost: '400' })
     expect(decodeSave(encodeSave(leveled))).toEqual({ ...leveled, last: null })
     const history = decodeSave(old.completed)
     expect(history.last).toBeNull(); expect(encodeSave(history)).not.toHaveProperty('last')

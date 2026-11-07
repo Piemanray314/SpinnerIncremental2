@@ -17,6 +17,7 @@ export interface View {
   busy: boolean
   message: string
   saved: boolean
+  canRepair?: boolean
   canRecover: boolean
   showResult: boolean
   feedback: Feedback | null
@@ -65,7 +66,7 @@ export class GameController {
       const loaded = await this.repository.load()
       if (!this.hasControl) return
       if (loaded.kind !== 'ready') {
-        this.publish({ mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, busy: false, saved: false })
+        this.publish({ diagnostics: [...this.view.diagnostics.slice(-19), { checkId: loaded.checkId, context: loaded.message, at: this.clock.wall() }], mode: loaded.kind, state: null, message: loaded.message, canRecover: loaded.kind === 'recovery' && !!loaded.backup, canRepair: loaded.kind === 'recovery' && !!loaded.canRepair, busy: false, saved: false })
         return
       }
       const state = loaded.state ?? freshState(this.clock.wall())
@@ -77,7 +78,7 @@ export class GameController {
       this.slotchaAnchor = this.clock.mono()
       this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
-      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, showResult: false, feedback: null })
+      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
@@ -175,6 +176,17 @@ export class GameController {
     try {
       await this.commit(next)
       if (action.type === 'automatic') this.autoDue = next.automatic && !next.pending ? this.clock.mono() + 1000 : null
+    } catch (error) { this.handleFailure(error, 'storage') }
+    finally { this.running = false }
+  }
+  async repairFrames() {
+    if (this.view.mode !== 'recovery' || !this.view.canRepair || this.view.busy || !this.hasControl) return
+    this.running = true
+    this.publish({ busy: true })
+    try {
+      await this.repository.repairFrames()
+      this.running = false
+      if (this.hasControl) await this.activate()
     } catch (error) { this.handleFailure(error, 'storage') }
     finally { this.running = false }
   }

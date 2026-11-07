@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 13 / encoding 1 / rules-2 / new calculation format 8 (retained formats 5/6/7 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 15 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -11,7 +11,7 @@ Definitions, nested effect data, and trait lists are readonly in TypeScript. Sta
 | id | string | Stable known content identity; not an owned ID or display name. |
 | name | string | Default name copied into a new owned slot. Current Pie Slot, Addition Slot, Multiplier Slot. |
 | description | string | Player-facing effect explanation. |
-| color | SlotColor ID | Readonly default copied into a new owned slot. Current bases: pie +1 brown, pie +3 white, addition green, multiplication blue. No color gameplay. |
+| color | SlotColor ID | Readonly default copied into a new owned slot. Current bases: pie +1 brown, pie +3 white, addition green, multiplication blue. Owned colors also identify combo matches. |
 | effect | typed SlotEffect | Resource, addition, multiplication, or future modifier metadata/default base below. |
 | traits | readonly string[] | Current neutral Resource/Pies, Support/Add, Support/Multiply tags; no approved attribute colors or trait bonuses. |
 | levelRule | quality-level / none | Current resource/add/multiply use quality-level intrinsic formulas. none preserves a fixed base; old resource-flat/support-percent are retained only in accepted format-5/6 snapshots. |
@@ -31,10 +31,11 @@ Playable slot currency is currently pies or rotations; scraps is disposal-only. 
 
 | Parameter | Type / Default | Contract |
 | --- | --- | --- |
+| scrapProtected | readonly boolean / false on ordinary acquisitions | True for starters and upgrade grants; blocks disposal independently of placement. |
 | id | string / allocated sN | Stable unique owned identity; hidden from ordinary player labels. |
 | definitionId | known definition ID | Resolves immutable effect/content. |
 | name | string / definition name | Owned display name; duplicates allowed. New Slotcha interpretation-2 rolls use the approved rating/base/color/type name; earlier names remain unchanged. |
-| color | SlotColor / definition default | Saved owned cosmetic identity, independent of effect/definition. Palette: (light for all) Red, Orange, Yellow, Green, Blue, Purple, White, Gray, Black, Brown. New Slotcha rolls sample the approved weighted palette after parameter selection; earlier owned colors remain unchanged. White/black are softened. |
+| color | SlotColor / definition default | Saved owned palette/combo identity, independent of effect/definition. Palette: (light for all) Red, Orange, Yellow, Green, Blue, Purple, White, Gray, Black, Brown. New Slotcha rolls sample the approved weighted palette after parameter selection; earlier owned colors remain unchanged. White/black are softened. |
 | level | safe integer / 1 | Cumulative level from 1 through tier × 100. |
 | tier | safe integer / 1 | Controls max level and permitted slot prestiges. Tier acquisition remains undefined. |
 | baseValue | positive canonical Amount / definition base | Owned b, authoritative for production/level price/capacity; Slotcha rolls it independently. |
@@ -64,7 +65,7 @@ Amounts use canonical decimal strings in memory and normalized mantissa/exponent
 
 Encoding 1 selects every declared slot field explicitly: i=id, d=definitionId, n=name, l=level, t=tier, c=color, q=quality, p=purity, b=baseValue Amount tuple. baseValue is an explicitly encoded owned-slot Amount. Unknown extras, including a non-economic value field, are discarded without currency conversion. Future real fields require a codec/contract/version update. Pending Amounts use canonical tuples; no recursive calculation trees or completed history are persisted. See SAVE_SCHEMA.md for tuple fields and SAVE_COMPATIBILITY.md for preserved schema-6/7/8 inputs, deterministic older colors, and global refund scope. The owner-approved reset boundary remains discarded schemas 1–5 only; current progress is not reset.
 
-Slot effect text is a one-way view from [presentation/calculations.ts](../../src/presentation/calculations.ts), with currency names/units and exact-value titles supplied through the [Formatting Contract](../FORMATTING.md). Play sector labels round values ≥100 to whole numbers in the selected notation; editor/inventory effects retain detail, and SVG titles remain exact. Compact explanations aggregate eligible factors and flat subtotals without rewriting accepted traces. Individual values, level effects, capacity, affordability, and serialization remain unchanged; no formatted string is an object parameter or economic input.
+Slot effect text is a one-way view from [presentation/calculations.ts](../../src/presentation/calculations.ts), with currency names/units and exact-value titles supplied through the [Formatting Contract](../FORMATTING.md). Play and Build wheel labels share magnitude precision: >99 whole, >9 tenths, otherwise three significant figures. Result popups/Play earnings follow it too; Inventory retains its detailed effect format and SVG titles remain exact. Compact explanations aggregate eligible factors and flat subtotals without rewriting accepted traces. Individual values, level effects, capacity, affordability, and serialization remain unchanged; no formatted string is an object parameter or economic input.
 
 Sources: [types.ts](../../src/game/types.ts), [entities.ts](../../src/game/entities.ts), [catalog.ts](../../src/content/catalog.ts), [costs.ts](../../src/game/costs.ts), [schema.ts](../../src/persistence/schema.ts).
 
@@ -72,7 +73,7 @@ Inventory presents Buy 1 / Buy Max as two equal-height columns. Each displays it
 
 Derived capacity uses base/type/quality/purity (minimum 1), never current level; formulas and log10/fallback domains are in FORMULAS.md. Out-of-range owned/frozen ratings are local inconsistencies (ITEM_QUALITY_PURITY), not proof of cheating. Schema 9 adds q/p=1 to preserved progress and freezes them in new format-7 pending landings. Old pending formats keep their original interpretation.
 
-Inventory and Build share a square thumbnail: tier bottom-left, Q top-right, P bottom-right, with full-name tooltips and owned-only rating dropdowns (Any plus sorted values currently owned). Multiplier text includes items. Inventory’s fixed bottom-right Equip/Equipped button navigates to Build without changing ownership; mounted slots focus their wheel/position even if inactive. Build stays locked until Another one?. Navigation mounts unfiltered lists and reveals the selected source; manual filters remain available.
+Inventory and Build share a square thumbnail: tier bottom-left, Q top-right, P bottom-right, with full-name tooltips and owned-only rating dropdowns (Any plus sorted values currently owned). Multiplier text includes items. Inventory’s fixed bottom-right Equip/Equipped button navigates to Build without changing ownership; mounted slots focus their wheel/position even if inactive. Build stays locked until Another one?. Navigation preserves per-screen/category filters and selections. Explicit Open/Equip reveals the requested item, resetting filters only if they hide it.
 
 Slotcha rolls Pies/Rotations/Addition/Multiplier slots with independent quality/purity and positive owned baseValue; see SLOTCHA.md. Definitions supply type/target/default name/color, while slotEffect overlays only the owned base. Starting slots retain old bases through a preserving schema-10 transition. Accepted Play traces already freeze their copied effect base, so interpretation 7 is unchanged. Fractional bases can produce explicitly Free floored ordinary levels. Rotation Resource rewards stay separate from physical travel within the same calculation tree.
 
@@ -80,8 +81,23 @@ The shared Inventory/Build filter area has Sort/Direction above a 3-column ×2-r
 
 Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings. With owner approval, old supported saves are validated under their original capacity rule, then positions are scanned in order: keep each fitting slot, replace overflow references with null and append those IDs to inventory. Every owned parameter, accepted outcome and balance is retained. Current schema-11 over-capacity data is rejected, not silently repaired. See SAVE_COMPATIBILITY.md.
 
-Inventory’s bottom-left Scrap button is enabled only for an unequipped slot and outside accepted Play. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
+Inventory’s bottom-left Scrap button is enabled only for a scrap-eligible unequipped slot after Slotcha unlocks. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
 
-Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheels remain unscrappable until a future earning unlock. The first unlocked multiplier now has owned base 1.5 (intrinsic 1.8 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.
+Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheels remain unscrappable until a future earning unlock. The first unlocked multiplier now has owned base 1.5 (intrinsic 1.515 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.
 
 Schema-14 individual level prices additionally multiply by 10^(purity+quality−2), after the original floor. Quality/purity 1 stays unchanged. A floored zero remains explicitly Free; slot-prestige prices are unchanged. Current/Max quotes, affordability and commits share that exact price. Existing levels/spending are preserved without an invented refund. Capacity formulas and slot production are unchanged in this update; the containing wheel's budget can now grow through its own levels.
+
+
+Schema 15 persists readonly scrapProtected explicitly as z. Fresh starter slots, including the unused spare, and both upgrade-granted slots are true. Ordinary/Slotcha acquisitions default false. Protection survives moves, upgrades and refresh; it is checked in the engine and disables Inventory Scrap with a reason. Slots mounted anywhere remain separately ineligible. Legacy saves lack provenance: protect surviving starter IDs plus default-quality/purity/base/color candidates for each purchased grant, conservatively including ambiguous matches. Do not infer origin from names or recreate deleted slots.
+
+Wheel sectors use the owned slot palette, not alternating wheel-frame shades. Black slots use light text for contrast; empty positions blend into the page. Current accepted slot color remains frozen for combo semantics. Historical one-position geometry uses its saved position count, independent of expanded current frames.
+
+Current format 10 uses q×b/100 for intrinsic multiplier growth; addition keeps q×b/5. Existing owned bases/levels/ratings/prices are unchanged. Inventory, upgrade previews and future spins use the corrected formula; accepted formats 7..9 retain their original multiplier payout. Exact formulas and worked examples live in FORMULAS.md.
+
+
+Current slot level quotes use the clamped half-purity factor 10^max(0,q+floor(p/2)−2) after flooring. The earlier full-purity factor remains historical documentation for wheel-4 payments; slot lifetime levels and balances are preserved without refund/reset. Prices/global upgrade/slot prestige scopes are unchanged.
+
+Inventory remembers its last slot and wheel independently. Build remembers both its left-list slot and selected wheel position: Open follows the most recent source, shown in warm orange; the retained other selection remains yellow. Slot filters (sort/direction, placement, type/subtype, Q/P/condition, color) persist independently in Inventory and Build across screen/subtab remounts. Explicit incoming item focus may clear hiding filters; ordinary navigation never resets them. This is session-only UI state, not new save data.
+
+
+Inventory Rename edits only an owned instance's name through the validated rename-item action. The native modal preselects the current name and provides Cancel/Confirm, Enter submission and Escape cancellation. Names are trimmed, nonempty, at most the existing 128 UTF-16 units, and single-line; Unicode and duplicates are allowed. There is no item-name fee/cooldown or account-profile rename. Saving uses the existing name field with no schema change. Renaming active items during a spin is allowed: accepted snapshots retain original names/identity/calculations, and future spins use the new owned name. ID, base, levels, protection, ownership and loadout never change.

@@ -96,3 +96,6 @@ Scraps update: schema 12 adds explicit disposal funds and the s currency-map cod
 Opening-guide reset: deploy schema-13 frontend/server together. Only current-baseline saves can upload/load. Pre-13 cloud snapshots are left intact and refused on Load without consuming cooldown; an explicit schema-13 Cloud Save validates and rotates the old raw payload into backup. Malformed/newer snapshots still block replacement. Account/profile/name/cooldown metadata is unchanged; no SQL migration or remote reset is performed. Account/cloud UI follows Settings’ guide unlock.
 
 Schema 14 is a preserving gameplay-payload transition from schema 13, not a D1 table/profile migration. Deploy its frontend and shared server validator together. Old cloud payloads migrate through the same bounded typed reader; unknown newer/malformed current or backup still blocks writes. No account, cooldown, OAuth variable or binding change is required. Do not replace an owner's snapshot merely to test this release.
+
+
+The schema-15/format-9 wheel touch-up revision requires matching frontend/server save validation. It adds no D1 migration, bindings, OAuth setting or account reset. Supported schema-13/14 payloads transition without resetting progress; older deployed validators refuse schema 15 safely.

@@ -48,3 +48,11 @@ Maintain docs/objects/CURRENCIES.md when currency fields, earning sources, fundi
 Read docs/PROGRESSION_GUIDE.md before guide/unlock/introductory-copy work. It is the owner’s editable reference; future edits are proposals until requested for implementation. Maintain its implemented sequence, UpgradeDefinition visibility rules, and current source references. Maintain docs/objects/PLAYTIME.md when timing fields/lifecycle/checkpoint behavior change. Upgrades can run during accepted Play; only active placement/loadout changes wait.
 
 Maintain docs/objects/COMBOS.md when combo histories, targeting, reset rules, frozen inputs, interpretation or serialization change. Schema 13 → 14 is an owner-approved preserving transition: validate source frames/payment interpretations, archive the pair, expand supports with empty positions, add zero new upgrades/history, and preserve pending payouts. No new reset or individual-price refund is authorized.
+
+Keep the independent spaced local checkpoint chain coordinated with whole-save replacements: archive displaced history and rebase it atomically on repair/recovery/reset/import/Cloud Load. Never weaken the normal decoder to accept malformed frames; use an explicit narrow validated repair and preserve originals. Regression-test both support grants through encode/decode after frame-definition changes.
+
+
+Schema 14 → 15 preserves progress, initializes protected starter/grant metadata conservatively under the owner-approved rule, and adds Combo Rotations at zero/empty spending. Current spins use format 9; keep game/combosV1.ts and accepted formats 5..8 frozen. Do not recreate previously scrapped items or reinterpret accepted empty-critical/combo payouts.
+
+
+New individual prices use clamped half-purity scaling under wheel-5; keep wheel-4 full-purity payment validation frozen. UI session filter/selection memory must not enter gameplay saves or change ownership; explicit Open/Equip may reset only filters that hide the target.

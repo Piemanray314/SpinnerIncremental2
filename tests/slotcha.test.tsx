@@ -67,7 +67,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
     add.rotations=add.lifetimeRotations='1000'
     const mult=settleSlotcha(acceptSlotcha(add,16000,samples([.9,0,0,.99])),16000)
     expect(mult.slots.at(-2)).toMatchObject({definitionId:'add2',baseValue:'0.5'})
-    expect(slotValue(mult,'s6')).toBe('0.6');expect(slotValue(mult,'s7')).toBe('3')
+    expect(slotValue(mult,'s6')).toBe('0.6');expect(slotValue(mult,'s7')).toBe('2.525')
     expect(slotCapacity(mult.slots.at(-2)!)).toBe(1)
     expect(freshState().slots[0].baseValue).toBe('1')
   })
@@ -107,7 +107,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
   })
   it('preserves existing schema-9 bases, payments and accepted payouts without another reset',()=>{
     const old=decodeSave(v9.pending)
-    expect(old.version).toBe(14);expect(old.revision).toBe(v9.pending.revision+5)
+    expect(old.version).toBe(15);expect(old.revision).toBe(v9.pending.revision+6)
     expect(old.slots.map(s=>s.baseValue)).toEqual(['1','3','1','3','1','2','2'])
     expect(old.slotcha).toMatchObject({accepted:0,settled:0,pending:null})
     expect(old.pending?.pies.value).toBe('31.4496');expect(settleSpin(old,3000).pies).toBe('31.4496')
