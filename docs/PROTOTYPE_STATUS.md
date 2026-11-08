@@ -4,7 +4,7 @@ Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
 
 ## Inventory centering reference / larger Play marks
 
-Reproduced the Inventory-only offset at1280px: a legacy grid-row span moved the absolute preview's centering reference by about2px. Resetting preview grid-area to auto centers against the complete row. Browser measurements at1280/1400/1918/390px now show less than0.01px error for normal and wrapped rows, with no horizontal overflow. Play R/+ /× marks grow15→24 SVG units; Build remains15 and inventory artwork is unchanged. Production build/app TypeScript pass; CSS-only work needed no unrelated tests. Disposable signed-out browser data only; no real saves/accounts changed. Publication status follows after release.
+Reproduced the Inventory-only offset at1280px: a legacy grid-row span moved the absolute preview's centering reference by about2px. Resetting preview grid-area to auto centers against the complete row. Browser measurements at1280/1400/1918/390px now show less than0.01px error for normal and wrapped rows, with no horizontal overflow. Play R/+ /× marks grow15→24 SVG units; Build remains15 and inventory artwork is unchanged. Production build/app TypeScript pass; CSS-only work needed no unrelated tests. Disposable signed-out browser data only; no real saves/accounts changed. Published in staging commitd9d2567 and deployed matching frontend/Worker version832e788a-5e92-4f36-a739-6b0ae7cbfe21 using wrangler.staging.jsonc with spinnerincremental-staging. Live root/JS/CSS/session return200; deployed CSS contains both fixes and cloud availability is true. No SQL/account/production change.
 
 ## List centering / wheel level text
 
