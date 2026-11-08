@@ -63,7 +63,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
           </g>
         })}
       </g>
-      <g className={onToggleValues?'wheel-value-toggle':undefined} role={onToggleValues?'button':undefined} tabIndex={onToggleValues?0:undefined} aria-label={onToggleValues?'Slot Values: '+(valueMode==='base'?'Base':'After Multipliers'):undefined} onClick={onToggleValues} onKeyDown={e=>{if(onToggleValues&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();onToggleValues()}}}>
+      <g className={onToggleValues?'wheel-value-toggle':undefined} role={onToggleValues?'button':undefined} tabIndex={onToggleValues?0:undefined} aria-label={onToggleValues?'Slot Values: '+(valueMode==='base'?'Base':'After Multipliers'):undefined} onClick={onToggleValues?e=>{e.stopPropagation();onToggleValues()}:undefined} onKeyDown={e=>{if(onToggleValues&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();onToggleValues()}}}>
       <circle cx="150" cy="150" r="36" className="wheel-hub" />
       <text x="150" y="154" textAnchor="middle" className="hub-label">{onToggleValues ? valueMode==='base'?'Base':'Boosted' : isEditor ? onSelect ? 'Select' : 'Wheel' : pending || !main ? '' : 'Spin!'}</text></g>
       {!isEditor && <path d="M138 3 L162 3 L150 28 Z" className="wheel-pointer" />}

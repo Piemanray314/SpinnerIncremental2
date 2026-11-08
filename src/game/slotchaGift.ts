@@ -4,7 +4,7 @@ import { UPGRADE } from '../content/upgradeIds'
 import { createSlot } from './entities'
 import { RuleRejection } from './errors'
 import { notifyOwned } from './notifications'
-import { SLOTCHA_KINDS } from './slotchaTypes'
+import { LEGACY_SLOTCHA_KINDS } from './slotchaTypes'
 import { generatedSlotName } from './slotNames'
 import { weightedChoice, uniformSample } from './weightedWheel'
 import type { GameState } from './types'
@@ -14,7 +14,7 @@ export const slotchaGiftFits = (state: GameState) => state.slots.length + slotch
 export function grantSlotchaGift(draft: GameState, random: () => number): void {
   if (!draft.upgrades[UPGRADE.spinningForSlots] || draft.slotcha.giftGranted) throw new RuleRejection('The Slotcha gift is not available.')
   if (!slotchaGiftFits(draft)) throw new RuleRejection('Make room for four gift slots in your inventory.')
-  const slots = SLOTCHA_KINDS.map(kind => {
+  const slots = LEGACY_SLOTCHA_KINDS.map(kind => {
     const color = weightedChoice(SLOT_COLOR_WEIGHTS, random)
     const word = Math.floor(uniformSample(random) * SLOT_COLOR_WORDS[color].length)
     const baseValue = SLOTCHA_GIFT_BASES[kind]

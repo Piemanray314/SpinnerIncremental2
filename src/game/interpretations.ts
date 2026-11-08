@@ -1,3 +1,5 @@
+import {slotCalculationV8} from './calculationV8'
+import {calculateResourceRewards as resourcesV3} from './resourceRewardsV3'
 import {slotCalculationV7} from './calculationV7'
 import {calculateResourceRewards as resourcesV2} from './resourceRewardsV2'
 import { calculate, criticalCalculation, slotCalculationV1 } from './calculationV1'
@@ -29,7 +31,7 @@ type Interpretation = {
     combo: ComboInputs | undefined,
     upgrades: SpinUpgrades,
     rotations?: boolean,
-  ) => Pick<Spin, 'pies' | 'rotations' | 'globalMultiplier'>
+  ) => Pick<Spin, 'pies' | 'rotations' | 'globalMultiplier'> & Pick<Spin,'scraps'>
 }
 const legacy: Interpretation = {
   slot: (s, d, l, _t, u, c) => slotCalculationV1(s, d, l, u, c),
@@ -61,7 +63,8 @@ const interpretations: Readonly<Record<Spin['calculationVersion'], Interpretatio
     10: { ...play9, slot: slotCalculationV3 },
     11: { ...play9, slot: slotCalculationV4 },
     12: { ...play9, slot: slotCalculationV5, rewards: (l, c, u, r) => resourcesV1(l, c!, u, r) },
-    14: { ...play9, slot: slotCalculationV7, rewards: (l,c,u,r)=>calculateResourceRewards(l,c!,u,r) },
+    14: { ...play9, slot: slotCalculationV7, rewards: (l,c,u,r)=>resourcesV3(l,c!,u,r) },
+    15: { ...play9, slot: slotCalculationV8, rewards: (l,c,u,r)=>calculateResourceRewards(l,c!,u,r) },
     13: {
       ...play9,
       slot: slotCalculationV6,

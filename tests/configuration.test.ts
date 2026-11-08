@@ -34,7 +34,7 @@ describe('catalog verification', () => {
     expect(() => validateCatalog(c)).toThrow(/registration/)
     const d = fixture(); d.upgrades[0].requires = 'missing' as UpgradeId
     expect(() => validateCatalog(d)).toThrow(/prerequisite/)
-    const e = fixture(); e.upgrades[0].requires = UPGRADE.multipliers
+    const e = fixture(); e.upgrades.find(u=>u.id===UPGRADE.anotherOne)!.requires = UPGRADE.multipliers
     expect(() => validateCatalog(e)).toThrow(/cyclic/)
   })
   it('checks starter, shop, and grant references and placement budgets', () => {

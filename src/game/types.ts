@@ -8,8 +8,8 @@ import type { SlotchaState } from './slotchaTypes'
 import type { TraceTerm } from './terms'
 import type { SlotColor } from '../content/slotColors'
 
-export const SPIN_CURRENCIES = ['pies', 'rotations'] as const
-export const CURRENCIES = [...SPIN_CURRENCIES, 'scraps'] as const
+export const SPIN_CURRENCIES = ['pies', 'rotations','scraps'] as const
+export const CURRENCIES = [...SPIN_CURRENCIES] as const
 export type Currency = typeof CURRENCIES[number]
 export type ItemType = 'Resource' | 'Support' | 'Modifier'
 export type EffectKind = 'resource' | 'add' | 'multiply' | 'modifier'
@@ -64,14 +64,14 @@ export interface Landing {
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
-  upgrades: SpinUpgrades; landings: Landing[]; pies: Trace; rotations: Trace; globalMultiplier: Trace
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
+  upgrades: SpinUpgrades; landings: Landing[]; scraps?:Trace; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 19; guiScale:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 20; guiScale:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades

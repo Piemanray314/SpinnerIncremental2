@@ -108,7 +108,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
   })
   it('preserves existing schema-9 bases, payments and accepted payouts without another reset',()=>{
     const old=decodeSave(v9.pending)
-    expect(old.version).toBe(19);expect(old.revision).toBe(v9.pending.revision+10)
+    expect(old.version).toBe(20);expect(old.revision).toBe(v9.pending.revision+11)
     expect(old.slots.map(s=>s.baseValue)).toEqual(['1','3','1','3','1','2','2'])
     expect(old.slotcha).toMatchObject({accepted:0,settled:0,pending:null})
     expect(old.pending?.pies.value).toBe('31.4496');expect(settleSpin(old,3000).pies).toBe('31.4496')
@@ -124,7 +124,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
       (w:typeof wire)=>{w.slotcha.pending!.purity.e[0][1]=-1},
       (w:typeof wire)=>{w.slotcha.settled=1},
     ]){const bad=structuredClone(wire);mutate(bad);expect(()=>decodeSave(bad)).toThrow()}
-    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:6})
+    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:7})
     expect(()=>decodeSave(newer)).toThrow(/newer/)
     Object.assign(newer,{upgrades:{future:1}});expect(()=>decodeSave(newer)).toThrow(/newer/)
     for (const old of [v9.fresh]) expect(()=>decodeSave({...old,encoding:2})).toThrow(/newer/)
@@ -207,7 +207,7 @@ describe('preserving Slotcha checkpoint boundary',()=>{
   it('protects an unknown newer Slotcha backup without overwriting either checkpoint',async()=>{
     const factory=new IDBFactory(),repo=new SaveRepository(factory,'slotcha-checkpoints');await repo.open()
     const current=encodeSave(unlocked()),backup=encodeSave(acceptSlotcha(unlocked(),0,()=>0))
-    Object.assign(backup.slotcha.pending!,{v:6})
+    Object.assign(backup.slotcha.pending!,{v:7})
     await dbRecord(factory,'current',current);await dbRecord(factory,'backup',backup)
     try {
       expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'})

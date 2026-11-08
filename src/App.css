@@ -645,3 +645,8 @@ button:has(>.new-badge) {position:relative;}
 
 .wheel-value-toggle {cursor:pointer;}
 .wheel-value-toggle:focus-visible .wheel-hub {stroke:#e6ad4b;stroke-width:5px;}
+
+/* The hub must own pointer hits instead of passing them to sectors below. */
+.wheel-value-toggle .wheel-hub {pointer-events:all;}
+
+.breakdown-note {font-size:12px;line-height:1.35;margin:6px 0;}

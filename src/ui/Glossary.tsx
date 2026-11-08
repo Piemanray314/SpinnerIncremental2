@@ -8,7 +8,7 @@ import type { GameState } from '../game/types'
 import { ItemIcon } from './ItemIcon'
 import { currencyName } from '../presentation/currencies'
 
-type Unlock = 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha' | 'combo'
+type Unlock = 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha' | 'combo' | 'scraps'
 interface Section { title: string; text: string; requires?: Unlock }
 const section = (title: string, text: string, requires?: Unlock): Section => ({ title, text, requires })
 const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculations'|'slotcha'|'build'; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
@@ -25,6 +25,7 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section('Levels', 'Wheels begin at Level 0 with ×1 to eligible slot effects. Every higher level buffs the wheel in various ways, and the buffs depend on the wheel. There level is uncapped.'),
   ] },
   { id: 'types', name: 'Types of Slots', icon: '#699b7c', sections: [
+    section('Scrap Resource Slots','TBA','scraps'),
     section('Resource', 'Produces a specified currency. Pies and rotations are the only current resource currencies.'),
     section('Support: Addition', 'Adds X items to the main wheel’s running resource total.', 'support'),
     section('Support: Multiplication', 'Multiplies the target total by X. Order matters! addition before multiplication differs from multiplication before addition.', 'multiply'),
@@ -45,6 +46,7 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section('Color Combos', 'Combos activate when a wheel lands on the same color consecutively. Empty landings or unequipping reset it, though reordering active wheels preserves it. I dont wanna explain it, so the formula is (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero.', 'combo'),
   ] },
   { id: 'slotcha', name: 'Slotcha', icon: '#d49c94', requires: 'slotcha', sections: [
+    section('Slotcha Upgrades','TBA','slotcha'),
     section('Leaderboards', 'TBA', 'slotcha'),
     section('Unlock Gift', 'Congrats on unlocking Slotcha! As a bonus, you received 4 slots, 1 of each currently unlocked type.', 'slotcha'),
     section('Acquisition', 'Slotcha is the main mechanism to earn new slots! Each attempt will generate a new slot of with random parameters and will automatically be added to your inventory.'),
@@ -62,6 +64,7 @@ export function Glossary({ state, action }: { state: GameState; action?:(a:Actio
   const available = (unlock?: Unlock) => {
     switch (unlock) {
       case undefined: return true
+      case 'scraps':return state.upgrades[UPGRADE.slottingForScraps]>0
       case 'combo':return state.upgrades[UPGRADE.comboGamer]>0
       case 'slotcha': return slotchaUnlocked
       case 'build': return buildUnlocked(state)

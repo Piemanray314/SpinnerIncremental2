@@ -11,7 +11,8 @@ export const V18_GUIDE_DESTINATIONS = [
  'shop:Slots','shop:Wheels','Inventory:slot','Inventory:wheel','Build:slot','Build:wheel',
  'glossary:slots','glossary:wheels','glossary:types','glossary:modifiers','glossary:currencies','glossary:calculations','glossary:slotcha','glossary:build',
 ] as const
-export const GUIDE_DESTINATIONS=[...V18_GUIDE_DESTINATIONS,'screen:Leaderboards','glossary:types:support','glossary:types:multiply','glossary:calculations:combo','glossary:calculations:non-pie'] as const
+export const V19_GUIDE_DESTINATIONS=[...V18_GUIDE_DESTINATIONS,'screen:Leaderboards','glossary:types:support','glossary:types:multiply','glossary:calculations:combo','glossary:calculations:non-pie'] as const
+export const GUIDE_DESTINATIONS=[...V19_GUIDE_DESTINATIONS,'shop:Slotcha','glossary:slotcha:upgrades','glossary:types:scraps'] as const
 export type GuideDestination = typeof GUIDE_DESTINATIONS[number]
 export type GuideTarget = GuideDestination | `upgrade:${typeof UPGRADE_IDS[number]}` | 'inventory:upgrade-slot' | 'build:choose-support' | 'build:add-support' | 'slotcha:purchase'
 export const isGuideDestination=(value:unknown):value is GuideDestination=>typeof value==='string'&&GUIDE_DESTINATIONS.some(id=>id===value)
@@ -27,6 +28,8 @@ export function guideDestinationUnlocked(state:GameState,target:GuideDestination
   case 'screen:Stats':return screenUnlocked(state,'Stats')
   case 'screen:Settings':return screenUnlocked(state,'Settings')
   case 'screen:Leaderboards':return screenUnlocked(state,'Leaderboards')
+  case 'glossary:types:scraps':return screenUnlocked(state,'Glossary')&&state.upgrades[UPGRADE.slottingForScraps]>0
+  case 'glossary:slotcha:upgrades':case 'shop:Slotcha':return state.upgrades[UPGRADE.spinningForSlots]>0
   case 'shop:Slots':return screenUnlocked(state,'Upgrades')
   case 'shop:Wheels':return screenUnlocked(state,'Upgrades')&&wheelCategoryUnlocked(state)
   case 'Inventory:slot':return screenUnlocked(state,'Inventory')
@@ -66,7 +69,7 @@ export function guideHint(state:GameState,target:GuideTarget):boolean {
 }
 function newUpgrade(state:GameState,target:GuideTarget):boolean {
  const u=UPGRADES.find(u=>'upgrade:'+u.id===target)
- return !!u&&!guideFocus(state,target)&&screenUnlocked(state,'Upgrades')&&(u.category==='Slots'||wheelCategoryUnlocked(state))&&upgradeVisible(state,u)&&(!u.requires||state.upgrades[u.requires]>0)&&state.upgrades[u.id]===0&&state.guide.seenUpgrades?.[u.id]===undefined
+ return !!u&&!guideFocus(state,target)&&screenUnlocked(state,'Upgrades')&&(u.category==='Slots'||u.category==='Slotcha'&&state.upgrades[UPGRADE.spinningForSlots]>0||u.category==='Wheels'&&wheelCategoryUnlocked(state))&&upgradeVisible(state,u)&&(!u.requires||state.upgrades[u.requires]>0)&&state.upgrades[u.id]===0&&state.guide.seenUpgrades?.[u.id]===undefined
 }
 function newDestination(state:GameState,target:GuideDestination):boolean {
  return target!=='screen:Play'&&!guideFocus(state,target)&&guideDestinationUnlocked(state,target)&&!(state.guide.seenTargets??[]).includes(target)
@@ -77,6 +80,6 @@ export function guideNewNotice(state:GameState,target:GuideTarget):boolean {
  if(newDestination(state,target))return true
  const prefix=target==='screen:Upgrades'?'shop:':target==='screen:Inventory'?'Inventory:':target==='screen:Build'?'Build:':target==='screen:Glossary'?'glossary:':target.startsWith('glossary:')?target+':':null
  if(prefix&&GUIDE_DESTINATIONS.some(child=>child.startsWith(prefix)&&newDestination(state,child)))return true
- const category=target==='shop:Slots'?'Slots':target==='shop:Wheels'?'Wheels':null
+ const category=target==='shop:Slots'?'Slots':target==='shop:Wheels'?'Wheels':target==='shop:Slotcha'?'Slotcha':null
  return (target==='screen:Upgrades'||category!==null)&&UPGRADES.some(u=>(!category||u.category===category)&&newUpgrade(state,`upgrade:${u.id}`))
 }

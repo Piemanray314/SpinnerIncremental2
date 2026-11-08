@@ -3,14 +3,21 @@ import { UPGRADE, UPGRADE_IDS } from './upgradeIds'
 import type { GlobalUpgrades, Price, UpgradeId } from '../game/types'
 
 export type UpgradeDefinition = Readonly<{
-  id: UpgradeId; name: string; category: 'Slots' | 'Wheels'; description: string; maxLevel: number
-  cost: Readonly<{ kind: 'list'; prices: readonly Price[] }> | Readonly<{ kind: 'formula'; formula: 'faster' | 'lucky' | 'power' | 'strongo' | 'congo' | 'scaling' }>
+  id: UpgradeId; name: string; category: 'Slots' | 'Wheels' | 'Slotcha'; description: string; maxLevel: number
+  cost: Readonly<{ kind: 'list'; prices: readonly Price[] }> | Readonly<{ kind: 'formula'; formula: 'faster' | 'lucky' | 'power' | 'strongo' | 'congo' | 'scaling' | 'rating-cap' | 'rating-min' | 'rng' | 'bargain' }>
   refundReset: 'level-only' | 'owner-policy-required'
   visibility?: Readonly<{minGuideStep?:number;lifetimePiesAbove?:string}>
   requires?: UpgradeId
   grant?: 'addition' | 'multiplication'
 }>
 export const UPGRADES: readonly UpgradeDefinition[] = [
+  {id:UPGRADE.highQuality,name:"High Quality",category:'Slotcha',description:"Increase the maximum Slotcha quality by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-cap'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.qualityCheck,name:"Quality Check",category:'Slotcha',description:"Increase the minimum Slotcha quality by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-min'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.pristine,name:"Pristine",category:'Slotcha',description:"Increase the maximum Slotcha purity by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-cap'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.cleansing,name:"Cleansing",category:'Slotcha',description:"Increase the minimum Slotcha purity by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-min'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.rngManipulation,name:"RNG Manipulation",category:'Slotcha',description:"Improve the relative weights of higher quality and purity.",maxLevel:100,cost:{kind:'formula',formula:'rng'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.bargain,name:"Bargain!",category:'Slotcha',description:"Divide the normal Slotcha purchase price by your level plus 1.",maxLevel:Number.MAX_SAFE_INTEGER,cost:{kind:'formula',formula:'bargain'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
+  {id:UPGRADE.slottingForScraps,name:'Slotting for Scraps',category:'Slots',description:'Unlock Scrap slots in Slotcha and adjust slot-type weights.',maxLevel:1,cost:{kind:'list',prices:[{scraps:'10'}]},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
   { id: UPGRADE.anotherOne, visibility:{minGuideStep:6}, refundReset: 'owner-policy-required', name: 'Another one?', category: 'Wheels', description: 'Unlock Build, one support position, and a green addition support wheel. Equip it in Build.', maxLevel: 1, cost: { kind: 'list', prices: [{ pies: '100' }] }, grant: 'addition' },
   { id: UPGRADE.multipliers, visibility:{minGuideStep:6}, refundReset: 'owner-policy-required', name: 'Multipliers!', category: 'Wheels', description: 'Unlock a second support position and a blue multiplication support wheel. Equip it in Build.', maxLevel: 1, cost: { kind: 'list', prices: [{ pies: '150' }] }, requires: UPGRADE.anotherOne, grant: 'multiplication' },
   { id: UPGRADE.additionalWheelSlot, visibility:{minGuideStep:7}, refundReset: 'owner-policy-required', name: 'Additional Wheel Slot', category: 'Wheels', description: 'Add one support position, up to six. This does not grant another wheel.', maxLevel: 4, cost: { kind: 'list', prices: ['1000000000', '1e+40', '1e+1000', '1e+150000'].map(pies => ({ pies })) }, requires: UPGRADE.multipliers },

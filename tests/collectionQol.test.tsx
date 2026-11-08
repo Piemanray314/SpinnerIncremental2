@@ -1,3 +1,4 @@
+import {sourceRecords} from './fixtures/sourceRecords'
 import {describe,it,expect,vi} from 'vitest'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -74,13 +75,13 @@ describe('scarce collection disposal',()=>{
 async function storage(){const f=new IDBFactory(),repo=new SaveRepository(f,'collections');await repo.open();const db=await new Promise<IDBDatabase>(resolve=>{const q=f.open('collections');q.onsuccess=()=>resolve(q.result)});const write=(k:string,v:unknown)=>new Promise<void>(resolve=>{const t=db.transaction('saves','readwrite');t.objectStore('saves').put(v,k);t.oncomplete=()=>resolve()});const read=(k:string)=>new Promise<unknown>(resolve=>{const q=db.transaction('saves').objectStore('saves').get(k);q.onsuccess=()=>resolve(q.result)});return{repo,db,write,read}}
 describe('preserving collection unlock migration',()=>{
  it('archives both schema-16 records, retries failed writes safely, and never migrates twice',async()=>{
-  const x=await storage(),wire={...encodeSave(fourWheels()),version:16};delete (wire as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
+  const x=await storage(),wire={...sourceRecords(encodeSave(fourWheels())),version:16};delete (wire as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
   try{await x.write('current',wire);await x.write('backup',wire)
    const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,v,k){if(k==='backup')throw Error('migration fixture');return put.call(this,v,k)})
    try{await expect(x.repo.load()).rejects.toThrow('migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(wire);expect(await x.read('pre-collection-qol-v17')).toBeUndefined()
-   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:19,wheelScrapUnlocked:true,revision:wire.revision+3}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
-   const newer={...wire,version:20};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
+   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:20,wheelScrapUnlocked:true,revision:wire.revision+4}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
+   const newer={...wire,version:21};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
   }finally{x.repo.close();x.db.close()}
  })
 })

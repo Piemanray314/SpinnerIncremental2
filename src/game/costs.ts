@@ -33,6 +33,7 @@ export function slotCost(x: number, slot?: SlotInstance): Price {
 export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: currentWheelPrice(x, wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {
   switch (id) {
+    case UPGRADE.highQuality: case UPGRADE.qualityCheck: case UPGRADE.pristine: case UPGRADE.cleansing: case UPGRADE.rngManipulation: case UPGRADE.bargain: case UPGRADE.slottingForScraps:
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
     case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
     case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
@@ -52,8 +53,12 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
       break
     case 'formula': {
       const rule = definition.cost.formula
-      let value: ReturnType<typeof decimal>, currency: 'pies' | 'rotations'
+      let value: ReturnType<typeof decimal>, currency: Currency
       switch (rule) {
+        case 'rating-cap':value=decimal(2).times(decimal('1.5').pow(level)).floor();currency='scraps';break
+        case 'rating-min':value=decimal(5).times(decimal('1.6').pow(level)).floor();currency='scraps';break
+        case 'rng':value=decimal(level).pow(2).div(4).times(decimal('1.1').pow(level)).floor().clamp(1,Infinity);currency='scraps';break
+        case 'bargain':value=decimal('1e6').times(decimal(100).pow(level));currency='pies';break
         case 'faster': value = decimal(5).pow(level); currency = 'pies'; break
         case 'lucky': value = level === 0 ? decimal(3) : decimal(10).pow(level).div(decimal(3).pow(level - 1)); currency = 'pies'; break
         case 'power': value = decimal(100).times(decimal(10).pow(level)); currency = 'rotations'; break

@@ -55,7 +55,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   }
   for (const [kind, id] of Object.entries(SLOTCHA_DEFINITIONS)) {
     const effect = slots[id]?.effect
-    reference(effect && (kind === 'pies' || kind === 'rotations' ? effect.type === 'resource' && effect.currency === kind : effect.type === (kind === 'addition' ? 'add' : 'multiply')), 'Slotcha type ' + kind)
+    reference(effect && (kind === 'pies' || kind === 'rotations' || kind==='scraps' ? effect.type === 'resource' && effect.currency === kind : effect.type === (kind === 'addition' ? 'add' : 'multiply')), 'Slotcha type ' + kind)
   }
   for (const [key, wheel] of Object.entries(wheels)) {
     check(isAmount(wheel.baseValue) && decimal(wheel.baseValue).gt(0), 'CATALOG_AMOUNT', key + ': invalid wheel base.')
@@ -67,7 +67,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   reference(upgrades.length === UPGRADE_IDS.length && UPGRADE_IDS.every(id => upgrades.some(u => u.id === id)), 'Upgrade registration')
   reference(Object.keys(freshUpgrades()).length === upgrades.length && upgrades.every(u => Object.hasOwn(freshUpgrades(), u.id)), 'Upgrade defaults')
   for (const upgrade of upgrades) {
-    check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : '01'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
+    check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels','Slotcha'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : upgrade.category==='Wheels'?'01':'02'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
     check(['level-only', 'owner-policy-required'].includes(upgrade.refundReset) && (!upgrade.grant || upgrade.refundReset === 'owner-policy-required'), 'CATALOG_REFUND', upgrade.id + ': missing safe refund-reset classification.')
     if(upgrade.visibility){const v=upgrade.visibility;check(Object.keys(v).every(k=>k==='minGuideStep'||k==='lifetimePiesAbove')&&(v.minGuideStep===undefined||Number.isInteger(v.minGuideStep)&&v.minGuideStep>=0&&v.minGuideStep<=LAST_GUIDE_STEP)&&(v.lifetimePiesAbove===undefined||isAmount(v.lifetimePiesAbove)),'CATALOG_VISIBILITY','Unsupported upgrade visibility condition.')}
     assertUpgradeHandler(upgrade.id)

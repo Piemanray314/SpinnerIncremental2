@@ -1,5 +1,6 @@
 // Stable calculation meaning. Labels are replaceable presentation copy.
 export const TERMS = {
+  'reward.scraps':{category:'reward',label:'Scraps'},
   'slot.trueScale':{category:'upgrades',label:'Wheel Level'},
   'slot.otherScales':{category:'upgrades',label:'Other Slot Factors'},
   'resource.otherScales':{category:'upgrades',label:'Other Factors'},
