@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 16 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -31,7 +31,7 @@ Playable slot currency is currently pies or rotations; scraps is disposal-only. 
 
 | Parameter | Type / Default | Contract |
 | --- | --- | --- |
-| scrapProtected | readonly boolean / false on ordinary acquisitions | True for starters and upgrade grants; blocks disposal independently of placement. |
+| scrapProtected | readonly boolean / false on ordinary acquisitions | Legacy starter/grant provenance. Still encoded as z; no longer blocks disposal. |
 | id | string / allocated sN | Stable unique owned identity; hidden from ordinary player labels. |
 | definitionId | known definition ID | Resolves immutable effect/content. |
 | name | string / definition name | Owned display name; duplicates allowed. New Slotcha interpretation-2 rolls use the approved rating/base/color/type name; earlier names remain unchanged. |
@@ -83,7 +83,7 @@ Schema 11 clamps the scaled logarithmic capacity term before multiplying ratings
 
 Inventory’s bottom-left Scrap button is enabled only for a scrap-eligible unequipped slot after Slotcha unlocks. It consumes the owned slot/reference, clears its Inventory/Build unread sources and grants derived capacity as scraps in one save; mounted slots on inactive wheels are also protected. No level/payment refund or ID reuse. An inactive wheel can instead be scrapped, returning its slots unchanged to inventory. The selected UI source may disappear; Build focus falls back safely to owned content. See CURRENCIES.md and FORMULAS.md.
 
-Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheels remain unscrappable until a future earning unlock. The first unlocked multiplier now has owned base 1.5 (intrinsic 1.515 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.
+Slot Scrap is visible/allowed only after Spinning for Slots. Unequipped slots may be scrapped during Play; mounted slots cannot be scrapped on active or inactive wheels. Wheel scrapping now unlocks permanently after four owned wheels (see WHEELS.md). The first unlocked multiplier now has owned base 1.5 (intrinsic 1.515 at Level 1/Q1); Slotcha multiplier bases stay 1.6..2.5. Previous owned progress is cleared only through the explicit approved schema-13 archive/reset.
 
 Schema-14 individual level prices additionally multiply by 10^(purity+quality−2), after the original floor. Quality/purity 1 stays unchanged. A floored zero remains explicitly Free; slot-prestige prices are unchanged. Current/Max quotes, affordability and commits share that exact price. Existing levels/spending are preserved without an invented refund. Capacity formulas and slot production are unchanged in this update; the containing wheel's budget can now grow through its own levels.
 
@@ -105,3 +105,10 @@ Inventory Rename edits only an owned instance's name through the validated renam
 ## Slotcha gift and unclaimed candidates (schema 16)
 
 The Slotcha unlock grants four unequipped slots once: Pie b=2.5, Rotation b=1.5, Addition b=3, Multiplier b=1.8; each is Level/Tier/Quality/Purity 1 with weighted random color/generated name. These ordinary gift slots are scrappable; prior protected starter/support grants retain their protection. Acquired interpretation-4 candidates are not owned objects until Claim, cannot equip/upgrade/scrap, and consume one reserved position/ID. Reroll replaces their frozen full result for the approved escalating Scrap cost; no ownership duplication or partial grant. See SLOTCHA.md and FORMULAS.md.
+
+
+## Current collection scarcity rules (schema 17)
+
+Slotcha unlock still gates slot disposal. All unequipped slots, including starter/grant slots, are eligible except the last owned Resource slot. Count every owned slot, mounted or not, across both pie/rotation subtypes. At category counts≤4 warn before disposal; Resource count1 blocks outright. Support/Modifier may reach zero. The Yes/No modal defaults focus to No, Escape cancels, and confirmation binds item identity/current category count; stale confirmations reject without payout. Scrap prices/production/capacity are unchanged. Earlier protection descriptions document historical behavior, superseded by these rules.
+
+Capacity sorts by derived slot cost; Recent uses acquisition array order, newest first when selected. List/Grid shows either existing summaries or only square icons, retaining names/effects as accessible labels, selection and unread badges. Session preferences are independent per screen/category. A newly loaded Build Resource/Support wheel selects that slot type, preserving remaining filters; manual overrides last until switching the loaded wheel. No sorting mutates canonical ownership/order. Resource slots on Resource wheels now receive pies2^L or non-pies1.5^L; Support scaling stays1.4^L. Intrinsic slot math and accepted outcomes are unchanged.

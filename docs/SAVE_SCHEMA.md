@@ -1,6 +1,6 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 16 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9 and 10**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 17 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9, 10 and 11**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
@@ -9,7 +9,7 @@ The owner approved a fresh schema-13 development baseline. Pre-13 transition sec
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 16 / encoding 1. Schemas 13/14/15 have preserving transitions into 16; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
+- New writers emit only schema 17 / encoding 1. Schemas 13/14/15/16 have preserving transitions into 17; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -148,7 +148,7 @@ Normal schema-14 current/backup migration archives the untouched pair at pre-ite
 
 ## Play format 10: corrected multiplication growth
 
-State schema 15 and encoding 1 are unchanged. New pending v=10 uses q×b/100 multiplier growth; retained formats 7..9 use q×b/5. Format 10 has the same fields and combo/critical/rotation semantics as format 9 (including j, h and z); selection of the intrinsic handler is the only interpretation change. Both codec and snapshot validator dispatch by v. Unknown v>=11 is protected. No owned amounts, progress or prices are migrated.
+State schema 15 and encoding 1 are unchanged. New pending v=10 uses q×b/100 multiplier growth; retained formats 7..9 use q×b/5. Format 10 has the same fields and combo/critical/rotation semantics as format 9 (including j, h and z); selection of the intrinsic handler is the only interpretation change. Both codec and snapshot validator dispatch by v. At that release v>=11 was protected; current supported versions are in the header. No owned amounts, progress or prices are migrated.
 
 
 ## Individual wheel payment code 5
@@ -157,7 +157,7 @@ Schema 15 / encoding 1 adds the explicit wheel price code p=5 (wheel-5) for clam
 
 Collection filters, selected item identities, navigation focus counters and highlight source are not serialized; ui/uiSession.ts holds them only for the current mounted app session. Reload starts fresh UI controls without altering gameplay.
 
-## Schema 16 / Slotcha interpretation 4 (current writer)
+## Schema 16 / Slotcha interpretation 4
 
 Current writer is schema 16 / encoding 1, rules-2, Play 10. Schemas 13/14/15 preserve into 16; earlier readers remain archive-only. No reset or SQL migration. Source-15 checkpoints advance revision once. Existing historical field/enum meanings are unchanged.
 
@@ -167,4 +167,13 @@ Schemas <=15 default offer=null and giftGranted=false. Source pending v1..3 rema
 
 ## Explicit player progress reset metadata
 
-GameState remains schema 16 / encoding 1. The saves store can temporarily hold confirmed-progress-reset-v1: {version:1,input:{accountId:string|null,id:UUID,answer:10-digit-string},revision:expectedLocalRevision,fresh:validatedFreshStoredState}. A reset resumes before normal activation. On server confirmation the entire saves store is cleared atomically and only fresh current/backup/checkpoint-recent/checkpoint-older are written. No old gameplay archive survives this explicitly confirmed irreversible action. Optional browser metadata spinner-local-progress-epoch-v1:<accountId> binds local score generation; it is outside GameState and is not proof of earned progress. CloudInfo adds progressEpoch (legacy responses default 0); leaderboard requests include the local generation. Full behavior: objects/PROGRESS_RESET.md.
+The reset envelope is independent of GameState schema (currently 17 / encoding 1). The saves store can temporarily hold confirmed-progress-reset-v1: {version:1,input:{accountId:string|null,id:UUID,answer:10-digit-string},revision:expectedLocalRevision,fresh:validatedFreshStoredState}. A reset resumes before normal activation. On server confirmation the entire saves store is cleared atomically and only fresh current/backup/checkpoint-recent/checkpoint-older are written. No old gameplay archive survives this explicitly confirmed irreversible action. Optional browser metadata spinner-local-progress-epoch-v1:<accountId> binds local score generation; it is outside GameState and is not proof of earned progress. CloudInfo adds progressEpoch (legacy responses default 0); leaderboard requests include the local generation. Full behavior: objects/PROGRESS_RESET.md.
+
+
+## Schema 17 / Play 11
+
+Root wheelScrapUnlocked is an explicitly serialized/validated boolean, initially false; it persists the four-owned-wheels milestone. Source schemas ≤16 derive it from owned count≥4 (wheel disposal was previously locked); source-16 revisions advance once, with earlier transitions cumulative. No objects, levels, funds, lifetimes, payments, time, guide, notifications, progress epochs or pending acquisitions are reset. Owned z remains a validated legacy provenance flag but no longer prevents disposal. UI view/filter preferences remain session-only and are not encoded.
+
+Local startup preserves the untouched raw current/backup pair at pre-collection-qol-v17 before atomically replacing independently decoded checkpoints. Keep prior archives and supported spaced recovery checkpoints. Failed writes roll back both records and the archive; newer primary/backup versions block replacement. Known pre-13 reset policy is unchanged.
+
+New Play v=11 keeps the exact compact field layout of v10. Only Resource-wheel production is interpreted differently: pies ×2^level, non-pies ×1.5^level. Preserve accepted 5..10 under their retained handlers, including v10 multiplier growth. No reinterpretation of accepted landings/totals, ownership or labels. State 16 cannot contain Play11; state>17, pending>11 and newer encoding/acquisition/payment codes remain protected. Deploy frontend and cloud validator together; no SQL migration.

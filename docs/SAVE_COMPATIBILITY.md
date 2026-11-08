@@ -1,6 +1,6 @@
 # Save Compatibility and Price-Change Refunds
 
-Current playable baseline: schema **16**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **10**, new Slotcha interpretation **4**. IndexedDB remains spinner-incremental-local, version 1, store saves.
+Current playable baseline: schema **17**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **11**, new Slotcha interpretation **4**. IndexedDB remains spinner-incremental-local, version 1, store saves.
 
 ## Explicit owner-approved guide reset
 
@@ -8,7 +8,7 @@ On November 7, 2026 the owner requested **Reset progress** for the opening-guide
 
 Preserve an existing archive instead of overwriting it. Validation/write failure rolls back all replacements. A current/newer or incompatible backup blocks an old-current reset; a mixed current schema-13/pre-reset backup also blocks automatic replacement. Newer schema, encoding, content family or calculation/acquisition headers stay protected. Missing current with only a recognized discarded backup can be archived/reset as a pair. Reopening schema 13 never resets again. Malformed discarded data is archived, not trusted as earned progress. No D1/profile deletion or SQL migration.
 
-decodeSave accepts schema 15 directly and schemas 13/14 through preserving transitions; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
+decodeSave accepts schema 17 directly and schemas 13..16 through preserving transitions; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
 
 ## Current state, accepted outcomes and history
 
@@ -83,7 +83,7 @@ Source-14 raw golden fixtures are synthetic; owner exports remain ignored. Regre
 
 ## Multiplier correction without a state migration
 
-Schema 15 / encoding 1 now writes Play format 10. Multiplication growth uses q×b/100; addition/resource effects and prices are unchanged. Accepted formats 5..9 remain supported, with 7..9 retaining q×b/5 multiplication. Decode and snapshot validation select the intrinsic handler by accepted format, never current owned state. No reset, refund or balance rewrite; format 11+ remains protected as newer data. Frontend and cloud validation must be released together before transferring new pending spins.
+Schema 15 / encoding 1 now writes Play format 10. Multiplication growth uses q×b/100; addition/resource effects and prices are unchanged. Accepted formats 5..9 remain supported, with 7..9 retaining q×b/5 multiplication. Decode and snapshot validation select the intrinsic handler by accepted format, never current owned state. No reset, refund or balance rewrite; At that release format 11+ was protected; the schema-17 follow-up below explicitly supports 11. Frontend and cloud validation must be released together before transferring new pending spins.
 
 
 ## Half-purity prices without rewriting paid progression
@@ -108,3 +108,12 @@ New accepted acquisition interpretation 4 freezes attempt, actual paidScraps and
 ## Owner-approved irreversible player reset
 
 The Settings pi-confirmed reset is an explicit exception to normal preserving replacements. It erases every local gameplay backup/archive rather than creating an undo archive, clears current and backup cloud snapshots for the authenticated account, and removes its leaderboard report. Identity remains unchanged; signed-out resets affect this browser only. A durable pre-request reset intent plus idempotent server consumption resumes interrupted confirmed resets before gameplay/leaderboard publication. Unknown commit outcomes remain paused; no network error can silently authorize returning to old progress after a possible cloud reset. Stale reports are fenced by a progress generation independently of CloudInfo revision. See objects/PROGRESS_RESET.md; no GameState schema reset/migration or individual refund is introduced.
+
+
+## Preserving schema 16 → 17: collection disposal and Play growth
+
+Preserve current progress and all accepted Play/Slotcha outcomes. Add wheelScrapUnlocked from owned wheel count≥4, then retain it permanently through ordinary actions (including disposal below four). Earlier supported sources take their cumulative prior steps. Each schema-16 record advances its revision once; no level reset/refund or economic rewrite. Historical scrapProtected/z stays encoded/validated as provenance; starter/granted items now use the current placement/scarcity rules.
+
+Archive raw current/backup together at pre-collection-qol-v17 before replacing both in one transaction. On failure retain originals; retries/reloads do not advance again. Recover each whole checkpoint independently; never merge milestone flags, balances or refunds across snapshots. Spaced older supported checkpoints still decode through the preserving path. Unknown newer schemas/interpretations remain protected. Reset receipts, pending reset intent and external progress-generation fences are unchanged.
+
+Play11 uses currency-targeted Resource wheel growth. Accepted formats5..10 stay frozen, with the same outcomes and exactly-once settlement even if current definitions/names/levels change. New actions use calculationV4; retained format10 uses calculationV3. Slotcha4 offers/receipts/gift flags retain their existing schema-16 interpretation. Frontend/server validators ship together. No D1 schema/account operation.

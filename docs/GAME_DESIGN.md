@@ -406,3 +406,10 @@ Owner-confirmed wheel touch-up: occupied slot colors render on Play/Build and dr
 Owner-confirmed multiplier correction: intrinsic multiplication growth uses q×b/100, while addition retains q×b/5. New spins/previews use format 10; accepted prior spins keep their original payouts. See FORMULAS.md for the exact expressions. No price or progress reset.
 
 Owner-confirmed Settings reset: show the exact irreversible warning below Local Progress and a small red Reset Progress heading/button; remove the provisional opening-content note. Require a correct random ten-digit window of pi (3 counts as digit 1) before Confirm enables. Signed-in resets erase cloud current/backup and leaderboard stats plus this browser progress; signed-out resets affect this browser only. Keep player identity. See objects/PROGRESS_RESET.md and FORMULAS.md for implemented boundaries and interruption behavior.
+
+
+### Confirmed collection QoL and Resource-wheel scaling follow-up
+
+Inventory/Build support selectable icon-only Grid and List, Capacity and Recent sorts. Build defaults slot type to its loaded Resource/Support wheel, preserving manual override until a wheel switch and keeping other session filters. Starter/grant slots are scrappable after Slotcha, except the last owned Resource slot. Warn at≤4 owned slots of the target category; Support/future Modifier can reach zero. Equipped slots remain ineligible. Wheel scrapping permanently unlocks after four owned wheels; inactive starters/grants are eligible, active wheels are not. Warn if remaining wheels are fewer than all unlocked main+support positions.
+
+Non-support Resource wheels compound pies ×2 per level and non-pies ×1.5 per level (+50%). Support wheels retain ×1.4. Preserve prior progress and accepted outcomes; no price/refund/reset change. FORMULAS.md owns equations; schema17/Play11 provides the preserving transition.

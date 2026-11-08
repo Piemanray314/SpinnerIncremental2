@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 15 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -24,7 +24,7 @@ Definitions and their compatibility/role lists are readonly in TypeScript. Start
 
 | Parameter | Type / Default | Contract |
 | --- | --- | --- |
-| scrapProtected | readonly boolean / false for ordinary new acquisitions | Starter and upgrade-granted items are true; no in-game action removes protection. |
+| scrapProtected | readonly boolean / false for ordinary new acquisitions | Legacy starter/grant provenance. Preserved in z for compatibility; it no longer blocks disposal. |
 | id | unique string | Stable owned identity; no effect/role branching on ID. |
 | definitionId | known definition ID | Resolves frame rules/content. |
 | name | string / definition name | Owned display name; duplicate names allowed. |
@@ -47,8 +47,8 @@ A wheel has no duplicated mutable usedCapacity, active flag, support-order index
 - Activating requires an owned inactive support and free unlocked support capacity. Removing supports preserves their mounted slots. The main wheel cannot be removed.
 - Replacement exchanges compatible active wheels or activates the selected stored wheel in the loaded active position. Active-to-active swaps check both roles.
 - Used capacity sums mounted slot costs. Replacing a slot reclaims outgoing cost before checking incoming cost. Max Slots and Max Capacity are checked independently.
-- Every active wheel spins and rolls criticals, including empty wheels. Empty landings have no slot effect but still contribute physical travel and any critical scaling.
-- Level scaling is 2^level for Resource wheels, 1.4^level for Support wheels (including multiplication magnitude); fresh Level 0 means ×1 and 0% individual critical chance. Each wheel level also adds one critical percentage point. Future modifier scaling requires an explicit decision; default no change.
+- Every active wheel spins and consumes its critical sample. Empty landings contribute physical travel but cannot be critical.
+- Level scaling is 2^level for pies and 1.5^level for non-pies on Resource wheels, 1.4^level for Support wheels (including multiplication magnitude); fresh Level 0 means ×1 and 0% individual critical chance. Each wheel level also adds one critical percentage point. Future modifier scaling requires an explicit decision; default no change.
 
 ## Presentation and History
 
@@ -102,3 +102,12 @@ Inventory and Build remember wheel filters and selected owned identities indepen
 
 
 Inventory Rename edits only an owned instance's name through the validated rename-item action. The native modal preselects the current name and provides Cancel/Confirm, Enter submission and Escape cancellation. Names are trimmed, nonempty, at most the existing 128 UTF-16 units, and single-line; Unicode and duplicates are allowed. There is no item-name fee/cooldown or account-profile rename. Saving uses the existing name field with no schema change. Renaming active items during a spin is allowed: accepted snapshots retain original names/identity/calculations, and future spins use the new owned name. ID, base, levels, protection, ownership and loadout never change.
+
+
+## Collection QoL and disposal (schema 17)
+
+Wheel scrapping unlocks permanently when four owned wheels are reached; GameState.wheelScrapUnlocked records this, not each instance. Inactive starter/grant wheels become eligible too; active wheels remain blocked. Warn if disposal leaves fewer owned wheels than all unlocked main+support positions. A confirmed transaction returns mounted slots intact, pays effective capacity/2 once and prunes the wheel's unread sources. Count-bound confirmation is rechecked atomically. No new wheel acquisition method is introduced.
+
+Lists support Capacity (effective max capacity) and Recent (owned acquisition array order, newest first on selection) sorts plus icon-only List/Grid toggles. Their independent Inventory/Build preferences persist for the UI session. Switching the loaded Build wheel selects Resource/Support filtering for its slot list while preserving other filters/view; manual type overrides persist until the next wheel switch. Grid retains identity/selection/notifications/accessibility. Owned arrays/loadout are never reordered by presentation sorts.
+
+New Play11 uses the updated currency-specific growth; accepted formats5..10 keep their original effects. Inventory previews and Build labels show both pie/non-pie factors for a Resource wheel. See FORMULAS.md and SAVE_COMPATIBILITY.md.

@@ -32,7 +32,7 @@ describe('Scraps ownership and rewards',()=>{
   expect(done.notifications.inventorySlots).toEqual([]);expect(done.notifications.buildSlots).toEqual([])
   expect(done.nextSlot).toBe(state.nextSlot);expect(done.upgradeSpending).toEqual(state.upgradeSpending)
   expect(done.pies).toBe(state.pies);expect(done.lifetimeRotations).toBe(state.lifetimeRotations)
-  expect(()=>transact(done,{type:'scrap',kind:'slot',id:slot.id})).toThrow('Select an owned slot')
+  expect(()=>transact(done,{type:'scrap',kind:'slot',id:slot.id})).toThrow('This slot is no longer owned.')
   expect(()=>buildFocus(done,{kind:'slot',id:slot.id})).not.toThrow();expect(state).toEqual(before);expect(decodeSave(encodeSave(done))).toEqual(done)
  })
  it('rejects slots on both active and inactive wheels without changing anything',()=>{
@@ -42,7 +42,7 @@ describe('Scraps ownership and rewards',()=>{
  })
  it('rejects active main/support wheels, including empty ones',()=>{
   const state=fullBuild();state.wheels[1].slots=[null];state.inventory.push('s6')
-  for(const id of ['main','add'])expect(()=>transact(state,{type:'scrap',kind:'wheel',id})).toThrow('future wheel-earning')
+  for(const id of ['main','add'])expect(()=>transact(state,{type:'scrap',kind:'wheel',id})).toThrow('Own four wheels')
  })
  it('allows an empty slot inventory and preserves the settled acquisition sequence if its last slot is scrapped',()=>{
   let state=decodeArchivedSave(v11.pending);state.guide.step=10;state=settleSpin(settleSlotcha(state,16000),3000)
@@ -51,7 +51,7 @@ describe('Scraps ownership and rewards',()=>{
   expect(()=>validateSave(state)).not.toThrow()
   const s=freshState(),done=transact(s,{type:'scrap',kind:'slot',id:'s6'})
   expect(done.slots).toHaveLength(5);expect(done.inventory).toEqual(['s5']);expect(done.scraps).toBe('1')
-  expect(()=>transact(done,{type:'scrap',kind:'slot',id:'s5'})).toThrow('cannot be scrapped')
+  expect(transact(done,{type:'scrap',kind:'slot',id:'s5'}).inventory).toEqual([])
   expect(()=>validateSave(done)).not.toThrow()
  })
  it('permits unequipped disposal during Play without modifying its accepted reward',()=>{
@@ -76,7 +76,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(16);expect(state.revision).toBe(v11.pending.revision+5)
+  expect(state.version).toBe(17);expect(state.revision).toBe(v11.pending.revision+6)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)
@@ -100,7 +100,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('rejects missing, noncanonical and unfunded new fields, and preserves unknown newer versions',()=>{
   for(const value of [undefined,['0.0',0],['-1',0],['1',0]]){const s=encodeSave(freshState());Object.assign(s,{scraps:value});expect(()=>decodeSave(s)).toThrow()}
-  const newer=encodeSave(freshState());Object.assign(newer,{version:17});expect(()=>decodeSave(newer)).toThrow('newer version')
+  const newer=encodeSave(freshState());Object.assign(newer,{version:18});expect(()=>decodeSave(newer)).toThrow('newer version')
  })
 })
 

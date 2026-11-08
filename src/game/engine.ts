@@ -31,7 +31,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(startedAt=0): GameState {
   return {
-    version: 16, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 17, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => ({...createSlot(id, definitionId),scrapProtected:true})),
@@ -64,7 +64,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random(), slot !== null) }
   })
   return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
-    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 10, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateWithCombos(landings,combos,state.upgrades[UPGRADE.comboRotations]>0) } }
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 11, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateWithCombos(landings,combos,state.upgrades[UPGRADE.comboRotations]>0) } }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
   const spin = state.pending
@@ -143,7 +143,7 @@ export function transact(state: GameState, action: Action, random?: () => number
       item.name=action.name.trim()
       break
     }
-    case 'scrap': scrapItem(next,action.kind,action.id); break
+    case 'scrap': scrapItem(next,action.kind,action.id,action.confirmedCount); break
     case 'upgrade-slot': {
       const slot = getSlot(next, action.slotId)
       if (slotDefinition(slot).levelRule === 'none') throw new RuleRejection('This slot has no defined level effect.')
@@ -238,6 +238,7 @@ export function transact(state: GameState, action: Action, random?: () => number
   }
   const stillActive=new Set(activeWheels(next).map(w=>w.id))
   for(const wheel of activeWheels(state))if(!stillActive.has(wheel.id))getWheel(next,wheel.id).combo=freshCombo()
+  if(next.wheels.length>=4)next.wheelScrapUnlocked=true
   next.revision++
   for(const currency of CURRENCIES)amount(next[currency])
   if (next.wheels.some(w => decimal(w.lastUpgradeCost).gt(next.lifetimeRotations))) throw new CalculationError('WHEEL_LEVEL_COST', 'WHEEL_LEVEL_COST: purchased level exceeds lifetime rotations.')

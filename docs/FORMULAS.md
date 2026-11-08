@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 7, 2026 / state schema 15 / encoding 1 / rules-2 / new calculation format 10 (retained formats 5/6/7/8/9 supported) / development-4.
+Current rules: November 7, 2026 / state schema 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -15,7 +15,7 @@ Current rules: November 7, 2026 / state schema 15 / encoding 1 / rules-2 / new c
 
 ## Individual Slot Effects and Capacity
 
-Current format 10 corrects multiplier growth to q×b/100; resource and addition formulas remain unchanged. Accepted formats 7/8/9 retain the original q×b/5 multiplier formula. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
+Current formats 10/11 use corrected multiplier growth to q×b/100; resource and addition formulas remain unchanged. Accepted formats 7/8/9 retain the original q×b/5 multiplier formula. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
 
 | Intrinsic value | Formula |
 | --- | --- |
@@ -30,7 +30,8 @@ Resource effect = (V_r + applicable Tasty Pies flat) × Scrumptious Pies × Econ
 | Tasty Pies flat | U(Tasty Pies), pie resource slots only |
 | Scrumptious Pies | 2^U(Scrumptious Pies), pie resource slots only |
 | Economic Boom | 1 + 0.2 × U(Economic Boom), resource slots only |
-| Resource wheel scaling | 2^Lw |
+| Resource wheel scaling, pies | 2^Lw |
+| Resource wheel scaling, non-pies | 1.5^Lw (+50% compounded per level) |
 | Support wheel scaling | 1.4^Lw, including multiplier magnitude |
 | Unspecified modifier level scaling | 1 in isolated previews; playable modifier handlers require owner rules |
 
@@ -48,7 +49,7 @@ Current bases 1/3/2/2 at q=p=1 consume 1 each. Clamp the entire floored logarith
 
 Retained formats 5/6 use their frozen original arithmetic: resource base + (Ls−1) + Tasty flat, support base × (1+0.1×(Ls−1)), then original type factors and 2^Lw for all wheels. They are used only for already accepted spins, never new actions.
 
-Sources: [itemMath.ts](../src/game/itemMath.ts), [calculationV2.ts](../src/game/calculationV2.ts), [retained calculationV1.ts](../src/game/calculationV1.ts), [current trace wrapper](../src/game/trace.ts).
+Sources: [itemMath.ts](../src/game/itemMath.ts), [current calculationV4.ts](../src/game/calculationV4.ts), [retained calculationV1.ts](../src/game/calculationV1.ts), [current trace wrapper](../src/game/trace.ts).
 
 ## Ordered Rewards and Criticals
 
@@ -248,8 +249,8 @@ Rating filters compare both selected values using the shared Exactly (=), At Lea
 ## Scraps (owner-approved)
 
 - Slot disposal gain = its current derived capacity C_r/C_a/C_m from the capacity formulas above, independent of level spending.
-- Wheel disposal gain = effective wheelCapacity / 2, independent of occupied positions or used capacity. Do not floor fractional scraps; wheel disposal is still locked.
-- Scrap balance and lifetimeScraps each increase by that gain in the same immutable transaction that removes the selected owned item. Pies/rotations, their lifetimes, actual upgrade payments and accepted outcomes are unchanged. Inventory disposal is not a wheel reward or price refund; no critical/production scaling applies. Equipped slots (including on inactive wheels), active wheels, and scrap-protected starter/grant items cannot be scrapped. Scrapping an inactive wheel returns mounted slots unchanged to inventory; only the wheel is consumed.
+- Wheel disposal gain = effective wheelCapacity / 2, independent of occupied positions or used capacity. Do not floor fractional scraps; wheel disposal unlocks permanently after four owned wheels.
+- Scrap balance and lifetimeScraps each increase by that gain in the same immutable transaction that removes the selected owned item. Pies/rotations, their lifetimes, actual upgrade payments and accepted outcomes are unchanged. Inventory disposal is not a wheel reward or price refund; no critical/production scaling applies. Equipped slots (including on inactive wheels) and active wheels cannot be scrapped. Starter/grant provenance no longer blocks disposal. Scrapping an inactive wheel returns mounted slots unchanged to inventory; only the wheel is consumed.
 - Scraps is disposal-earned currency and now pays Slotcha rerolls under interpretation 4 below. It is not a spin resource or Slotcha subtype. Shared validated cost/refund machinery supports all three currencies without changing existing prices. Frozen spin formats 5/6/7 retain pies/rotations only.
 - Conservative funding for currency c: currentBalance(c)≤lifetime(c)+creditedRefunds(c). Add lifetimeScraps to the same bound; this is local consistency validation, not proof of provenance or cheating.
 - Private local dev editor: balance(c)=requested canonical nonnegative amount; lifetime(c)=max(oldLifetime(c), max(0,requested−creditedRefunds(c))). Other currencies, payments, refunds and accepted counters are unchanged. No production action exposes this test-fixture operation. It requires no pending spins, archives/replaces both checkpoints under the existing lock/revision/cancellation path, and changes no cloud data. Scientific inputs such as 1e1000 stay Decimal amounts.
@@ -287,7 +288,7 @@ Sources: content/comboRules.ts, content/upgrades.ts, game/combos.ts (current 9),
 
 Build/Play visible wheel magnitudes, Play earnings and result/critical popup values use absolute magnitude: >99 rounds HALF_UP to whole quantities; >9 rounds to tenths; ≤9 uses three significant figures. Large amounts retain the shared notation/three-significant-figure boundary rather than expanding huge native numbers. Exact titles remain unrounded. Inventory values, right-bar balance formatting and final totals in the left breakdown keep their existing context-specific contracts. Source: presentation/numbers.ts wheelLabelOptions, ui/WheelView.tsx, ui/BuildEditor.tsx and App.tsx. No display rounding changes stored values or rewards.
 
-Starter/grant scrap protection changes eligibility only, not disposal prices. All fresh starter slots (including the spare), starter wheels, and the two global-upgrade slots/wheels are protected. New Slotcha slots are not protected. Schema-14 transition protects matching legacy default grant candidates conservatively without regranting deleted items. Source: game/scrapping.ts, persistence/itemProtection.ts.
+Historical starter/grant protection (superseded by schema-17 scarcity rules below) changed eligibility only, not disposal prices. All fresh starter slots (including the spare), starter wheels, and the two global-upgrade slots/wheels are protected. New Slotcha slots are not protected. Schema-14 transition protects matching legacy default grant candidates conservatively without regranting deleted items. Source: game/scrapping.ts, persistence/itemProtection.ts.
 
 ### Multiplier growth correction (format 10)
 
@@ -317,3 +318,14 @@ For each currency, rank up to 100 submitted Discord-linked players by (amount>0 
 ## Explicit pi-confirmed progress reset
 
 Pi is stored as exactly 1,000,000 digit characters with leading 3 at index 1. Challenge length=10; uniform valid start=1..(1,000,000−10+1)=999,991; end=start+9; answer=digits.slice(start−1,start+9). Unsigned 32-bit rejection limit=floor(2^32/999991)×999991; redraw at/above that limit, otherwise index=(sample mod 999991)+1. Challenge expiry=10×60×1000=600000 ms until consumed. The confirmed account reset increments cloud_revision and progress_epoch by 1, clears save/load cooldown to 0, erases both cloud payloads and removes its leaderboard stats. Local revision advances by 1 while freshState resets gameplay/guide/time/preferences. No economic prices/rewards or identity/name cooldown changes. See objects/PROGRESS_RESET.md for the exact scope, recovery and source contracts.
+
+
+## Collection scarcity and currency-targeted wheel growth (schema 17 / Play 11)
+
+Let R be the count of all owned Resource slots, including mounted slots and both resource currencies. Slot scrap requires Slotcha, an inventory location, and R>1 for a Resource target. For target category K, warn when ownedCount(K)≤4 (Resource R=1 is blocked instead); Support/Modifier can reach zero. A low-count confirmation binds the target ID and current category count, then the engine rechecks before consuming anything. Historical scrapProtected/z is preserved provenance and no longer an eligibility rule.
+
+Wheel scrap eligibility = saved wheelScrapUnlocked OR ownedWheels≥4. On reaching four, save the unlock permanently; disposing the fourth does not relock. Target must be inactive. Warn if ownedWheels−1 < 1+supportCapacity(upgrades); this counts all unlocked positions including the main. Prices/rewards remain slot capacity or effective wheel capacity/2, with exact fractional Scraps.
+
+Play 11: a Resource wheel at level L gives pies 2^L and non-pies 1.5^L. Support remains 1.4^L for all eligible effects. Undefined Modifier scaling remains neutral, with no invented gameplay. Individual/global flat and multiplier terms retain their order, followed by supports, criticals/combos, physical rotations and flat combo rotations as already documented. Physical travel never receives production scaling. Accepted formats 7..10 keep 2^L for Resource wheels. Examples at L=2: base-2 rotation resource =4.5, plus 1125°/360 physical rotations =7.625 without criticals; the retained format-10 total is 11.125. A base-3 pie with Tasty 2, Scrumptious 1, Economic 1 gives (3+2)×2×1.2×4=48.
+
+Sources: game/scrapping.ts, calculationV4.ts, trace.ts, engine.ts; UI SlotList/WheelList/itemFilters and WheelProduction. Capacity sort uses slotCapacity or wheelCapacity; Recent uses owned-array acquisition order (newest first initially), never lexical IDs or current loadout. These presentation sorts do not alter state order or reward order.
