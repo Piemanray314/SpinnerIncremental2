@@ -6,7 +6,6 @@ import { useUiState } from './uiSession'
 import { useItemReveal } from './useItemReveal'
 import { activeWheels, usedCapacity, wheelCapacity, wheelDefinition } from '../game/entities'
 import type { GameState, ItemType } from '../game/types'
-import { ItemIcon } from './ItemIcon'
 import { ItemThumbnail } from './ItemThumbnail'
 import { ownedRatings, normalizedRatingFilters, defaultFilters, matchesWheelFilters, nextCollectionSort } from './itemFilters'
 import type { CollectionFilters } from './itemFilters'
@@ -49,7 +48,8 @@ export function WheelList({ state, selectedId, onSelect, compact = false, notifi
         return <button key={w.id} data-testid={'wheel-row-' + w.id} className={'item-row wheel-row ' + (w.id === selectedId ? 'selected'+(highlightRecent?' last-selected':'') : '')} aria-description={unread(state, notificationContext === 'Inventory' ? 'inventoryWheels' : 'buildWheels', w.id) ? 'New Item' : undefined} onClick={() => onSelect(w.id)} aria-pressed={w.id === selectedId} aria-label={w.name+', Level '+w.level+', Capacity '+usedCapacity(state,w)+'/'+wheelCapacity(w)} title={w.name}>
           <NewBadge visible={unread(state, notificationContext === 'Inventory' ? 'inventoryWheels' : 'buildWheels', w.id)} />
           {notificationContext==='Build'&&d.roles.includes('support')&&!active.has(w.id)&&(state.guide.step!==7||w.id===secondSupportId)&&<GuideBadge state={state} target="build:choose-support" />}
-          {view==='Grid'?<ItemIcon color={d.color} wheel />:<><ItemThumbnail color={d.color} quality={w.quality} purity={w.purity} wheel />
+          <ItemThumbnail color={d.color} quality={w.quality} purity={w.purity} wheel />
+          {view==='List'&&<>
           <span className="item-summary"><strong>{w.name}</strong><span className="wheel-row-stats"><span>Level {formatNumber(w.level)}</span><span>{formatNumber(w.slots.filter(Boolean).length)}/{formatNumber(d.maxSlots)} Slots</span></span></span>
           <span className="item-bottom"><small>{active.has(w.id) ? 'Active Wheel' : 'Not Active'} / Capacity {formatNumber(usedCapacity(state, w))}/{formatNumber(wheelCapacity(w))}</small><span className="item-traits"><span className="attribute">{d.type}</span></span></span>
           </>}

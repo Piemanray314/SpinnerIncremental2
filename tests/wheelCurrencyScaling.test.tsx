@@ -1,9 +1,12 @@
+import {acceptFormat11 as acceptSpin} from './fixtures/format11'
+import {wheelScaling as wheelMultiplier,slotCalculationV4} from '../src/game/calculationV4'
+import {slotDefinition,slotEffect} from '../src/game/entities'
 import {describe,it,expect} from 'vitest'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {freshState,acceptSpin,settleSpin,transact} from '../src/game/engine'
+import {freshState,settleSpin,transact} from '../src/game/engine'
 import {createSlot} from '../src/game/entities'
-import {slotCalculation,wheelMultiplier} from '../src/game/trace'
+const slotCalculation=(slot:Parameters<typeof slotCalculationV4>[0]&{definitionId:string;baseValue:string},level:number,upgrades:Parameters<typeof slotCalculationV4>[4],currency:'pies'|'rotations'='pies',type:Parameters<typeof slotCalculationV4>[3]='Resource')=>slotCalculationV4(slot,{...slotDefinition(slot),effect:slotEffect(slot)},level,type,upgrades,currency)
 import {slotCalculationV3} from '../src/game/calculationV3'
 import {calculateWithCombos} from '../src/game/combos'
 import {UPGRADE} from '../src/content/upgradeIds'
@@ -40,11 +43,11 @@ describe('currency-specific non-support wheel scaling',()=>{
   Object.assign(old,calculateWithCombos(old.landings,old.comboUpgrades!,old.comboRotations));validateSpinSnapshot(old)
   expect(old.rotations.value).toBe('11.125') // old 2×2² + physical 3.125
   const raw={...encodeSave(accepted),version:16};delete (raw as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
-  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+1)
+  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+2)
   expect(settleSpin(loaded,3000).lifetimeRotations).toBe('10011.125');expect(loaded.wheels[0].level).toBe(2)
  })
  it('rejects unknown future calculations and clearly labels both resource production factors',()=>{
-  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:12});expect(()=>decodeSave(wire)).toThrow('newer')
-  const html=renderToStaticMarkup(createElement(WheelProduction,{level:1,to:2,type:'Resource'}));expect(html).toContain('Pies');expect(html).toContain('Non-Pie Resources');expect(html).toContain('1.5');expect(html).toContain('2.25')
+  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:13});expect(()=>decodeSave(wire)).toThrow('newer')
+  const html=renderToStaticMarkup(createElement(WheelProduction,{level:1,to:2,type:'Resource'}));expect(html).toContain('Pies');expect(html).toContain('Non-Pie Resources');expect(html).toContain('1.5');expect(html).toContain('2')
  })
 })

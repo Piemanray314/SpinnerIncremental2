@@ -12,8 +12,9 @@ export function slotText(state: GameState, slotId: string, wheelId?: string, opt
   if (effect.type === 'multiply') return formatMultiplier(value, display) + ' items'
   return '+' + formatNumber(value, display) + (value === '1' ? ' item' : ' items')
 }
-export const symbol = { add: '+', multiply: '×', divide: '÷', power: '^', value: '' }
+export const symbol = { add: '+', multiply: '×', divide: '÷', power: '^', log: 'log', value: '' }
 export function expression(trace: Trace, options: FormatOptions = {}): string {
+  if(trace.op==='log')return 'log'+expression(trace.children[1],options)+'('+expression(trace.children[0],options)+')'
   return trace.op === 'value' ? formatNumber(trace.value, { ...EFFECT_FORMAT, ...options }) : '(' + trace.children.map(child => expression(child, options)).join(' ' + symbol[trace.op] + ' ') + ')'
 }
 export function formatTraceValue(trace: Trace, options: FormatOptions = {}): string {

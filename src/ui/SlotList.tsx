@@ -7,7 +7,6 @@ import { decimal } from '../game/numbers'
 import { maxSlotLevel, slotCapacity, slotColor, slotDefinition, slotPlacement } from '../game/entities'
 import { slotValue } from '../game/trace'
 import type { GameState, ItemType } from '../game/types'
-import { ItemIcon } from './ItemIcon'
 import { ItemThumbnail } from './ItemThumbnail'
 import { ownedRatings, normalizedRatingFilters, defaultFilters, matchesSlotFilters, nextCollectionSort, buildSlotDefaults } from './itemFilters'
 import type { CollectionFilters } from './itemFilters'
@@ -60,7 +59,8 @@ export function SlotList({ state, selectedId, onSelect, compact = false, availab
         const d = slotDefinition(slot)
         return <button key={slot.id} data-testid={'slot-row-' + slot.id} className={'item-row slot-row ' + (selectedId === slot.id ? 'selected'+(highlightRecent?' last-selected':'') : '')} aria-description={unread(state, notificationContext === 'Inventory' ? 'inventorySlots' : 'buildSlots', slot.id) ? 'New Item' : undefined} onClick={() => onSelect(slot.id)} aria-pressed={selectedId === slot.id} aria-label={slot.name + ', Level ' + slot.level + ', ' + slotText(state, slot.id)} title={slotText(state, slot.id, undefined, { display: 'exact' })}>
           <NewBadge visible={unread(state, notificationContext === 'Inventory' ? 'inventorySlots' : 'buildSlots', slot.id)} />
-          {view==='Grid'?<ItemIcon color={slotColor(slot)} />:<><ItemThumbnail color={slotColor(slot)} tier={slot.tier} quality={slot.quality} purity={slot.purity} />
+          <ItemThumbnail color={slotColor(slot)} tier={slot.tier} quality={slot.quality} purity={slot.purity} />
+          {view==='List'&&<>
           <span className="item-summary"><strong>{slot.name}</strong><span className="item-meta">Lv {formatNumber(slot.level)}/{formatNumber(maxSlotLevel(slot))}</span></span>
           <span className="item-value"><b>{slotText(state, slot.id)}</b><small>{formatNumber(slotCapacity(slot))} Capacity</small></span>
           <span className="item-bottom"><small>{slotPlacement(state, slot.id)}</small><span className="item-traits">{d.traits.map(t => <span key={t} className="attribute">{t}</span>)}</span></span>

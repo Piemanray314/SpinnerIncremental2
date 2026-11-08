@@ -33,8 +33,8 @@ describe('collection filters and views',()=>{
   const session=createUiSession({'Inventory:slot':{...defaultFilters(),sort:'Recent',descending:true,view:'Grid'},'Inventory:wheel':{...defaultFilters(),sort:'Recent',descending:true,view:'Grid'}})
   const render=(node:ReturnType<typeof createElement>)=>renderToStaticMarkup(createElement(UiSessionContext.Provider,{value:session},node))
   const slots=render(createElement(SlotList,{state:s,selectedId:'unusual-id',onSelect:()=>{}}))
-  expect(slots).toContain('item-list item-grid');expect(slots).not.toContain('item-summary');expect(slots).not.toContain('item-thumbnail');expect(slots.indexOf('slot-row-unusual-id')).toBeLessThan(slots.indexOf('slot-row-s1'));expect(slots).toContain('aria-pressed="true"')
-  const wheels=render(createElement(WheelList,{state:s,selectedId:'fourth',onSelect:()=>{}}));expect(wheels).not.toContain('item-summary');expect(wheels.indexOf('wheel-row-fourth')).toBeLessThan(wheels.indexOf('wheel-row-main'))
+  expect(slots).toContain('item-list item-grid');expect(slots).not.toContain('item-summary');expect(slots).toContain('thumbnail-tier');expect(slots).toContain('thumbnail-quality');expect(slots).toContain('thumbnail-purity');expect(slots.indexOf('slot-row-unusual-id')).toBeLessThan(slots.indexOf('slot-row-s1'));expect(slots).toContain('aria-pressed="true"')
+  const wheels=render(createElement(WheelList,{state:s,selectedId:'fourth',onSelect:()=>{}}));expect(wheels).not.toContain('item-summary');expect(wheels).toContain('thumbnail-quality');expect(wheels).toContain('thumbnail-purity');expect(wheels).not.toContain('thumbnail-tier');expect(wheels.indexOf('wheel-row-fourth')).toBeLessThan(wheels.indexOf('wheel-row-main'))
  })
  it('sorts by derived capacity rather than effect magnitude or occupied slots',()=>{
   const s=ready();const large=createSlot('large','pie1');large.quality=4;large.purity=9;s.slots.push(large);s.inventory.push('large')
@@ -79,8 +79,8 @@ describe('preserving collection unlock migration',()=>{
    const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,v,k){if(k==='backup')throw Error('migration fixture');return put.call(this,v,k)})
    try{await expect(x.repo.load()).rejects.toThrow('migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(wire);expect(await x.read('pre-collection-qol-v17')).toBeUndefined()
-   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:17,wheelScrapUnlocked:true,revision:wire.revision+1}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
-   const newer={...wire,version:18};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
+   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:18,wheelScrapUnlocked:true,revision:wire.revision+2}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
+   const newer={...wire,version:19};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
   }finally{x.repo.close();x.db.close()}
  })
 })

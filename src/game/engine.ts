@@ -1,6 +1,8 @@
+import {calculateResourceRewards} from './resourceRewards'
+import {GUI_SCALE,validGuiScale} from '../content/guiScale'
 import { grantSlotchaGift, slotchaReserved } from './slotchaGift'
 import { itemNameProblem } from './itemNames'
-import { comboInputs,comboOutcome,calculateWithCombos,freshCombo } from './combos'
+import { comboInputs,comboOutcome,freshCombo } from './combos'
 import { SPIN_RESULT_MODES } from './spinResults'
 import { GUIDE_DESTINATIONS, guideDestinationUnlocked, isGuideDestination } from './guideHints'
 import { freshGuide, advanceGuide, upgradeVisible } from './guide'
@@ -31,7 +33,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(startedAt=0): GameState {
   return {
-    version: 17, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 18, guiScale:GUI_SCALE.default, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => ({...createSlot(id, definitionId),scrapProtected:true})),
@@ -64,7 +66,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random(), slot !== null) }
   })
   return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
-    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 11, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateWithCombos(landings,combos,state.upgrades[UPGRADE.comboRotations]>0) } }
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 12, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateResourceRewards(landings,combos,state.upgrades,state.upgrades[UPGRADE.comboRotations]>0) } }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
   const spin = state.pending
@@ -115,6 +117,7 @@ export function transact(state: GameState, action: Action, random?: () => number
     if (!NOTIFICATION_GROUPS.includes(action.group)) throw new RuleRejection('Unknown notification group.')
     return { ...state, revision: state.revision + 1, notifications: { ...state.notifications, [action.group]: state.notifications[action.group].filter(id => id !== action.id) } }
   }
+  if(action.type==='gui-scale'){if(!validGuiScale(action.percent))throw new RuleRejection('Choose a GUI scale from 50% to 125% in 5% steps.');return {...state,guiScale:action.percent,revision:state.revision+1}}
   if (action.type === 'reduced-motion') return { ...state, revision: state.revision + 1, reducedMotion: action.enabled }
   if (action.type === 'wheel-results') return { ...state, revision: state.revision + 1, showWheelResults: action.enabled, spinResultsMode:action.enabled?'brief':'never' }
   const editProblem=spinEditProblem(state,action)

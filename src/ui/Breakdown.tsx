@@ -37,6 +37,7 @@ export function Breakdown({ spin }: { spin: Spin | null }) {
     if (!expanded && raw.term === 'slot.flatStep') return term(raw)
     const trace = visibleTrace(raw)
     if (trace !== raw) return render(trace, expanded)
+    if(trace.op==='log')return <span>log<sub>{render(trace.children[1],expanded)}</sub>({render(trace.children[0],expanded)})</span>
     if (trace.op === 'value') return expanded ? formatNumber(trace.value, breakdownOptions(trace.value)) : term(trace)
     return <span>({trace.children.map((child, index) => <span key={index}>{index > 0 && ' ' + symbol[trace.op] + ' '}{render(child, expanded)}</span>)})</span>
   }
