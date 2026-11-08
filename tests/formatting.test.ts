@@ -86,10 +86,13 @@ describe('currency and validated price presentation', () => {
     expect(presentPurchaseCost({ ...paid, free: true, costs: {} }).text).toBe('Free')
     expect(presentPurchaseCost({ ...paid, free: true }).text).toBe('Unavailable')
   })
-  it('keeps rounded prices accessible and retains exact currency presentation', () => {
+  it('keeps exact prices in tooltips and accessible descriptions without a disclosure', () => {
     const quote = quotePurchase({ pies: '1e+10', rotations: '1e+10' }, 0, 2, 1, () => ({ pies: '1234567' }))
     const html = renderToStaticMarkup(createElement(PurchaseButton, { quote, disabled: false, onBuy: () => {} }))
-    expect(html).toContain('<summary>Exact Cost</summary>')
+    expect(html).not.toContain('Exact Cost')
+    expect(html).not.toContain('<details')
+    expect(html).toContain('title="1.234567e+6 pies"')
+    expect(html).toContain('aria-description="Cost: 1.234567e+6 pies"')
     expect(html).toContain('1.234567e+6 pies')
     expect(html).toContain('1.23e+6 pies')
     expect(formatCurrency('9.87654321', 'rotations', { display: 'exact', nameCase: 'title' })).toBe('9.87654321 Rotations')
