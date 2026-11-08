@@ -632,3 +632,15 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 }
 
 button:has(>.new-badge) {position:relative;}
+
+/* Stable collection rows: names fit the allotted space instead of growing the card. */
+.item-list:not(.item-grid) .item-row {height:128px;min-height:128px;max-height:128px;flex-shrink:0;grid-template-rows:minmax(0,1fr) 20px;}
+.item-list:not(.item-grid) .item-summary,.item-list:not(.item-grid) .item-value {height:100%;min-height:0;overflow:hidden;}
+.item-list:not(.item-grid) .item-bottom {min-width:0;overflow:hidden;white-space:nowrap;}
+.item-list:not(.item-grid) .item-bottom > small {min-width:0;overflow:hidden;text-overflow:ellipsis;}
+@media(max-width:720px){
+ .item-list:not(.item-grid) .item-row {height:156px;min-height:156px;max-height:156px;}
+ .item-list:not(.item-grid) .slot-row {grid-template-rows:minmax(0,1fr) 46px 20px;}
+}
+
+@media(min-width:721px){.item-list:not(.item-grid) .slot-row {grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr) minmax(0,32%);}}

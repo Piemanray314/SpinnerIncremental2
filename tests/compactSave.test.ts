@@ -88,7 +88,7 @@ describe('compact schema-8 encoding 1', () => {
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
     for (const bad of [{ ...wire, version:20 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
-    const future = structuredClone(wire); Object.assign(future.pending!, { v:13 })
+    const future = structuredClone(wire); Object.assign(future.pending!, { v:14 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
       (s: typeof wire) => { s.pending!.r[0] = ['4.1', 1] },

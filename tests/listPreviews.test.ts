@@ -3,7 +3,7 @@ import {fitListPreviews} from '../src/ui/fitListPreviews'
 afterEach(()=>vi.unstubAllGlobals())
 function fixture(){
   const props=new Map<string,string>(),write=vi.fn((k:string,v:string)=>props.set(k,v))
-  const row={height:'112px',width:'500px',paddingTop:'6px',paddingBottom:'6px',paddingLeft:'6px',paddingRight:'6px',borderTopWidth:'4px',borderBottomWidth:'4px',borderLeftWidth:'4px',borderRightWidth:'4px',style:{getPropertyValue:(k:string)=>props.get(k),setProperty:write,removeProperty:(k:string)=>props.delete(k)}}
+  const row={querySelector:():unknown=>null,height:'112px',width:'500px',paddingTop:'6px',paddingBottom:'6px',paddingLeft:'6px',paddingRight:'6px',borderTopWidth:'4px',borderBottomWidth:'4px',borderLeftWidth:'4px',borderRightWidth:'4px',style:{getPropertyValue:(k:string)=>props.get(k),setProperty:write,removeProperty:(k:string)=>props.delete(k)}}
   let present=true,grid=false,resize=()=>{},mutate=()=>{}
   const list={classList:{contains:()=>grid},querySelectorAll:()=>present?[row]:[]}
   const disconnectResize=vi.fn(),disconnectMutation=vi.fn()
@@ -24,6 +24,13 @@ describe('list preview fitting',()=>{
   })
   it('removes dynamic sizing in Grid and recalculates when List returns',()=>{
     const f=fixture();f.grid(true);expect(f.props.has('--row-preview-size')).toBe(false);f.grid(false);expect(f.props.get('--row-preview-size')).toBe('92px');f.remove();expect(f.props.has('--row-preview-size')).toBe(false);f.stop()
+  })
+  it('shrinks text to fit a fixed row and restores size after space becomes available',()=>{
+    const f=fixture();let font=25
+    const container={clientHeight:80,clientWidth:200,get scrollHeight(){return font>18?100:70},scrollWidth:180}
+    const text={fontSize:'25px',parentElement:container,style:{removeProperty:()=>{font=25},set fontSize(value:string){font=parseFloat(value)}}}
+    f.row.querySelector=()=>text;f.resize();expect(font).toBe(18)
+    container.clientHeight=120;f.resize();expect(font).toBe(25);f.stop()
   })
   it('cleans up observers/styles and rejects queued callbacks after unmount',()=>{
     const f=fixture();f.stop();expect(f.props.size).toBe(0);expect(f.disconnectResize).toHaveBeenCalled();expect(f.disconnectMutation).toHaveBeenCalledOnce();f.resize();f.grid(false);expect(f.props.size).toBe(0)

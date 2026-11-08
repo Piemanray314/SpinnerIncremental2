@@ -75,7 +75,7 @@ describe('essential green and optional red notices',()=>{
 })
 describe('preserving schema18 quest transition',()=>{
  it('archives current/backup atomically, rolls back failures, retries once and settles accepted spins once',async()=>{
-  const accepted=acceptSpin(ready(),1000,()=>.3),raw={...encodeSave(accepted),version:18};raw.guide.seenQuestStep=10
+  const accepted=acceptSpin(ready(),1000,()=>.3);accepted.pending!.calculationVersion=12;const raw={...encodeSave(accepted),version:18};raw.guide.seenQuestStep=10
   const x=await storage();try{
    await x.put('current',raw);await x.put('backup',raw)
    const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('quest migration fixture');return put.call(this,value,key)})

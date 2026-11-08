@@ -27,7 +27,7 @@ export function Breakdown({ spin }: { spin: Spin | null }) {
   // Walk the accepted AST. Compact slot summaries check exact recomposition;
   // support/global boundaries and expanded binary grouping remain unchanged.
   const render = (raw: Trace, expanded = false): ReactNode => {
-    if (!expanded && raw.term === 'resource.compression') return term(raw)
+    if (!expanded && (raw.term === 'resource.compression' || raw.term === 'resource.trueProduction')) return term(raw)
     if (!expanded && raw.term === 'resource.contribution') {
       const landing = spin.landings.find(l => l.slotId === raw.source)
       return <span data-source-wheel={landing?.wheelId}>{renderExpression(raw, expanded)}</span>

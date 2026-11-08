@@ -1,3 +1,5 @@
+import {slotCalculationV6} from '../game/calculationV6'
+import {calculateResourceRewards as calculateResourceRewardsV1} from '../game/resourceRewardsV1'
 import { comboOutcome as comboOutcomeV1,calculateWithCombos as calculateWithCombosV1 } from '../game/combosV1'
 import { criticalCalculation as currentCritical } from '../game/trace'
 import { COMBO_RULES_V1 } from '../content/comboRules'
@@ -60,8 +62,8 @@ export function encodeSpin(spin: Spin): StoredSpin {
 export function readSpin(raw: unknown): Spin | null {
   if (raw === null) return null
   const r = object(raw)
-  if (typeof r.v === 'number' && r.v > 12) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
-  requireCheck(r.v === 5 || r.v === 6 || r.v === 7 || (r.v === 8 || r.v === 9 || r.v === 10 || r.v === 11 || r.v === 12), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
+  if (typeof r.v === 'number' && r.v > 13) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  requireCheck(r.v === 5 || r.v === 6 || r.v === 7 || (r.v === 8 || r.v === 9 || r.v === 10 || r.v === 11 || r.v === 12 || r.v === 13), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
   validateSpinUpgrades(r.u)
   const upgrades = snapshotUpgrades(r.u)
   const j=Number(r.v)>=8?tuple(r.j,4):null
@@ -79,7 +81,7 @@ export function readSpin(raw: unknown): Spin | null {
     const wheelType = Number(r.v) >= 7 ? choice(l.y, ['Resource', 'Support', 'Modifier']) : undefined
     if (ratings) requireCheck(validItemRating(ratings[2]) && validItemRating(ratings[3]) && (slotId === null ? ratings[0] === 0 && ratings[1] === 0 : validItemRating(ratings[0]) && validItemRating(ratings[1])), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity.')
     const frozen = ratings ? { slotQuality: ratings[0], slotPurity: ratings[1], wheelQuality: ratings[2], wheelPurity: ratings[3], wheelType } : {}
-    const calculation = slotId === null ? leaf('0', 'Empty Position', wheelId, currency, currency, 'slot', 'slot.empty') : Number(r.v) >= 7 ? (Number(r.v) >= 12 ? slotCalculationV5 : Number(r.v) >= 11 ? slotCalculationV4 : Number(r.v) >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: slotId, level: slotLevel, quality: ratings![0], purity: ratings![1] }, { effect: effect!, levelRule }, wheelLevel, wheelType!, upgrades, currency) : slotCalculationV1({ id: slotId, level: slotLevel }, { effect: effect!, levelRule }, wheelLevel, upgrades, currency)
+    const calculation = slotId === null ? leaf('0', 'Empty Position', wheelId, currency, currency, 'slot', 'slot.empty') : Number(r.v) >= 7 ? (Number(r.v) >= 13 ? slotCalculationV6 : Number(r.v) >= 12 ? slotCalculationV5 : Number(r.v) >= 11 ? slotCalculationV4 : Number(r.v) >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: slotId, level: slotLevel, quality: ratings![0], purity: ratings![1] }, { effect: effect!, levelRule }, wheelLevel, wheelType!, upgrades, currency) : slotCalculationV1({ id: slotId, level: slotLevel }, { effect: effect!, levelRule }, wheelLevel, upgrades, currency)
     const critical = Number(r.v)>=9?currentCritical(wheelId,wheelLevel,upgrades,number(k[1]),slotId!==null):criticalCalculation(wheelId, wheelLevel, upgrades, number(k[1]),r.v===8?COMBO_RULES_V1.baseCriticalMultiplier:undefined)
     requireCheck(critical.chance === number(k[0]) && critical.hits === number(k[2]), 'CRITICAL_RESULT', 'Accepted critical outcome disagrees with its frozen inputs.')
     const h=Number(r.v)>=8?tuple(l.h,5):null
@@ -91,7 +93,7 @@ export function readSpin(raw: unknown): Spin | null {
       positionCount: number(l.n), from: number(a[0]), travel: number(a[1]), to: number(a[2]), index: number(a[3]), effect, levelRule,
       operation: choice(l.o, ['none', 'resource', 'add', 'multiply']), currency, base: decodeAmount(l.b), value: decodeAmount(l.v), calculation, critical }
   })
-  const result = Number(r.v)>=12?calculateResourceRewards(landings,comboUpgrades!,upgrades,comboRotations):Number(r.v)>=9?calculateWithCombos(landings,comboUpgrades!,comboRotations):comboUpgrades?calculateWithCombosV1(landings,comboUpgrades):calculate(landings), totals = tuple(r.r, 3)
+  const result = Number(r.v)>=12?(Number(r.v)>=13?calculateResourceRewards:calculateResourceRewardsV1)(landings,comboUpgrades!,upgrades,comboRotations):Number(r.v)>=9?calculateWithCombos(landings,comboUpgrades!,comboRotations):comboUpgrades?calculateWithCombosV1(landings,comboUpgrades):calculate(landings), totals = tuple(r.r, 3)
   requireCheck(result.pies.value === decodeAmount(totals[0]) && result.rotations.value === decodeAmount(totals[1]) && result.globalMultiplier.value === decodeAmount(totals[2]), 'SPIN_REWARD', 'Accepted rewards disagree with frozen calculation inputs.')
   const spin: Spin = { id: number(r.i), startedAt: number(r.t), durationMs: number(r.d), calculationVersion: r.v,...(Number(r.v)>=9?{comboRotations}:{}),...(comboUpgrades?{comboUpgrades}:{}), mainCurrency: choice(r.c, CURRENCIES), upgrades, landings, ...result }
   validateSpinSnapshot(spin)
