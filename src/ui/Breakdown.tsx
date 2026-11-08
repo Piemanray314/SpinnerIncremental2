@@ -16,7 +16,7 @@ export function Breakdown({ spin }: { spin: Spin | null }) {
   if (!spin) return <section className="breakdown"><h2>Spin Breakdown:</h2><p>Your next result will appear here.</p></section>
   const heading = (trace: Trace) => {
     const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
-    return trace.target === 'slot' && landing ? landing.wheelName + ': ' + names[categoryOf(trace)] : TERMS[trace.term].label
+    return landing ? landing.wheelName + ': ' + names[categoryOf(trace)] : TERMS[trace.term].label
   }
   const term = (trace: Trace, scale?: string) => {
     const key = { ...selectionFor(spin, trace), ...(scale === undefined ? {} : { aggregate: 'upgrades' as const }) }, same = JSON.stringify(key) === JSON.stringify(selected)
@@ -27,15 +27,22 @@ export function Breakdown({ spin }: { spin: Spin | null }) {
   // Walk the accepted AST. Compact slot summaries check exact recomposition;
   // support/global boundaries and expanded binary grouping remain unchanged.
   const render = (raw: Trace, expanded = false): ReactNode => {
+    if (!expanded && raw.term === 'resource.contribution') {
+      const landing = spin.landings.find(l => l.slotId === raw.source)
+      return <span data-source-wheel={landing?.wheelId}>[{landing?.wheelName ?? 'Resource'}: {renderExpression(raw, expanded)}]</span>
+    }
     const support = raw.target === 'slot' && spin.landings.some((l, i) => i > 0 && l.slotId === raw.source)
-    if (!expanded && (raw.target === 'global' || raw.term === 'travel.rotations' || raw.term === 'reward.resourceRotations' || support)) return term(raw)
+    if (!expanded && (raw.target === 'global' || raw.term === 'travel.rotations' || support)) return term(raw)
     if (!expanded && raw.target === 'slot' && raw.term === 'slot.scaleStep') {
       const summary = slotSummary(raw)
       if (!summary.equivalent) return term(raw)
       return summary.scale === '1' ? term(summary.base) : <span>({term(summary.base)} × {term(raw, summary.scale)})</span>
     }
     if (!expanded && raw.term === 'slot.flatStep') return term(raw)
-    const trace = visibleTrace(raw)
+    return renderExpression(raw, expanded)
+  }
+  const renderExpression = (raw: Trace, expanded: boolean): ReactNode => {
+    const trace = visibleTrace(raw, child => !expanded && child !== raw && child.term === 'resource.contribution')
     if (trace !== raw) return render(trace, expanded)
     if(trace.op==='log')return <span>log<sub>{render(trace.children[1],expanded)}</sub>({render(trace.children[0],expanded)})</span>
     if (trace.op === 'value') return expanded ? formatNumber(trace.value, breakdownOptions(trace.value)) : term(trace)
