@@ -74,3 +74,44 @@ describe('logarithmic non-pie rewards',()=>{
   const html=renderToStaticMarkup(<Breakdown spin={spin} />);expect(html).toContain('rotation-expression')
  })
 })
+
+
+describe('per-wheel rotation explanations',()=>{
+ const text=(html:string)=>html.replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/\s/g,'')
+ function render(landings:Landing[]){
+  const result=calculateResourceRewards(landings,inputs,upgrades)
+  const spin={...acceptSpin(freshState(),1000,()=>.3).pending!,landings,...result}
+  const before=JSON.stringify(spin)
+  const html=renderToStaticMarkup(<Breakdown spin={spin} />)
+  expect(JSON.stringify(spin)).toBe(before)
+  return {html:html.slice(html.indexOf('data-testid="rotation-expression"')),spin}
+ }
+ it('shows each additive wheel and only its subsequent multipliers inside one logarithm',()=>{
+  const {html,spin}=render([landing('r','resource','10',2),landing('a','add','5'),landing('m','multiply','100'),landing('b','add','7'),landing('n','multiply','10')])
+  // Independently: travel15 + 10*2*(1+log10(100*10)) + 5*(1+log10(100*10)) + 7*(1+log10(10)) =129.
+  expect(spin.rotations.value).toBe('129')
+  expect(html.match(/data-source-wheel=/g)).toHaveLength(3)
+  expect(text(html)).toContain('[r:((10×2)×(1+log10((100×10))))]')
+  expect(text(html)).toContain('[a:(5×(1+log10((100×10))))]')
+  expect(text(html)).toContain('[b:(7×(1+log10(10)))]')
+  expect(text(html)).toContain('129rotations')
+ })
+ it('keeps neutral sources separate with no redundant multipliers',()=>{
+  const {html,spin}=render([landing('r','resource','10'),landing('a','add','5')])
+  expect(spin.rotations.value).toBe('21') // six travel + ten + five
+  expect(text(html)).toContain('(6+([r:10]+[a:5]))=21rotations')
+  expect(html).not.toContain('<sub>')
+  expect(html).toContain('Expand r: Base');expect(html).toContain('Expand a: Base')
+ })
+ it('uses source identities even with duplicate names and changed trace labels',()=>{
+  const ls=[landing('r','resource','10',2),landing('a','add','5'),landing('m','multiply','100')]
+  ls.forEach(l=>{l.wheelName='Same Name'})
+  const {html,spin}=render(ls)
+  const change=(t:typeof spin.rotations)=>{t.label='Misleading Copy';t.children.forEach(change)}
+  change(spin.rotations)
+  const renamed=renderToStaticMarkup(<Breakdown spin={spin} />)
+  expect(html).toContain('data-source-wheel="w-r"');expect(html).toContain('data-source-wheel="w-a"')
+  expect(renamed).not.toContain('Misleading Copy')
+  expect(renamed).toContain('data-source-wheel="w-a"')
+ })
+})

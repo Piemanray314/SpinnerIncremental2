@@ -25,12 +25,13 @@ export function isNeutral(trace: Trace): boolean {
   return trace.unit === 'factor' ? trace.value === '1' : trace.value === '0'
 }
 // Remove identities only. Never collect/reassociate flats or factor families.
-export function visibleTrace(trace: Trace): Trace {
+export function visibleTrace(trace: Trace, preserve?: (trace: Trace) => boolean): Trace {
+  if (preserve?.(trace)) return trace
   if (trace.op === 'value') return trace
   const [left, right] = trace.children
-  if (trace.op === 'add') { if (right.value === '0') return visibleTrace(left); if (left.value === '0') return visibleTrace(right) }
-  if (trace.op === 'multiply') { if (right.value === '1' && right.unit === 'factor') return visibleTrace(left); if (left.value === '1' && left.unit === 'factor') return visibleTrace(right) }
-  if ((trace.op === 'divide' || trace.op === 'power') && right.value === '1') return visibleTrace(left)
+  if (trace.op === 'add') { if (right.value === '0') return visibleTrace(left, preserve); if (left.value === '0') return visibleTrace(right, preserve) }
+  if (trace.op === 'multiply') { if (right.value === '1' && right.unit === 'factor') return visibleTrace(left, preserve); if (left.value === '1' && left.unit === 'factor') return visibleTrace(right, preserve) }
+  if ((trace.op === 'divide' || trace.op === 'power') && right.value === '1') return visibleTrace(left, preserve)
   if (trace.op === 'power' && right.value === '0') return { ...trace, op: 'value', children: [], value: '1' }
   return trace
 }
