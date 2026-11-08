@@ -2,6 +2,10 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
 
+## List centering / wheel level text
+
+List previews are centered vertically in their rows, including bounded previews for long names. Wheel levels now use Lv N with the same15px metadata font and2px title gap as slots; uncapped wheel levels have no denominator, and slot counts remain right-aligned. Shared Inventory/Build styles retain Grid layout. Targeted WheelList lint and production build (including app TypeScript) pass; disposable Chromium verified desktop slot/wheel centers (less than0.01px error), matching level spacing/font, and390px wheel centers with no horizontal overflow. No gameplay/save/dependency changes or unrelated tests. Staging publication recorded after deployment.
+
 ## Continuous resize / list alignment fix
 
 Removed the abrupt1280px/orientation scale switch and legacy desktop list-value/font overrides. Above720px, savedScale×max(0.8,width/1600) gives continuous desktop sizing and20% larger controls at normal desktop widths; both sidebars remain18%. Current saved preferences are preserved. List names/effect text are slightly larger, values occupy the upper-right, and square previews track row content height with a34%-width guard for unusually tall/narrow rows. Grid remains unchanged and phone values retain readable stacking. No gameplay, save, dependency or database changes.
