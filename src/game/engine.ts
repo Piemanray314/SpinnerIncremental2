@@ -66,7 +66,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random(), slot !== null) }
   })
   return { ...state, accepted: state.accepted + 1, revision: state.revision + 1,
-    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 12, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateResourceRewards(landings,combos,state.upgrades,state.upgrades[UPGRADE.comboRotations]>0) } }
+    pending: { id: state.accepted + 1, startedAt: now, durationMs: spinDuration(state.upgrades), calculationVersion: 13, comboRotations:state.upgrades[UPGRADE.comboRotations]>0, comboUpgrades:combos, mainCurrency, upgrades: snapshotUpgrades(state.upgrades), landings, ...calculateResourceRewards(landings,combos,state.upgrades,state.upgrades[UPGRADE.comboRotations]>0) } }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
   const spin = state.pending

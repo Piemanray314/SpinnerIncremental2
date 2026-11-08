@@ -64,7 +64,7 @@ export interface Landing {
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
   upgrades: SpinUpgrades; landings: Landing[]; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }

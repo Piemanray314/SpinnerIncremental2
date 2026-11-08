@@ -47,7 +47,7 @@ describe('currency-specific non-support wheel scaling',()=>{
   expect(settleSpin(loaded,3000).lifetimeRotations).toBe('10011.125');expect(loaded.wheels[0].level).toBe(2)
  })
  it('rejects unknown future calculations and clearly labels both resource production factors',()=>{
-  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:13});expect(()=>decodeSave(wire)).toThrow('newer')
+  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:14});expect(()=>decodeSave(wire)).toThrow('newer')
   const html=renderToStaticMarkup(createElement(WheelProduction,{level:1,to:2,type:'Resource'}));expect(html).toContain('Pies');expect(html).toContain('Non-Pie Resources');expect(html).toContain('1.5');expect(html).toContain('2')
  })
 })

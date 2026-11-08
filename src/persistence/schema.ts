@@ -132,7 +132,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 12) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 13) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

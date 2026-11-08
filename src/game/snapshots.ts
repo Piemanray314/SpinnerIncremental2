@@ -1,3 +1,5 @@
+import {slotCalculationV6} from './calculationV6'
+import {calculateResourceRewards as calculateResourceRewardsV1} from './resourceRewardsV1'
 import { comboOutcome as comboOutcomeV1,calculateWithCombos as calculateWithCombosV1 } from './combosV1'
 import { criticalCalculation as currentCritical } from './trace'
 import { COMBO_RULES_V1 } from '../content/comboRules'
@@ -35,7 +37,7 @@ export function snapshotUpgrades(value: SpinUpgrades): SpinUpgrades {
 export function validateSpinSnapshot(spin: Spin): void {
   check(object(spin), 'SPIN_SHAPE', 'Invalid spin snapshot.')
   validateSpinUpgrades(spin.upgrades)
-  check((spin.calculationVersion === 5 || spin.calculationVersion === 6 || spin.calculationVersion === 7 || (spin.calculationVersion === 8 || spin.calculationVersion === 9 || spin.calculationVersion === 10 || spin.calculationVersion === 11 || spin.calculationVersion === 12)) && integer(spin.id) && spin.id > 0 && typeof spin.startedAt === 'number' && Number.isFinite(spin.startedAt) && spin.startedAt >= 0 && spin.durationMs === spinDuration(spin.upgrades) && CURRENCIES.some(c=>c===spin.mainCurrency), 'SPIN_SCHEMA', 'Invalid spin timing or interpretation.')
+  check((spin.calculationVersion === 5 || spin.calculationVersion === 6 || spin.calculationVersion === 7 || (spin.calculationVersion === 8 || spin.calculationVersion === 9 || spin.calculationVersion === 10 || spin.calculationVersion === 11 || spin.calculationVersion === 12 || spin.calculationVersion === 13)) && integer(spin.id) && spin.id > 0 && typeof spin.startedAt === 'number' && Number.isFinite(spin.startedAt) && spin.startedAt >= 0 && spin.durationMs === spinDuration(spin.upgrades) && CURRENCIES.some(c=>c===spin.mainCurrency), 'SPIN_SCHEMA', 'Invalid spin timing or interpretation.')
   check(Array.isArray(spin.landings) && spin.landings.length > 0 && spin.landings.length <= 64, 'LANDING_SCHEMA', 'Invalid wheel outcomes.')
   check(new Set(spin.landings.map(l => l?.wheelId)).size === spin.landings.length, 'LANDING_ORDER', 'Duplicate wheel outcomes.')
   if(spin.calculationVersion>=8)validateComboInputs(spin.comboUpgrades)
@@ -67,10 +69,10 @@ export function validateSpinSnapshot(spin: Spin): void {
       check(effect.type === 'resource' ? CURRENCIES.some(c=>c===effect.currency) : 'target' in effect && (effect.target === 'main' || CURRENCIES.some(c=>c===effect.target)), 'LANDING_TARGET', 'Invalid saved effect targeting.')
       const currency = effect.type === 'resource' ? effect.currency : 'target' in effect && effect.target !== 'main' ? effect.target : spin.mainCurrency
       check(l.operation === effect.type && l.base === effect.value && l.currency === currency, 'LANDING_VALUE', 'The landing disagrees with its saved effect.')
-      expected = spin.calculationVersion >= 7 ? (spin.calculationVersion >= 12 ? slotCalculationV5 : spin.calculationVersion >= 11 ? slotCalculationV4 : spin.calculationVersion >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: l.slotId, level: l.slotLevel, quality: l.slotQuality!, purity: l.slotPurity! }, { effect, levelRule: l.levelRule }, l.wheelLevel, l.wheelType!, spin.upgrades, l.currency) : slotCalculationV1({ id: l.slotId, level: l.slotLevel }, { effect, levelRule: l.levelRule }, l.wheelLevel, spin.upgrades, l.currency)
+      expected = spin.calculationVersion >= 7 ? (spin.calculationVersion >= 13 ? slotCalculationV6 : spin.calculationVersion >= 12 ? slotCalculationV5 : spin.calculationVersion >= 11 ? slotCalculationV4 : spin.calculationVersion >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: l.slotId, level: l.slotLevel, quality: l.slotQuality!, purity: l.slotPurity! }, { effect, levelRule: l.levelRule }, l.wheelLevel, l.wheelType!, spin.upgrades, l.currency) : slotCalculationV1({ id: l.slotId, level: l.slotLevel }, { effect, levelRule: l.levelRule }, l.wheelLevel, spin.upgrades, l.currency)
     }
     check(l.value === expected.value && sameTrace(l.calculation, expected), 'LANDING_VALUE', 'The slot result disagrees with its calculation.')
   }
-  const expected = spin.calculationVersion>=12?calculateResourceRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations):spin.calculationVersion>=9?calculateWithCombos(spin.landings,spin.comboUpgrades!,spin.comboRotations):spin.calculationVersion===8?calculateWithCombosV1(spin.landings,spin.comboUpgrades!):calculate(spin.landings)
+  const expected = spin.calculationVersion>=12?(spin.calculationVersion>=13?calculateResourceRewards:calculateResourceRewardsV1)(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations):spin.calculationVersion>=9?calculateWithCombos(spin.landings,spin.comboUpgrades!,spin.comboRotations):spin.calculationVersion===8?calculateWithCombosV1(spin.landings,spin.comboUpgrades!):calculate(spin.landings)
   check(sameTrace(spin.pies, expected.pies) && sameTrace(spin.rotations, expected.rotations) && sameTrace(spin.globalMultiplier, expected.globalMultiplier), 'REWARD_TRACE', 'The reward disagrees with its calculation.')
 }

@@ -1,9 +1,12 @@
+import {fullBuild,payingRandom} from './fixtures/build'
+import {slotCalculationV5} from '../src/game/calculationV5'
+import {calculateResourceRewards as retainedRewards} from '../src/game/resourceRewardsV1'
 import {describe,it,expect} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {freshState,acceptSpin,settleSpin,transact} from '../src/game/engine'
 import {createSlot} from '../src/game/entities'
 import {calculateResourceRewards} from '../src/game/resourceRewards'
-import {slotCalculationV5,wheelScaling} from '../src/game/calculationV5'
+import {slotCalculationV6,wheelScaling} from '../src/game/calculationV6'
 import {criticalCalculation,leaf} from '../src/game/trace'
 import {freshCombo} from '../src/game/combos'
 import {findTrace,selectionFor,selectedTrace} from '../src/game/explanation'
@@ -16,7 +19,7 @@ import type {Landing} from '../src/game/types'
 const upgrades=freshState().upgrades,inputs={unlocked:false,strongo:0,congo:0,scaling:0}
 function landing(id:string,operation:'resource'|'add'|'multiply',base:string,level=0,critical=false,currency:'pies'|'rotations'='rotations'):Landing{
  const effect=operation==='resource'?{type:operation,currency,value:base}as const:{type:operation,target:currency,value:base}as const
- const type=operation==='resource'?'Resource':'Support',calculation=slotCalculationV5({id,level:1,quality:1,purity:1},{effect,levelRule:'none'},level,type,upgrades,currency)
+ const type=operation==='resource'?'Resource':'Support',calculation=slotCalculationV6({id,level:1,quality:1,purity:1},{effect,levelRule:'none'},level,type,upgrades,currency)
  return{wheelId:'w-'+id,wheelDefinitionId:'frozen',wheelName:id,wheelColor:'#fff',wheelLevel:level,wheelType:type,wheelQuality:1,wheelPurity:1,slotId:id,slotDefinitionId:'frozen',slotName:id,slotLevel:1,slotTier:1,slotQuality:1,slotPurity:1,slotColor:'brown',combo:{previous:freshCombo(),color:null,count:0,calculation:leaf('1','No Combo','w-'+id,'pies','factor','global','combo.scale')},index:0,positionCount:1,from:0,to:0,travel:1080,effect,levelRule:'none',operation,currency,base,value:calculation.value,calculation,critical:criticalCalculation('w-'+id,critical?100:0,upgrades,.99)}
 }
 describe('logarithmic non-pie rewards',()=>{
@@ -36,9 +39,9 @@ describe('logarithmic non-pie rewards',()=>{
   expect(findTrace(reverse.rotations,t=>t.term==='reward.resourceRotations')!.value).toBe('65') // 10×2×3 +5
   expect(forward.rotations.value).toBe('84');expect(reverse.rotations.value).toBe('74')
  })
- it('includes support-wheel scaling inside the log without compressing intrinsic flat values',()=>{
+ it('keeps additive support production outside the log',()=>{
   const r=landing('r','resource','2'),a=landing('a','add','5',1)
-  const result=calculateResourceRewards([r,a],inputs,upgrades),expected=amount(decimal(5).times(decimal('1.4').log(10).plus(1)).plus(2))
+  const result=calculateResourceRewards([r,a],inputs,upgrades),expected='9'
   expect(findTrace(result.rotations,t=>t.term==='reward.resourceRotations')!.value).toBe(expected)
   expect(findTrace(result.rotations,t=>t.term==='slot.intrinsic'&&t.source==='a')!.value).toBe('5')
  })
@@ -64,7 +67,7 @@ describe('logarithmic non-pie rewards',()=>{
   let s=freshState();s.guide.step=10;s.rotations=s.lifetimeRotations='100000';s.pies=s.lifetimePies='10000';s=transact(transact(s,{type:'upgrade-wheel',wheelId:'main'}),{type:'upgrade-wheel',wheelId:'main'});s.upgrades[UPGRADE.economicBoom]=5
   const slot=createSlot('s6','rotation');slot.baseValue='2';s.slots.push(slot);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]=slot.id
   let draw=0;const accepted=acceptSpin(s,1000,()=>draw++%2?.99:0),spin=accepted.pending!
-  expect(spin.calculationVersion).toBe(12);const resource=amount(decimal(4).times(decimal(2).log(10).plus(1))),expected=amount(decimal(resource).plus('3.125'))
+  expect(spin.calculationVersion).toBe(13);const resource=amount(decimal(4).times(decimal(2).log(10).plus(1))),expected=amount(decimal(resource).plus('3.125'))
   expect(spin.rotations.value).toBe(expected);validateSpinSnapshot(spin)
   const semantic=(t:typeof spin.rotations)=>{expect(t.term).not.toBe('literal');t.children.forEach(semantic)};semantic(spin.rotations)
   const changed=transact(accepted,{type:'gui-scale',percent:100});expect(changed.pending).toEqual(spin)
@@ -91,7 +94,7 @@ describe('per-wheel rotation explanations',()=>{
   // Independently: travel15 + 10*2*(1+log10(100*10)) + 5*(1+log10(100*10)) + 7*(1+log10(10)) =129.
   expect(spin.rotations.value).toBe('129')
   expect(html.match(/data-source-wheel=/g)).toHaveLength(3)
-  expect(text(html)).toContain('((10×2)×4)')
+  expect(text(html)).toContain('(20×4)')
   expect(text(html)).toContain('(5×4)')
   expect(text(html)).toContain('(7×2)')
   expect(text(html)).toContain('129rotations')
@@ -117,4 +120,18 @@ describe('per-wheel rotation explanations',()=>{
   expect(renamed).not.toContain('Misleading Copy')
   expect(renamed).toContain('data-source-wheel="w-a"')
  })
+})
+
+
+it('preserves accepted Play12 support credits while new Play13 additions use raw wheel scaling',()=>{
+ const state=fullBuild();for(const slot of state.slots.slice(0,4)){slot.definitionId='rotation';slot.baseValue='10'}
+ const accepted=acceptSpin(state,1000,payingRandom(.3,.99)),old=structuredClone(accepted.pending!)
+ old.calculationVersion=12
+ for(const l of old.landings){if(!l.slotId||!l.effect)continue;l.calculation=slotCalculationV5({id:l.slotId,level:l.slotLevel,quality:l.slotQuality!,purity:l.slotPurity!},{effect:l.effect,levelRule:l.levelRule},l.wheelLevel,l.wheelType!,old.upgrades,l.currency);l.value=l.calculation.value}
+ Object.assign(old,retainedRewards(old.landings,old.comboUpgrades!,old.upgrades,old.comboRotations));accepted.pending=old
+ const restored=decodeSave(encodeSave(accepted));expect(restored.pending).toEqual(old)
+ expect(settleSpin(restored,4000).rotations).toBe(amount(decimal(state.rotations).plus(old.rotations.value)))
+ const current=acceptSpin(state,1000,payingRandom(.3,.99));expect(current.pending!.calculationVersion).toBe(13)
+ expect(decodeSave(encodeSave(current)).pending).toEqual(current.pending)
+ expect(current.pending!.rotations.value).not.toBe(old.rotations.value)
 })

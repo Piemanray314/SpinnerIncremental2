@@ -7,6 +7,16 @@ export function fitListPreviews(list:HTMLElement):()=>void {
     const grid=list.classList.contains('item-grid')
     for(const row of rows){
       if(grid){row.style.removeProperty('--row-preview-size');continue}
+      for(const selector of ['.item-summary strong','.item-value b']){
+        const text=row.querySelector<HTMLElement>(selector)
+        if(!text)continue
+        text.style.removeProperty('font-size')
+        let size=parseFloat(getComputedStyle(text).fontSize)
+        const container=text.parentElement!
+        while(size>9&&(container.scrollHeight>container.clientHeight+1||container.scrollWidth>container.clientWidth+1)){
+          size-=1;text.style.fontSize=size+'px'
+        }
+      }
       const s=getComputedStyle(row)
       const inner=(axis:'height'|'width')=>parseFloat(s[axis])-(axis==='height'?parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)+parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth):parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+parseFloat(s.borderLeftWidth)+parseFloat(s.borderRightWidth))
       const height=inner('height'),width=inner('width')

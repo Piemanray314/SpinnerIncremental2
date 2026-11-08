@@ -1,5 +1,5 @@
 import {calculateWithCombos} from './combos'
-import {nonPieTerms,compressedScale} from './calculationV5'
+import {nonPieTerms,compressedScale} from './calculationV6'
 import {leaf,operation} from './calculationV1'
 import {findTrace} from './explanation'
 import {assertNever,CalculationError} from './errors'
