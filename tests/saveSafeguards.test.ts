@@ -57,7 +57,7 @@ describe('known legacy frame recovery', () => {
       expect(await x.repository.load()).toMatchObject({ kind:'recovery', canRepair:true, backup:null })
       await x.repository.repairFrames()
       const loaded = await x.repository.load()
-      expect(loaded).toMatchObject({kind:'ready',state:{revision:5}})
+      expect(loaded).toMatchObject({kind:'ready',state:{revision:6}})
       const key = (await x.keys()).find(k=>String(k).startsWith('pre-support-frame-repair:'))!
       expect(await x.read(String(key))).toEqual({current:raw,backup:raw})
       await expect(x.repository.repairFrames()).rejects.toThrow('no longer needs')

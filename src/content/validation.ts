@@ -1,3 +1,4 @@
+import {LAST_GUIDE_STEP} from './guide'
 import { SLOT_COLOR_WEIGHTS, SLOT_COLOR_WORDS, SLOT_RATING_WORDS } from './slotNames'
 import { SLOTCHA, SLOTCHA_TYPES, SLOTCHA_QUALITY, SLOTCHA_PURITY, SLOTCHA_BASES, SLOTCHA_DEFINITIONS } from './slotcha'
 import { weightedSectors } from '../game/weightedWheel'
@@ -68,7 +69,7 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
   for (const upgrade of upgrades) {
     check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : '01'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
     check(['level-only', 'owner-policy-required'].includes(upgrade.refundReset) && (!upgrade.grant || upgrade.refundReset === 'owner-policy-required'), 'CATALOG_REFUND', upgrade.id + ': missing safe refund-reset classification.')
-    if(upgrade.visibility){const v=upgrade.visibility;check(Object.keys(v).every(k=>k==='minGuideStep'||k==='lifetimePiesAbove')&&(v.minGuideStep===undefined||Number.isInteger(v.minGuideStep)&&v.minGuideStep>=0&&v.minGuideStep<=10)&&(v.lifetimePiesAbove===undefined||isAmount(v.lifetimePiesAbove)),'CATALOG_VISIBILITY','Unsupported upgrade visibility condition.')}
+    if(upgrade.visibility){const v=upgrade.visibility;check(Object.keys(v).every(k=>k==='minGuideStep'||k==='lifetimePiesAbove')&&(v.minGuideStep===undefined||Number.isInteger(v.minGuideStep)&&v.minGuideStep>=0&&v.minGuideStep<=LAST_GUIDE_STEP)&&(v.lifetimePiesAbove===undefined||isAmount(v.lifetimePiesAbove)),'CATALOG_VISIBILITY','Unsupported upgrade visibility condition.')}
     assertUpgradeHandler(upgrade.id)
     check(Number.isSafeInteger(upgrade.maxLevel) && upgrade.maxLevel > 0, 'CATALOG_LEVEL', upgrade.id + ': invalid level limit.')
     if (upgrade.requires) reference(upgrades.some(u => u.id === upgrade.requires), upgrade.id + ' prerequisite')

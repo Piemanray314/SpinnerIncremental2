@@ -1,6 +1,6 @@
 # Save Schema and Encoding Registry
 
-Current writer: **state schema 18 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9, 10, 11 and 12**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
+Current writer: **state schema 19 / encoding 1 / rules-2 / calculation interpretations 5, 6, 7, 8, 9, 10, 11 and 12**. This is compact JSON, not compression, encryption, a checksum, or anti-cheat proof. Local development exports have no formatting whitespace; formatted and minified JSON inputs are both accepted. Future cloud compression can wrap this payload separately.
 
 [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md) owns migration/recovery policy. [Upgrade Contract](objects/UPGRADES.md) owns permanent upgrade IDs. The typed codecs, not English labels or property-name heuristics, define field meanings.
 
@@ -9,7 +9,7 @@ The owner approved a fresh schema-13 development baseline. Pre-13 transition sec
 ## Versioning rules
 
 - `version` identifies the state contract; `encoding` identifies its wire representation. Both must be supported explicitly. Never reuse a short key, tuple position, enum code, or retired upgrade ID with a different meaning.
-- New writers emit only schema 18 / encoding 1. Schemas 13..17 have preserving transitions into 18; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
+- New writers emit only schema 19 / encoding 1. Schemas 13..18 have preserving transitions into 19; earlier explicit readers remain for archive inspection only; normal startup archives recognized pre-13 pairs before the owner-approved reset. Supported current progress requires preserving transitions for future updates. It does not guess encodings from array shape.
 - Unknown newer state, encoding, or pending-calculation versions are refused and protected from recovery overwrite. Older applications cannot be expected to open newer saves. Future releases must keep the promised readers/migrations or explicitly refuse unsupported data without destroying originals.
 - `rulesRevision` governs explicit price refunds; `revision` is the optimistic write counter; `tuning` is the supported content family. They are independent of schema, encoding, and calculation interpretation. The earlier schema-8 encoding/ID transition changed no economics. Schema 9 applies owner-approved item formulas to future actions; global prices/refund policy and rules-2 remain unchanged.
 - Definitions are not copied into every owned item. Owned items refer to current definition IDs. Frozen pending inputs copy the effects and parameters needed to settle an already accepted spin independently of today's definitions.
@@ -31,7 +31,7 @@ Root names stay readable. These are the complete encoded fields:
 - Owned collections/references: `slots`, `wheels`, `inventory`, `loadout` (`mainWheelId`, ordered `supportWheelIds`).
 - Global progression: `upgrades` (six-digit ID → purchased level), `upgradeSpending` (same IDs → short currency map), `creditedRefunds` (short currency map).
 - Acquisition: `slotcha` (independent accepted/settled state and frozen four-stage pending roll, detailed below).
-- Guide: guide = {step: integer 0..10, welcomeDismissed: boolean, seenTargets?: GuideDestination[], seenUpgrades?: ID→questStep, seenQuestStep?:integer, hideHighlights?:boolean}. The optional bounded unique stable-ID list records opened navigation destinations; absence means unvisited and preserves the preceding schema-13 shape. Presentation metadata only.
+- Guide: guide = {step: integer 0..12, welcomeDismissed: boolean, seenTargets?: GuideDestination[], seenUpgrades?: ID→questStep, seenQuestStep?:integer, hideHighlights?:boolean}. The optional bounded unique stable-ID list records opened navigation destinations; absence means unvisited and preserves the preceding schema-13 shape. Presentation metadata only.
 - Playtime: playtime = {startedAt, activeMs, totalMs}, safe nonnegative integer milliseconds; totalMs≥activeMs. These fields are native counters, not Amount tuples.
 - Sequencing: `nextSlot`, `accepted`, `settled`, `pending` (null or frozen spin).
 - Preferences: `reducedMotion`, `showWheelResults`, `showNotifications`, `automatic`, `numberFormat`, `hideMaxed` (boolean, fresh default true), optional spinResultsMode (permanent/brief/never).
@@ -184,3 +184,10 @@ New Play v=11 keeps the exact compact field layout of v10. Only Resource-wheel p
 Required root guiScale is an integer 50..125 in 5-point steps, default 85. It is a native presentation percentage, never an Amount. Source schemas≤17 default only this new preference and take their cumulative preserving revision steps; source17 advances once. Preserve every economic/owned/payment/time/notification/milestone field and accepted Play5..11/Slotcha1..4 outcome. No reset/refund or SQL migration. Local startup archives the raw current/backup pair at pre-resource-scaling-v18 before atomically rewriting both independently; preserve earlier archives, supported spaced checkpoints and reset-generation metadata. Failures roll back all replacements; newer headers remain protected.
 
 Play12 keeps the compact pending shape of11. Frozen effect/level/type/currency/upgrade/critical/combo inputs regenerate the new non-pie contribution tree and check accepted totals. In-memory Trace adds binary log with left=argument, right=base; new semantic terms distinguish true production, other factors, logarithm and compressed contributions. Traces are still not saved recursively. Pending11 retains compounded Resource-wheel non-pie growth and uncompressed other factors. Source17 refuses pending12; current18 accepts supported5..12 and protects state>18/pending>12. Frontend/server validators must ship together before cloud transfer of new snapshots.
+
+
+## Schema19: post-Slotcha quests and unlock notice colors
+
+Wire fields/amounts/pending formats are unchanged. Guide step now ranges0..12;10 is Combo Game?,11 Decked and Loaded,12 End game!!. The old V18_GUIDE_DESTINATIONS domain remains frozen. Appended IDs: screen:Leaderboards, glossary:types:support, glossary:types:multiply, glossary:calculations:combo, glossary:calculations:non-pie. Source≤18 must retain its old0..10/domain; reject forged future guide metadata before transitioning.
+
+Validate the complete source before deriving current quest progress from already-owned upgrades/equipped slots. An old terminal10 announces the replacement quest again; its same-step Combo Gamer dismissal is cleared. Existing visited destinations, unrelated dismissals, funds, levels, time, payments, inventory, notifications, and pending Play5..12/Slotcha1..4 remain intact. Source18 increments revision once; earlier supported sources take cumulative steps. No new calculation interpretation, balance/reset/refund or SQL migration. Current and backup migrate independently and atomically after retaining the raw pair at pre-guide-extension-v19. Unknown newer records remain protected. Frontend/server validators must ship together.

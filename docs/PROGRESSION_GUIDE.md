@@ -1,6 +1,6 @@
 # Opening Progression Guide
 
-Implemented owner copy and unlock sequence, November 7, 2026. This document is the owner's editable design reference. Future edits are not automatically approved implementation; apply them when the owner asks. Runtime copy lives in src/content/guide.ts; pure milestone/visibility helpers live in src/game/guide.ts. FORMULAS.md owns numeric rules.
+Implemented owner copy and unlock sequence, November 8, 2026. This document is the owner's editable design reference. Future edits are not automatically approved implementation; apply them when the owner asks. Runtime copy lives in src/content/guide.ts; pure milestone/visibility helpers live in src/game/guide.ts. FORMULAS.md owns numeric rules.
 
 ## First-play popup
 
@@ -22,13 +22,15 @@ Only Play is initially visible. The Quests area follows current currency balance
 | 7: equip the granted second support | Okay, hold your horses! We have a second support wheel, but we have to equip it, you know?? Go to the Build tab, select your second support wheel on the Wheels subtab, and equip it! | At completion: Settings, including account/cloud controls |
 | 8: hold 10000 pies | You got the basics! Good job. You have one main wheel, but other support wheels can modify your main wheel. The order matters! Eventually, you'll be able to customize slots and wheels much more! But we're not there yet. Let's try to unlock Slotcha, which allows you to make slots! | — |
 | 9: purchase Spinning for Slots | 10000 pies!! That's like... four entire zeroes !! Anyway, let's buy Slotcha now. | Slotcha and slot scrapping follow the purchased unlock |
-| 10: indefinite | Let's go gambling!! | No further guide step yet |
+| 10: purchase Combo Gamer! | **Combo Game?** — Congrats on getting some new slots! I gave you a small gift of 4 slots as well. Hope you enjoy it! Now, let's unlock combos. | Existing combo unlock rules/prices remain unchanged |
+| 11: fill equipped wheels and purchase Infinite Energy Glitch | **Decked and Loaded** — Woah. Surely we're end game now, right? Let's finish up these wheels though and make sure there are no empty slots! Get automation while you're at it too. I'm sure your fingies are tired by now. | No new gameplay unlock or reward |
+| 12: indefinite | **End game!!** — Yeah, you're on your own now. | Default final quest |
 
 Stats unlocks with Inventory/Glossary by owner confirmation. "Second wheel" in these quests means the second support, granted by Multipliers!. Its granted owned identity is the equip target; Build still unlocks with Another one?. Slot level >1 satisfies the individual-upgrade step. No quest gives currency or items itself.
 
 ## Upgrade visibility
 
-UpgradeDefinition.visibility is optional readonly {minGuideStep?,lifetimePiesAbove?}. Without it, an upgrade has no additional guide visibility condition. Guide minima must be integer 0..10; lifetime thresholds must be canonical nonnegative amounts and require strictly greater lifetime earnings; unsupported configuration fails catalog validation. UI and purchase dispatch use the same predicate, with prerequisites checked separately. Current minima: Tasty Pies 2; remaining Slots upgrades 3; Another one? 6; Multipliers! 6; remaining original Wheels upgrades 7. Hidden categories cannot be navigated through Open Inventory. Build/Slotcha remain tied to their owned global unlocks.
+UpgradeDefinition.visibility is optional readonly {minGuideStep?,lifetimePiesAbove?}. Without it, an upgrade has no additional guide visibility condition. Guide minima must be integer 0..12; lifetime thresholds must be canonical nonnegative amounts and require strictly greater lifetime earnings; unsupported configuration fails catalog validation. UI and purchase dispatch use the same predicate, with prerequisites checked separately. Current minima: Tasty Pies 2; remaining Slots upgrades 3; Another one? 6; Multipliers! 6; remaining original Wheels upgrades 7. Hidden categories cannot be navigated through Open Inventory. Build/Slotcha remain tied to their owned global unlocks.
 
 ## Related current decisions
 
@@ -38,19 +40,21 @@ UpgradeDefinition.visibility is optional readonly {minGuideStep?,lifetimePiesAbo
 - First normal Slotcha roll Free; then 1000, 1100, 1300, 1600… rotations. n=0 for the first paid roll. Private batch simulation does not advance the purchase counter. No cooldown while the existing testing policy remains enabled.
 - Owner approved a development progress reset for this update. Prior local checkpoints are archived before a fresh schema-13 baseline; no old spending refund/reconstruction. Account metadata is separate. See SAVE_COMPATIBILITY.md.
 
-## Green guide markers
+## Quest and unlock markers
 
-Bright green top-right dots identify the current quest route/action and newly unlocked navigation destinations. They are separate from red owned-item notifications and remain visible if Show New Item Notifications is Off. Both dots appear side by side when applicable; Clear Notifications still clears only red item sources.
+Green dots identify only routes/actions essential to the current quest. Optional newly unlocked navigation, categories and upgrades use red dots. Green respects Hide Quest Highlights; red respects Show New Item Notifications. These independent settings hide without discarding acknowledgement. An ancestor may have both colors for different sources. Existing owned-item notices merge without duplicate red dots. Clear Notifications in Inventory/Build acknowledges that context's unlocked navigation and owned-item sources, while required green hints remain.
 
-Current-task markers remain until the corresponding milestone completes: Play for earning steps; Upgrades → Slots → Tasty Pies; Inventory → Slots → either individual upgrade button (with Glossary also highlighted); Upgrades → Wheels → Another one? then Multipliers!; Build → Wheels → second support selection → Add Support; Upgrades → Slots → Spinning for Slots; then Slotcha → Purchase Slot until the first normal roll is accepted. Marking a visit never completes a quest or grants a reward.
+Current routes: Play for earning steps; Upgrades → Slots → Tasty Pies; Inventory → Slots → individual slot upgrades; Upgrades → Wheels → Another one? then Multipliers!; Build → Wheels → granted second support; Upgrades → Slots → Spinning for Slots. Combo Game? points to Play until Combo Gamer! is visible (strictly above20,000 lifetime pies), then Upgrades → Wheels → Combo Gamer!. Decked and Loaded highlights Build → Slots while any equipped wheel has an empty slot, and Upgrades → Wheels → Infinite Energy Glitch while unpurchased. End game!! has no essential green target. Glossary is optional and never quest-green.
 
-Newly unlocked screens/sub-tabs clear their own green notice when opened. Unopened child tabs retain the parent-screen notice. Opening a screen also acknowledges its initially displayed category; changing sub-tabs records the newly opened category. New visible global-upgrade purchase buttons show green until their first purchased level. A quest can keep a visited target green independently of its new-unlock notice. Guide identities are semantic registry keys, not English labels, DOM positions or owned IDs.
+Decked and Loaded checks every position inside currently equipped main/support wheels, plus ownership of Infinite Energy Glitch. It does not require Automatic mode to be On, fill inactive inventory wheels, or occupy unused support-wheel mounts. Completion is sticky; later removal does not undo a completed quest. No currency/items are granted by the quest; the existing Slotcha upgrade supplies its four-slot gift.
 
-Optional guide.seenTargets stores visited destinations, including Glossary categories, in the existing schema-13 contract. Previous schema-13 saves omit it and treat destinations as unvisited; progress, pending outcomes and time are preserved. No reset or economic migration. Known unique bounded IDs only; unknown/malformed records are rejected. Sources: src/game/guideHints.ts, src/ui/GuideBadge.tsx, App.tsx and the relevant screen components. Future destinations must receive new stable registry IDs; never reuse an old identity.
+Unseen optional child notices keep a red ancestor indicator until acknowledged. Opening a screen acknowledges its shown category; changing categories acknowledges that category. Visiting a Glossary category also acknowledges its currently unlocked tracked subsections, so later support/multiplication/combo/non-pie sections can independently announce new content. Owner-written Glossary prose is untouched. Upgrade interactions dismiss optional red or essential green notices even when unaffordable; purchases acknowledge atomically. None of these acknowledgements buy upgrades or complete quests.
+
+GUIDE_DESTINATIONS remains a bounded semantic registry, independent of English labels/DOM order. Schema19 appends Leaderboards and tracked Glossary subsection identities; the V18 registry stays frozen for source validation. See SAVE_SCHEMA.md and SAVE_COMPATIBILITY.md for the preserving18→19 transition.
 
 ## Dismissal, quest notices and current correction
 
-Upgrade card/title interaction dismisses that upgrade's green notice even when unaffordable; a disabled purchase area passes pointer interaction to its card. Keyboard users can focus its title button. Dismissal spends nothing and does not advance the guide. Purchases record dismissal atomically. seenUpgrades records the quest step: if a later quest specifically refers to an earlier-seen upgrade, it can highlight again for that new task. Other new-unlock notices remain acknowledged. Red source notifications and Clear Notifications stay independent.
+Upgrade card/title interaction dismisses that upgrade's current notice (essential green or optional red) even when unaffordable; a disabled purchase area passes pointer interaction to its card. Keyboard users can focus its title button. Dismissal spends nothing and does not advance the guide. Purchases record dismissal atomically. seenUpgrades records the quest step: if a later quest specifically refers to an earlier-seen upgrade, it can highlight again for that new task. Other acknowledged unlocks remain seen. Red owned-item sources remain independent of quest highlights.
 
 Hide Quest Highlights suppresses green dots and the green New! quest announcement without discarding unread state. Each newly reached quest displays New! beside Quests; clicking it acknowledges the displayed step, persists through reload, and never hides the quest text. A later step announces New! again. Settings retains the owner-approved unlock after equipping the second granted support.
 

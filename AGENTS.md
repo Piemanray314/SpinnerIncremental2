@@ -69,3 +69,6 @@ Schema 16 → 17 preserves progress and accepted rolls, archives the raw checkpo
 
 
 Schema17→18 preserves progress and accepted Play5..11/Slotcha1..4, archives pre-resource-scaling-v18 and adds guiScale=85 to old saves. GUI scale is a confirmed 50..125% native presentation preference, not an economic amount. New Play12/calculationV5/resourceRewards use additive non-pie Resource-wheel true growth and one log10 compression per ordered additive source; keep V1..V4 frozen. Pies/travel/flat Combo Rotations are unchanged. Reward-term selection includes stable source identity; log traces retain argument/base, currency and units. Deploy frontend/server validators together; no SQL migration/reset is implied.
+
+
+Schema18→19 preserves progress and accepted Play5..12/Slotcha1..4 while extending guide steps to12 and appending semantic unlock destinations. Keep the V18 guide-domain reader frozen; validate before deriving new quest milestones. Archive the raw pair at pre-guide-extension-v19 and rewrite both atomically. Green is essential current quest only; optional unseen unlocks are red, with independent preference/acknowledgement semantics. Do not edit owner Glossary prose for notice bookkeeping. Confirmed reset receipts bind original validated source revisions across migration. Frontend/server validators deploy together; no SQL/reset/refund is implied.

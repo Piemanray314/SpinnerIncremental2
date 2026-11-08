@@ -39,3 +39,6 @@ Local progress-generation metadata is outside GameState. Old devices keep their 
 Sources: server/data/piDigits.ts, server/cloud/pi.ts, reset.ts, leaderboards.ts; migrations/0004_progress_reset.sql; persistence/progressReset.ts; runtime/progressReset.ts and browser/controller activation hook; services/progressResetApi.ts and progressEpoch.ts; ui/ResetProgress.tsx and Settings.tsx.
 
 Availability: all three reset routes require migration 0004 on the database actually bound to that Worker, including anonymous local-only challenges. A missing schema returns HTTP 503 / reset_unavailable with a server-setup message, not a retryable cloud-storage claim. No erasure is attempted; logging remains limited to action/category/reference. See CLOUD_SETUP.md for environment binding diagnosis.
+
+
+Schema19 compatibility: a pending confirmed receipt binds the fully validated original stored revision, not a decoder-added migration revision. Resume can finish an18-era receipt and encode its validated fresh replacement as19, without exposing or reviving displaced gameplay. No new reset permission or server/API change. Regression coverage uses disposable IndexedDB data only.

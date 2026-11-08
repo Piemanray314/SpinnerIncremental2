@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 7, 2026 / state schema 18 / encoding 1 / rules-2 / new calculation format 12 (retained formats 5/6/7/8/9/10/11 supported) / development-4.
+Current rules: November 8, 2026 / state schema 19 / encoding 1 / rules-2 / new calculation format 12 (retained formats 5/6/7/8/9/10/11 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -259,7 +259,7 @@ Sources: game/scrapping.ts, game/currencies.ts, game/engine.ts, presentation/cur
 
 ## Opening guide, purchase access and loaded time (schema 14)
 
-Guide step is an integer 0..10 and advances in order through: completed spin; current pies ≥5; Tasty Pies level >0; current pies ≥25; any slot level >1; current pies ≥100; Multipliers! level >0; its granted second support equipped; current pies ≥10000; Spinning for Slots level >0. Each satisfied step is sticky. No milestone uses formatted or lifetime amounts; no quest reward is invented. Visibility = guideStep≥optional minimum, plus existing prerequisite/unlock rules. Exact copy/unlocks: PROGRESSION_GUIDE.md.
+Guide step is an integer 0..12 and advances in order through: completed spin; current pies ≥5; Tasty Pies level >0; current pies ≥25; any slot level >1; current pies ≥100; Multipliers! level >0; its granted second support equipped; current pies ≥10000; Spinning for Slots level >0; Combo Gamer! level >0; every slot in each currently equipped wheel is non-null AND Infinite Energy Glitch level >0. Step12 is terminal. Unused wheel mounts/inactive wheels and Automatic mode do not affect completion. Each satisfied step is sticky; no quest reward is invented. Guide thresholds use current pies, while Combo Gamer visibility retains its existing lifetimePies>20000 rule. Formatted amounts never determine milestones. Visibility = guideStep≥optional minimum, plus existing prerequisite/unlock rules. Exact copy/unlocks: PROGRESSION_GUIDE.md.
 
 For purchased normal Slotcha count k: price(k=0)=explicit Free; for k≥1 set n=k−1 and price=1000+100×n(n+1)/2 rotations, calculated with Decimal. Sequence Free/1000/1100/1300/1600/2000. Accept once, deduct once, increment accepted purchase counter, freeze paidRotations in interpretation 3; settlement does not charge again. New paid receipt at ID i equals price(i−1). Private +100 does not advance counters or pay this curve. Accepted v3 pricing must remain frozen if a future version changes prices. Each roll still takes four ×(3000+1000)=16000 ms; testing cooldown remains 0.
 

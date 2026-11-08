@@ -11,5 +11,10 @@ export const GUIDE_MESSAGES:readonly string[] = Object.freeze([
  'Okay, hold your horses! We have a second support wheel, but we have to equip it, you know?? Go to the Build tab, select your second support wheel on the Wheels subtab, and equip it!',
  'You got the basics! Good job. You have one main wheel, but other support wheels can modify your main wheel. The order matters! Eventually, you\'ll be able to customize slots and wheels much more! But we\'re not there yet. Let\'s try to unlock Slotcha, which allows you to make slots!',
  '10000 pies!! That\'s like... four entire zeroes !! Anyway, let\'s buy Slotcha now.',
- 'Let\'s go gambling!!',
+ 'Congrats on getting some new slots! I gave you a small gift of 4 slots as well. Hope you enjoy it! Now, let\'s unlock combos.',
+ 'Woah. Surely we\'re end game now, right? Let\'s finish up these wheels though and make sure there are no empty slots! Get automation while you\'re at it too. I\'m sure your fingies are tired by now.',
+ 'Yeah, you\'re on your own now.',
 ])
+
+export const GUIDE_TITLES:Readonly<Partial<Record<number,string>>>=Object.freeze({10:'Combo Game?',11:'Decked and Loaded',12:'End game!!'})
+export const LAST_GUIDE_STEP=GUIDE_MESSAGES.length-1

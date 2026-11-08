@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 18 / encoding 1 / rules-2 / calculation format12 (retained5..11 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 19 / encoding 1 / rules-2 / calculation format12 (retained5..11 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -73,7 +73,7 @@ Hide Maxed is a saved presentation preference (GameState.hideMaxed), default tru
 
 Scraps is registered as a third cost/spending/refund currency in schema 12. No current upgrade price changes or uses it. Shared quotes/payments and actual-spending serialization include it; older s-coded maps are refused. Scrapping a granted item does not reset the granting upgrade, refund payments or allow repurchase. Grant-reset retention decisions remain required.
 
-UpgradeDefinition.visibility is optional readonly {minGuideStep}, integer 0..10. Default means no guide condition. UI and purchase dispatch share the predicate; prerequisites are separate. Current Slots visibility: Tasty 2, other Slots 3; Wheels: Another one? 6, others 7. Wheels categories appear at guide step 6. Another one? now costs 100 pies. The owner approved resetting all pre-13 development gameplay rather than refunding/resetting this grant upgrade in place. Released global refund/retention policy remains unchanged. Levels/global purchases and individual upgrades are allowed during accepted Play; their effects apply to later spins.
+UpgradeDefinition.visibility is optional readonly {minGuideStep}, integer 0..12. Default means no guide condition. UI and purchase dispatch share the predicate; prerequisites are separate. Current Slots visibility: Tasty 2, other Slots 3; Wheels: Another one? 6, others 7. Wheels categories appear at guide step 6. Another one? now costs 100 pies. The owner approved resetting all pre-13 development gameplay rather than refunding/resetting this grant upgrade in place. Released global refund/retention policy remains unchanged. Levels/global purchases and individual upgrades are allowed during accepted Play; their effects apply to later spins.
 
 Combo Gamer! is visible above 20,000 lifetime pies and costs 100,000 pies. Its three dependent combo upgrades require the purchased unlock; exact formulas are in FORMULAS.md. Combo Gamer! is owner-policy-required for future reset retention; its level-only dependents use existing actual-paid accounting. All new records start at zero under schema 14. Current effects display through pure presentation/upgradeEffects.ts and never drive rewards. Unaffordable card/title clicks may dismiss a green highlight without purchasing; actual purchases acknowledge their hint atomically. Visibility now supports optional minGuideStep and canonical lifetimePiesAbove, checked jointly with prerequisites. Multipliers! uses Step 6 so the second-support quest is achievable.
 
@@ -89,3 +89,6 @@ Play12 keeps every listed price, purchased level, payment/refund record and nomi
 
 
 Economic Boom explicitly stacks +20 percentage points per purchased level:1+0.2×level, reaching ×2 at Level5. It is multiplicative with separate upgrade factors, and enters the approved non-pie other-factor log product. The slot-mark update only verifies this existing behavior; no new price/effect revision or refund.
+
+
+Guide follow-up: existing Combo Gamer! and Infinite Energy Glitch purchases satisfy post-Slotcha quests, without changing their costs, effects, prerequisites, caps, retention policy or visibility. Green upgrade markers are limited to the current quest; other unseen visible upgrades have red notices and can be acknowledged without buying. See PROGRESSION_GUIDE.md.

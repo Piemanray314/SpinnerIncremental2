@@ -17,9 +17,9 @@ describe('schema17 pending non-pie transition',()=>{
    try{await expect(x.repo.load()).rejects.toThrow('migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(raw);expect(await x.read('pre-resource-scaling-v18')).toBeUndefined()
    const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing transition')
-   expect(loaded.state).toMatchObject({version:18,guiScale:85,revision:accepted.revision+1,pending:{calculationVersion:11}});expect(loaded.state.pending).toEqual(accepted.pending)
+   expect(loaded.state).toMatchObject({version:19,guiScale:85,revision:accepted.revision+2,pending:{calculationVersion:11}});expect(loaded.state.pending).toEqual(accepted.pending)
    expect(await x.read('pre-resource-scaling-v18')).toEqual({current:raw,backup:raw});expect(await x.repo.load()).toEqual(loaded)
-   const backup=await x.read('backup');await x.write('backup',{...raw,version:19});expect((await x.repo.load()).kind).toBe('blocked');await x.write('backup',backup)
+   const backup=await x.read('backup');await x.write('backup',{...raw,version:20});expect((await x.repo.load()).kind).toBe('blocked');await x.write('backup',backup)
    const broken=encodeSave(loaded.state);broken.slots[0].q=99;await x.write('current',broken);expect((await x.repo.load()).kind).toBe('recovery');await x.repo.recover()
    const recovered=await x.repo.load();if(recovered.kind!=='ready'||!recovered.state)throw Error('Missing recovery')
    expect(recovered.state.pending).toEqual(accepted.pending);const done=settleSpin(recovered.state,3000);expect(done.rotations).toBe('307.625');expect(done.lifetimeRotations).toBe('1007.625');await x.repo.save(done,recovered.state.revision)

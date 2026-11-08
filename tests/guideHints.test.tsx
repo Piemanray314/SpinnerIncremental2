@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {freshState,transact,acceptSpin} from '../src/game/engine'
-import {guideFocus,guideHint,GUIDE_DESTINATIONS} from '../src/game/guideHints'
+import {guideFocus,guideHint,guideNewNotice,GUIDE_DESTINATIONS} from '../src/game/guideHints'
 import {UPGRADE} from '../src/content/upgradeIds'
 import {encodeSave,decodeSave} from '../src/persistence/codec'
 import {GuideBadge} from '../src/ui/GuideBadge'
@@ -20,10 +20,10 @@ describe('guide dots and visited destinations',()=>{
   expect(guideHint(s,'upgrade:000000')).toBe(false);expect(guideHint(s,'screen:Upgrades')).toBe(false);expect(guideHint(s,'screen:Play')).toBe(true)
  })
  it('keeps newly unlocked child hints on their parent until opened, independently of red item notifications',()=>{
-  let s=funded();s.notifications.inventoryWheels=['main'];s.showNotifications=false
+  let s=funded();s.notifications.inventoryWheels=['main'];s.showNotifications=true
   s=transact(s,{type:'seen-guide',targets:['screen:Inventory','Inventory:slot']})
-  expect(guideHint(s,'screen:Inventory')).toBe(true)
-  s=transact(s,{type:'seen-guide',targets:['Inventory:wheel']});expect(guideHint(s,'screen:Inventory')).toBe(false)
+  expect(guideHint(s,'screen:Inventory')).toBe(false);expect(guideNewNotice(s,'screen:Inventory')).toBe(true)
+  s=transact(s,{type:'seen-guide',targets:['Inventory:wheel']});expect(guideNewNotice(s,'screen:Inventory')).toBe(false)
   expect(s.notifications.inventoryWheels).toEqual(['main']);expect(decodeSave(encodeSave(s)).guide.seenTargets).toEqual(s.guide.seenTargets)
  })
  it('marks only visible unpurchased upgrades and the relevant Slots/Wheels route',()=>{
@@ -33,12 +33,12 @@ describe('guide dots and visited destinations',()=>{
   s.guide.step=6;expect(guideFocus(s,'shop:Wheels')).toBe(true);expect(guideFocus(s,'upgrade:001000')).toBe(true)
   s.guide.step=9;expect(guideFocus(s,'shop:Slots')).toBe(true);expect(guideFocus(s,'upgrade:000003')).toBe(true)
  })
- it('points to slot upgrades, support selection/equip, and the first Slotcha purchase without permanent terminal hints',()=>{
+ it('points to slot upgrades, support selection/equip, and the post-Slotcha combo route',()=>{
   let s=funded();s.guide.step=4;expect(guideFocus(s,'inventory:upgrade-slot')).toBe(true)
   s.guide.step=7;s=transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1});s=transact(s,{type:'buy-global',upgradeId:UPGRADE.multipliers,mode:1})
   const html=renderToStaticMarkup(<BuildEditor state={s} disabled={false} action={()=>{}} openItem={()=>{}} selection={{kind:'wheel',id:'multiply'}} />)
   expect(html).toContain('data-guide-target="build:choose-support"');expect(html).toContain('data-guide-target="build:add-support"')
-  s.guide.step=10;expect(guideHint(s,'slotcha:purchase')).toBe(true);s.slotcha.accepted=1;expect(guideHint(s,'slotcha:purchase')).toBe(false)
+  s.guide.step=10;expect(guideHint(s,'slotcha:purchase')).toBe(false);expect(guideHint(s,'upgrade:001007')).toBe(true)
  })
  it('preserves accepted outcomes, balances and spending while marking visits during a spin',()=>{
   const s=acceptSpin(funded(),0,()=>.3),next=transact(s,{type:'seen-guide',targets:['screen:Stats']})
@@ -53,8 +53,8 @@ describe('guide dots and visited destinations',()=>{
  it('renders green and red as separate markers and preserves the notification preference',()=>{
   const s=funded();s.notifications.inventoryWheels=['main'];s.showNotifications=true
   const html=renderToStaticMarkup(<ItemTabs state={s} context="Inventory" kind="wheel" select={()=>{}} />)
-  expect(html).toContain('class="new-badge"');expect(html).toContain('data-guide-target="Inventory:wheel"')
-  s.showNotifications=false;expect(renderToStaticMarkup(<GuideBadge state={s} target="Inventory:wheel" />)).toContain('guide-badge')
+  expect(html).toContain('class="new-badge"');expect(html).not.toContain('data-guide-target="Inventory:wheel"')
+  s.showNotifications=false;expect(renderToStaticMarkup(<GuideBadge state={s} target="Inventory:wheel" />)).toBe('');expect(renderToStaticMarkup(<GuideBadge state={s} target="upgrade:001007" />)).toContain('guide-badge')
  })
  it('renders each stat with a bold semantic label and adjacent colon/value on one row',()=>{
   const s=freshState();const html=renderToStaticMarkup(<Stats state={s} getPlaytime={()=>s.playtime} />)

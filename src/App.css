@@ -630,3 +630,5 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
   .item-list:not(.item-grid) .item-value b {font-size:17px;}
   .item-list:not(.item-grid) .item-value small {font-size:13px;}
 }
+
+button:has(>.new-badge) {position:relative;}
