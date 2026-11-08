@@ -78,7 +78,7 @@ main:focus-visible { outline: none; }
 .item-row { position: relative; z-index: 0; }
 .item-row.selected { outline: 4px solid #e7aa31; outline-offset: -1px; z-index: 2; }
 .item-thumbnail { position: relative; width: 80px; height: 80px; aspect-ratio: 1; flex-shrink: 0; display: flex; align-items: center; align-self: center; background: var(--panel); border: 3px solid var(--stroke); }
-.item-thumbnail > span { position: absolute; bottom: 1px; left: 3px; font-size: 18px; line-height: 1; font-weight: 700; }
+.item-thumbnail > span { position: absolute; bottom: 1px; left: 3px; font-size: 11px; line-height: 1; font-weight: 700; }
 .item-icon { width: 100%; max-width: 230px; height: auto; display: block; }
 .item-icon path, .item-icon circle { fill: color-mix(in srgb, currentColor 65%, var(--surface)); stroke: color-mix(in srgb, currentColor 55%, #334b40); stroke-width: 4px; stroke-linejoin: round; }
 .item-summary { display: flex; flex-direction: column; min-width: 0; flex: 1; justify-content: center; gap: 2px; }
@@ -561,12 +561,25 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .item-grid .item-row { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; height: 84px; width: 100%; padding: 5px; margin: 0; }
 .item-grid .empty-list { grid-column: 1 / -1; }
 
-/* Scale desktop controls together; keep compact and portrait layouts at native size. */
-@media (min-width: 1280px) and (min-height: 720px) and (orientation: landscape) {
-  .game-layout { --gui-scale: var(--preferred-gui-scale, .85); zoom: var(--gui-scale); }
+/* Desktop size follows window width; the saved preference adjusts the 1920px baseline. */
+@media (min-width: 1280px) and (orientation: landscape) {
+  .game-layout {
+    --gui-scale: calc(var(--preferred-gui-scale, .85) * (100vw / 1920px));
+    zoom: var(--gui-scale);
+    grid-template-columns: 18% minmax(0, 1fr) 18%;
+  }
+  /* Short windows shrink wheel artwork without forcing every caption onto several lines. */
+  .play-wheels .support-row {--support-caption-width:260px;}
+  .play-wheels .support-wheel figcaption {width:max-content;max-width:var(--support-caption-width);position:relative;left:50%;transform:translateX(-50%);overflow-wrap:anywhere;}
+  /* Avoid applying viewport-relative font growth again inside the zoomed layout. */
+  .overall-result strong {font-size:60px;}
+  .detail-heading h2 {font-size:37px;}
+  .big-upgrade {font-size:34px;}
+  .inventory-upgrade-column .purchase-cost {font-size:28px;}
 }
 .item-grid .item-thumbnail { width:64px; height:64px; border:0; background:transparent; }
 .item-grid .item-thumbnail .item-icon { width:100%; height:100%; }
+.item-thumbnail > .item-icon {transform:scale(1.15);flex-shrink:0;}
 
 .gui-scale-setting {margin:16px 0;max-width:520px;}
 .gui-scale-setting label {display:block;margin-bottom:6px;}
@@ -575,11 +588,11 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .gui-scale-setting small {display:block;margin-top:6px;}
 
 /* Keep Play supports beside the main wheel when a large chosen scale leaves a narrow desktop play area. */
-@media (min-width:1280px) and (min-height:720px) and (orientation:landscape) {
+@media (min-width:1280px) and (orientation:landscape) {
   @container play (max-width:649px) {
     .play-screen:not(.solo-play) .play-wheels {grid-template-columns:minmax(0,1fr) auto;gap:16px;}
     .play-screen:not(.solo-play) .play-wheels > .main-wheel {width:100%;}
-    .play-wheels .support-row {grid-auto-columns:90px;gap:8px;}
+    .play-wheels .support-row {--support-caption-width:90px;grid-auto-columns:90px;gap:8px;}
     .play-wheels .support-wheel {width:100%;}
     .play-wheels .support-wheel figcaption {font-size:14px;line-height:1.1;}
   }
