@@ -113,7 +113,7 @@ Lists support Capacity (effective max capacity) and Recent (owned acquisition ar
 New Play11 uses the updated currency-specific growth; accepted formats5..10 keep their original effects. Inventory previews and Build labels show both pie/non-pie factors for a Resource wheel. See FORMULAS.md and SAVE_COMPATIBILITY.md.
 
 
-Collection thumbnails now retain larger 18px quality/purity labels in both List/Grid; slots also retain tier, wheels have none. Desktop GUI scale defaults to0.85 (confirmed saved 50..125% preference) only at landscape CSS viewports≥1280×720; compact/portrait layouts retain native sizing. This is presentation only; no object field, reward or serialization change. See FORMULAS.md.
+Collection thumbnails use11px T/Q/P labels and centered×1.15 artwork in both List/Grid, retaining the same square layout box and accessible full-name tooltips; wheels omit tier. Desktop size follows horizontal viewport width relative to1920px, adjusted by the saved50..125% preference (default85), with18%-wide sidebars. Compact/portrait layouts retain native sizing. This is presentation only; no object field, reward or serialization change. See FORMULAS.md.
 
 
 Play12 non-pie Resource-wheel true scaling is1+0.5×level, replacing compounded growth for future spins. Applicable other upgrade, Support-wheel, later multiplication-slot, critical and combo factors combine inside1+log10(M) once per additive source; source order/targeting stays meaningful. Intrinsic slot values/capacity/prices and pie arithmetic are unchanged. Displayed source values/previews and payout explanations share the semantic calculation helpers; pending5..11 keeps its own accepted interpretation. See FORMULAS.md.

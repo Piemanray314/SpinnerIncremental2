@@ -2,6 +2,12 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
 
+## Width-based desktop layout / thumbnail follow-up
+
+Desktop landscape viewports at least1280px wide now scale all controls from horizontal width relative to1920px, adjusted by the existing saved GUI Scale preference. Both sidebars stay18% of the viewport; compact/portrait/phone layout is preserved. Height still constrains wheel artwork, and short desktop support captions use the surrounding column to prevent wrapping from creating a Play scrollbar. Thumbnail T/Q/P shrinks18→11px, and the inner slot/wheel artwork grows×1.15 without changing icon layout/hit boxes. No gameplay, saved preference range, schema, dependency or account change.
+
+Verification:18 focused GUI-scale/slot-mark regressions, strict app/test TypeScript, targeted ESLint and production build pass. Disposable signed-out Chromium checks cover1280×720,1920×1200 and2560×1440 proportions (both bars18%, no horizontal overflow),1920×600 short-height Play fit at125%, confirmed preference/reload, keyboard icon selection, and390×844 native layout at zoom1. Owner saves/accounts were untouched. Existing bundle-size advisory remains. Local only; no commit, push, deployment or database operation for this follow-up.
+
 ## Slot-type marks / staging follow-up
 
 Rotation slots now show R, Addition +, and Multiplication ×. The shared effect-driven presentation helper supplies centered marks for Inventory/Build List/Grid thumbnails and Inventory details, plus small inner-sector marks on Play/Build wheels. Pie/empty/Modifier slots and wheel icons remain unmarked; black slots use light ink. Numeric labels, T/Q/P, slot colors, geometry and gameplay are unchanged. Accepted landing visuals retain frozen effects where applicable. Economic Boom is verified as the existing additive-level factor 1 + 0.2 × level; its non-pie log placement is unchanged.
