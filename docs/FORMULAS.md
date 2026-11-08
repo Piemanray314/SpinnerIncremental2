@@ -344,3 +344,10 @@ Process additions in order, retaining a distinct source. Later multiplication su
 Independent examples: base2, Resource-wheel Level2 gives T=2; a later ×25 support and two ×2 criticals give M=100, so credit=2×2×3=12. With six physical rotations the total is18. Base10 at T=2, then +5 then ×100 gives(10×2+5)×3=75; reversing supports gives10×2×3+5=65, because the later flat source does not inherit ×100. Without this nerf those orders would pay2500/2005. GUI scale and display rounding never affect these values.
 
 Slot previews use the same intrinsic/true/local-other terms; actual spin traces attach subsequent supports/global factors before compression. Log AST nodes explicitly record argument and base10, units and stable source IDs. Source: game/calculationV5.ts, resourceRewards.ts, logarithmicMultiplier.ts, terms.ts; retained calculations V1..V4 and formats5..11 stay frozen.
+
+
+## Slot-type mark presentation
+
+Mark(effect)=R for resource currency rotations, + for add, × for multiply, otherwise none (including empty/Pie/reserved Modifier). Icon mark anchor=(50,48) in the existing100×100 SVG, font24 SVG units. Wheel mark anchor=point(360×(i+0.5)/N,58), font15 SVG units, outside the existing36-radius hub and separate from the100-radius numeric label. Play retains the sector's text rotation; Build is upright. No hit geometry, angular travel, landing odds, numeric effect, price or reward changes. Sources: presentation/slotMarks.ts and ui/ItemIcon.tsx/ItemThumbnail.tsx/WheelView.tsx.
+
+Economic Boom confirmation: its purchased levels stack additively as1+0.2×level (0..5 gives1/1.2/1.4/1.6/1.8/2). This existing factor remains separate from other upgrades and remains inside the combined other-factor product for non-pie compression, as previously approved. No balance or saved interpretation changed.

@@ -117,3 +117,6 @@ Collection thumbnails now retain larger 18px quality/purity labels in both List/
 
 
 Play12 non-pie Resource-wheel true scaling is1+0.5×level, replacing compounded growth for future spins. Applicable other upgrade, Support-wheel, later multiplication-slot, critical and combo factors combine inside1+log10(M) once per additive source; source order/targeting stays meaningful. Intrinsic slot values/capacity/prices and pie arithmetic are unchanged. Displayed source values/previews and payout explanations share the semantic calculation helpers; pending5..11 keeps its own accepted interpretation. See FORMULAS.md.
+
+
+Occupied Play/Build sectors now carry type marks: R/+ /× for Rotation/Addition/Multiplication, near the sector tip outside the hub. Pie and empty sectors are unmarked. Existing values, colors, pointer/travel/landing geometry and interaction regions remain unchanged; marks rotate with their sector in Play and stay upright in Build. Generic wheel inventory icons remain unchanged. See the slot contract for source-effect handling.

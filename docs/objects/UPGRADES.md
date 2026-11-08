@@ -86,3 +86,6 @@ The owner-approved pi-confirmed full progress reset is separate from automatic p
 
 
 Play12 keeps every listed price, purchased level, payment/refund record and nominal upgrade contribution unchanged. For non-pie spin income, applicable production/critical/combo factors now combine inside the single per-source logarithmic factor; only additive Resource-wheel level scaling stays outside. Pies keep their prior arithmetic. GUI scale is a saved preference, not a purchasable upgrade. See FORMULAS.md / SAVE_SCHEMA.md.
+
+
+Economic Boom explicitly stacks +20 percentage points per purchased level:1+0.2×level, reaching ×2 at Level5. It is multiplicative with separate upgrade factors, and enters the approved non-pie other-factor log product. The slot-mark update only verifies this existing behavior; no new price/effect revision or refund.

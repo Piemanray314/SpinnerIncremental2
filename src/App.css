@@ -584,3 +584,7 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
     .play-wheels .support-wheel figcaption {font-size:14px;line-height:1.1;}
   }
 }
+
+.slot-type-mark, .wheel-slot-mark {fill:var(--slot-ink,#344035);font-weight:800;pointer-events:none;}
+.slot-type-mark {font-size:24px;}
+.wheel-slot-mark {font-size:15px;}

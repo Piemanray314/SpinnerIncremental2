@@ -118,3 +118,8 @@ Collection thumbnails now retain larger 18px quality/purity labels in both List/
 
 
 Play12 non-pie Resource-wheel true scaling is1+0.5×level, replacing compounded growth for future spins. Applicable other upgrade, Support-wheel, later multiplication-slot, critical and combo factors combine inside1+log10(M) once per additive source; source order/targeting stays meaningful. Intrinsic slot values/capacity/prices and pie arithmetic are unchanged. Displayed source values/previews and payout explanations share the semantic calculation helpers; pending5..11 keeps its own accepted interpretation. See FORMULAS.md.
+
+
+## Type marks
+
+Inventory/Build thumbnails (List/Grid) and the Inventory detail icon use a centered R for Rotation resources, + for Addition and × for Multiplication. Pie/empty/undefined Modifier slots have no new mark. Play/Build sectors put the same small mark near the inner sector tip, outside the hub; numeric effect labels remain separate. Marks derive from typed effects/currency, never display names or colors. Pending/retained geometry uses its frozen effect when shown. Black slots use light ink. Marks are derived presentation only, not new instance/definition/save fields. Source: presentation/slotMarks.ts, ItemIcon, ItemThumbnail, WheelView.

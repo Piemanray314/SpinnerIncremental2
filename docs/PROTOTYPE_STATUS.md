@@ -1,6 +1,12 @@
 # Current Prototype Status
 
-Local prototype in D:\Projects\SpinnerIncremental2, verified November 7, 2026.
+Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
+
+## Slot-type marks / staging follow-up
+
+Rotation slots now show R, Addition +, and Multiplication ×. The shared effect-driven presentation helper supplies centered marks for Inventory/Build List/Grid thumbnails and Inventory details, plus small inner-sector marks on Play/Build wheels. Pie/empty/Modifier slots and wheel icons remain unmarked; black slots use light ink. Numeric labels, T/Q/P, slot colors, geometry and gameplay are unchanged. Accepted landing visuals retain frozen effects where applicable. Economic Boom is verified as the existing additive-level factor 1 + 0.2 × level; its non-pie log placement is unchanged.
+
+Verification: 40 focused tests across marker/rendering, Economic Boom, collection views and accepted-spin touch-ups pass, along with strict app/test TypeScript, lint and production build. Disposable signed-out browser checks confirm centered icon marks in List/Grid, upright Build marks, rotating Play marks, preserved T/Q/P and light ink on black slots, plus narrow 390px layout without horizontal overflow. Owner saves/accounts were untouched. Staging publication includes the previously approved non-pie/GUI-scale work below; no additional database migration or balance change accompanies these marks.
 
 ## Non-pie spin compression and confirmed GUI scale
 
@@ -8,7 +14,7 @@ Current local writer: schema18 / encoding1 / rules-2 / new Play12, retaining Pla
 
 Desktop GUI now defaults to 85%, with a Settings 50–125% slider in 5-point steps and a separate right-hand Confirm. Draft movement changes only its label; Confirm saves the preference. A compact desktop Play fit keeps supports visible at larger chosen scales. Compact/portrait/phone layouts remain native. Use browser 100% to avoid compounded zoom. Larger T/Q/P labels remain in both List/Grid; wheels omit tier.
 
-Verification: focused calculation, source/label semantics, ordered supports, huge values, save/refund compatibility, migration rollback/recovery, pending settlement, scale validation/persistence and progress-reset lifecycle tests pass. Hand examples include combined ×100→×3 and ordered support totals 75/65. Isolated browser verified an actual accepted/settled non-pie spin and expanded log10 explanation; its exact 100020.0026287944161448670658275282856006 rotation balance survived reload without another credit. Slider draft/Confirm/reload behavior, default 85%, native phone scaling, and 125% at 1280×720 are verified; support boxes stay visible. Browser fixtures are disposable and signed out; no real save/account/cloud data was changed. New glossary content is an explicitly Slotcha-gated TBA section, preserving owner copy. Final verification: 411 relevant tests across 30 files, strict app/test TypeScript, lint and production build pass. Vite retains its main-bundle size advisory (about 509 kB uncompressed / 157 kB gzip). Work remains local; no commit/push/deploy.
+Verification: focused calculation, source/label semantics, ordered supports, huge values, save/refund compatibility, migration rollback/recovery, pending settlement, scale validation/persistence and progress-reset lifecycle tests pass. Hand examples include combined ×100→×3 and ordered support totals 75/65. Isolated browser verified an actual accepted/settled non-pie spin and expanded log10 explanation; its exact 100020.0026287944161448670658275282856006 rotation balance survived reload without another credit. Slider draft/Confirm/reload behavior, default 85%, native phone scaling, and 125% at 1280×720 are verified; support boxes stay visible. Browser fixtures are disposable and signed out; no real save/account/cloud data was changed. New glossary content is an explicitly Slotcha-gated TBA section, preserving owner copy. Final verification: 411 relevant tests across 30 files, strict app/test TypeScript, lint and production build pass. Vite retains its main-bundle size advisory (about 509 kB uncompressed / 157 kB gzip). Approved work committed in f4c6b13 and included in the staging publication described above. Production remains owner-controlled.
 
 ## Collection QoL and currency-targeted wheel growth
 
