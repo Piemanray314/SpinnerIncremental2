@@ -604,6 +604,7 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .slot-type-mark, .wheel-slot-mark {fill:var(--slot-ink,#344035);font-weight:800;pointer-events:none;}
 .slot-type-mark {font-size:24px;}
 .wheel-slot-mark {font-size:15px;}
+.play-screen .wheel-slot-mark {font-size:24px;}
 
 /* List geometry is shared across viewport breakpoints; Grid keeps its fixed icon cells. */
 .item-list:not(.item-grid) .item-row {
@@ -612,7 +613,7 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 }
 .item-list:not(.item-grid) .slot-row {grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr) auto;}
 .item-list:not(.item-grid) .item-thumbnail {
-  position:absolute;left:6px;top:50%;transform:translateY(-50%);width:var(--row-preview-size,92px);height:var(--row-preview-size,92px);
+  position:absolute;grid-area:auto;left:6px;top:50%;transform:translateY(-50%);width:var(--row-preview-size,92px);height:var(--row-preview-size,92px);
 }
 .item-list:not(.item-grid) .item-summary {grid-column:2;grid-row:1;align-self:start;justify-content:flex-start;}
 .item-list:not(.item-grid) .item-summary strong {font-size:25px;}
