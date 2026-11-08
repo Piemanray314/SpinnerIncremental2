@@ -47,7 +47,7 @@ describe('approved opening guide',()=>{
   s=transact(s,{type:'add-wheel',wheelId:'add'});expect(s.guide.step).toBe(7);s=transact(s,{type:'add-wheel',wheelId:'multiply'});expect(s.guide.step).toBe(8);expect(screenUnlocked(s,'Settings')).toBe(true)
   s.pies=s.lifetimePies='10000';s=advanceGuide(s);expect(s.guide.step).toBe(9)
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1},()=>.3);expect(s.guide.step).toBe(10);expect(s.pies).toBe('0')
-  expect(GUIDE_MESSAGES[s.guide.step]).toBe("Let's go gambling!!");expect(decodeSave(encodeSave(s))).toEqual({...s,last:null})
+  expect(GUIDE_MESSAGES[s.guide.step]).toContain("let's unlock combos.");expect(decodeSave(encodeSave(s))).toEqual({...s,last:null})
  })
  it('does not use lifetime pies or undo milestones after spending; welcome dismissal persists',()=>{
   const s=freshState();s.settled=s.accepted=1;s.lifetimePies='10000';s.guide.step=3
@@ -61,14 +61,14 @@ describe('approved opening guide',()=>{
   const html=renderToStaticMarkup(<Shop state={s} disabled={false} action={()=>{}} openInventory={()=>{}} />)
   expect(html).toContain('Tasty Pies');expect(html).not.toContain('Scrumptious Pies');expect(html).not.toContain('>Wheels</button>')
   expect(upgradeVisible(s,{...UPGRADES[0],visibility:undefined})).toBe(true)
-  expect(()=>validateCatalog({...CATALOG,upgrades:UPGRADES.map(u=>({...u,visibility:{minGuideStep:11}}))})).toThrow('visibility')
+  expect(()=>validateCatalog({...CATALOG,upgrades:UPGRADES.map(u=>({...u,visibility:{minGuideStep:13}}))})).toThrow('visibility')
   const tabs=renderToStaticMarkup(<ItemTabs state={s} context="Inventory" kind="slot" select={()=>{}} />);expect(tabs).not.toContain('Wheels')
   expect(()=>transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1})).toThrow('not unlocked')
  })
  it('gates slot scrapping on Slotcha and leaves wheel scrapping unavailable',()=>{
   let s=funded();expect(scrapUnlocked(s,'slot')).toBe(false);expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s5'})).toThrow('Unlock Slotcha')
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1},()=>.3);expect(scrapUnlocked(s,'slot')).toBe(true)
-  expect(()=>transact(s,{type:'scrap',kind:'slot',id:'s5'})).toThrow('cannot be scrapped');expect(scrapUnlocked(s,'wheel')).toBe(false)
+  expect(transact(s,{type:'scrap',kind:'slot',id:'s5'}).slots.some(slot=>slot.id==='s5')).toBe(false);expect(scrapUnlocked(s,'wheel')).toBe(false)
  })
 })
 

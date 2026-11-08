@@ -28,7 +28,7 @@ export class SaveRepository {
   constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY, now:()=>number=()=>Date.now()) { this.now=now; this.factory = factory; this.name = name; this.policy = policy }
   private decode = (raw: unknown) => decodeSave(raw, this.policy)
   private encode = (state: GameState) => encodeSave(state, this.policy)
-  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes((raw as { version: number }).version) || (raw as GameState).version === 18 && (raw as GameState).rulesRevision !== this.policy.current) }
+  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes((raw as { version: number }).version) || (raw as GameState).version === 19 && (raw as GameState).rulesRevision !== this.policy.current) }
   async open() {
     if (!this.policyChecked) { migrationPath(this.policy.current, this.policy); this.policyChecked = true }
     if (this.db) return
@@ -120,14 +120,15 @@ export class SaveRepository {
   private async migrateRecords(): Promise<GameState> {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
-      const current = store.get('current'), backup = store.get('backup'), archive=store.get('pre-combo-update-v14'), protectionArchive=store.get('pre-item-protection-v15'), slotchaArchive=store.get('pre-slotcha-choices-v16'), collectionArchive=store.get('pre-collection-qol-v17'), resourceArchive=store.get('pre-resource-scaling-v18')
+      const current = store.get('current'), backup = store.get('backup'), archive=store.get('pre-combo-update-v14'), protectionArchive=store.get('pre-item-protection-v15'), slotchaArchive=store.get('pre-slotcha-choices-v16'), collectionArchive=store.get('pre-collection-qol-v17'), resourceArchive=store.get('pre-resource-scaling-v18'), guideArchive=store.get('pre-guide-extension-v19')
       let state: GameState, failure: unknown
-      resourceArchive.onsuccess = () => {
+      guideArchive.onsuccess = () => {
         try {
           state = this.decode(current.result)
           let recovery = state
           try { if (backup.result !== undefined) recovery = this.decode(backup.result) } catch (error) { if (protectedFailure(error)) throw error }
           if (!this.needsMigration(current.result) && !this.needsMigration(backup.result)) return
+          if(guideArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<19))store.put({current:current.result,backup:backup.result},'pre-guide-extension-v19')
           if(resourceArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<18))store.put({current:current.result,backup:backup.result},'pre-resource-scaling-v18')
           if(collectionArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<17))store.put({current:current.result,backup:backup.result},'pre-collection-qol-v17')
           if(slotchaArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<16))store.put({current:current.result,backup:backup.result},'pre-slotcha-choices-v16')

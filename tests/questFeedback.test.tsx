@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {freshState,transact,acceptSpin} from '../src/game/engine'
-import {guideHint} from '../src/game/guideHints'
+import {guideHint,guideNewNotice} from '../src/game/guideHints'
 import {UPGRADE} from '../src/content/upgradeIds'
 import {encodeSave,decodeSave} from '../src/persistence/codec'
 import {Quests} from '../src/ui/Quests'
@@ -17,10 +17,10 @@ const quests=(s:ReturnType<typeof freshState>)=>renderToStaticMarkup(<Quests sta
 describe('dismissible quest feedback',()=>{
  it('dismisses an unaffordable upgrade without purchasing or spending, and persists that dismissal',()=>{
   let s=freshState();s.guide.step=3
-  expect(guideHint(s,'upgrade:000001')).toBe(true)
+  expect(guideNewNotice(s,'upgrade:000001')).toBe(true);expect(guideHint(s,'upgrade:000001')).toBe(false)
   s=transact(s,{type:'seen-upgrade',upgradeId:UPGRADE.scrumptiousPies})
   expect(s.upgrades[UPGRADE.scrumptiousPies]).toBe(0);expect(s.pies).toBe('0');expect(s.upgradeSpending[UPGRADE.scrumptiousPies]).toEqual({})
-  expect(guideHint(decodeSave(encodeSave(s)),'upgrade:000001')).toBe(false)
+  expect(guideNewNotice(decodeSave(encodeSave(s)),'upgrade:000001')).toBe(false)
   const html=renderToStaticMarkup(<Shop state={s} disabled={false} action={()=>{}} openInventory={()=>{}} />)
   expect(html).toContain('Dismiss Highlight: Scrumptious Pies');expect(html).not.toContain('data-guide-target="upgrade:000001"')
  })

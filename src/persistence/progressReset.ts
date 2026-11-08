@@ -14,10 +14,12 @@ async function database(factory: IDBFactory, name: string): Promise<IDBDatabase>
     r.onsuccess = () => resolve(r.result)
   })
 }
+// Reset receipts bind the original stored revision; decoding may now take preserving schema steps.
+function sourceRevision(raw:unknown):number {decodeSave(raw);return (raw as {revision:number}).revision}
 function intent(raw: unknown): ResetIntent | null {
   if (raw === undefined) return null
   const r = raw as ResetIntent
-  if (!r || r.version !== 1 || !r.input || typeof r.input.id !== 'string' || !/^[a-f0-9-]{36}$/.test(r.input.id) || typeof r.input.answer !== 'string' || !/^\d{10}$/.test(r.input.answer) || !(r.input.accountId === null || typeof r.input.accountId === 'string' && /^\d{17,20}$/.test(r.input.accountId)) || !Number.isSafeInteger(r.revision) || r.revision < 0 || decodeSave(r.fresh).revision !== r.revision + 1) throw new SaveProblem('RESET_PENDING', 'A confirmed reset needs attention. Existing progress is paused.')
+  if (!r || r.version !== 1 || !r.input || typeof r.input.id !== 'string' || !/^[a-f0-9-]{36}$/.test(r.input.id) || typeof r.input.answer !== 'string' || !/^\d{10}$/.test(r.input.answer) || !(r.input.accountId === null || typeof r.input.accountId === 'string' && /^\d{17,20}$/.test(r.input.accountId)) || !Number.isSafeInteger(r.revision) || r.revision < 0 || sourceRevision(r.fresh) !== r.revision + 1) throw new SaveProblem('RESET_PENDING', 'A confirmed reset needs attention. Existing progress is paused.')
   return r
 }
 export async function readResetIntent(factory: IDBFactory, name = 'spinner-incremental-local'): Promise<ResetIntent | null> {
@@ -52,11 +54,12 @@ export async function finishProgressReset(factory: IDBFactory, expected: ResetIn
     let failure: unknown
     current.onsuccess = () => { try {
       const saved = intent(pending.result)
-      if (!saved || saved.input.id !== expected.input.id || saved.revision !== expected.revision || decodeSave(current.result).revision !== expected.revision) throw new RevisionConflict('Local progress changed during reset. Reload to finish safely.')
+      if (!saved || saved.input.id !== expected.input.id || saved.revision !== expected.revision || sourceRevision(current.result) !== expected.revision) throw new RevisionConflict('Local progress changed during reset. Reload to finish safely.')
       // Intentionally irreversible: no old backup, quarantine, migration or safety archive survives.
       store.clear()
-      store.put(saved.fresh, 'current'); store.put(saved.fresh, 'backup')
-      const checkpoint = { version: 1, capturedAt: now, save: saved.fresh }
+      const fresh=encodeSave(decodeSave(saved.fresh))
+      store.put(fresh, 'current'); store.put(fresh, 'backup')
+      const checkpoint = { version: 1, capturedAt: now, save: fresh }
       store.put(checkpoint, CHECKPOINT_RECENT); store.put(checkpoint, CHECKPOINT_OLDER)
     } catch (error) { failure = error; tx.abort() } }
     tx.oncomplete = () => resolve()

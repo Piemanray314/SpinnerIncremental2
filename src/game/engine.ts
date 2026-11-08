@@ -33,7 +33,7 @@ import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 
 export function freshState(startedAt=0): GameState {
   return {
-    version: 18, guiScale:GUI_SCALE.default, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
+    version: 19, guiScale:GUI_SCALE.default, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(startedAt), slotcha: freshSlotcha(), tuning: TUNING.revision, rulesRevision: RULES_POLICY.current, upgradeSpending: freshSpending(), creditedRefunds: {}, revision: 0,
     hideMaxed: true, notifications: freshNotifications(), showNotifications: true, automatic: false, numberFormat: 'standard',
     pies: '0', rotations: '0', scraps: '0', lifetimePies: '0', lifetimeRotations: '0', lifetimeScraps: '0',
     slots: STARTER.slots.map(([id, definitionId]) => ({...createSlot(id, definitionId),scrapProtected:true})),
@@ -95,12 +95,12 @@ export function transact(state: GameState, action: Action, random?: () => number
   }
   if(action.type==='seen-guide'){
     if(!Array.isArray(action.targets)||action.targets.length>GUIDE_DESTINATIONS.length||!action.targets.every(t=>isGuideDestination(t)&&guideDestinationUnlocked(state,t)))throw new RuleRejection('Unknown or locked guide destination.')
-    return {...state,revision:state.revision+1,guide:{...state.guide,seenTargets:[...new Set([...(state.guide.seenTargets??[]),...action.targets])]}}
+    return {...state,revision:state.revision+1,guide:{...state.guide,seenTargets:[...new Set([...(state.guide.seenTargets??[]),...action.targets,...GUIDE_DESTINATIONS.filter(t=>action.targets.some(parent=>parent.startsWith('glossary:')&&t.startsWith(parent+':'))&&guideDestinationUnlocked(state,t))])]}}
   }
   if(action.type==='dismiss-welcome')return {...state,revision:state.revision+1,guide:{...state.guide,welcomeDismissed:true}}
   if(action.type==='clear-notifications'){
     if(action.context!=='Inventory'&&action.context!=='Build')throw new RuleRejection('Unknown notification context.')
-    return {...state,revision:state.revision+1,notifications:{...state.notifications,...Object.fromEntries(notificationGroupsFor(action.context).map(group=>[group,[]]))}}
+    return {...state,revision:state.revision+1,guide:{...state.guide,seenTargets:[...new Set([...(state.guide.seenTargets??[]),...GUIDE_DESTINATIONS.filter(t=>(t===`screen:${action.context}`||t.startsWith(action.context+':'))&&guideDestinationUnlocked(state,t))])]},notifications:{...state.notifications,...Object.fromEntries(notificationGroupsFor(action.context).map(group=>[group,[]]))}}
   }
   if (action.type === 'hide-maxed') return { ...state, revision: state.revision + 1, hideMaxed: action.enabled }
   if (action.type === 'number-format') {
