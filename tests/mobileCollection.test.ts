@@ -53,3 +53,12 @@ describe('mobile collection space', () => {
     expect(f.media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
   })
 })
+
+it('reserves two visual grid rows including their gap rather than adding two cells from one row',()=>{
+ const properties=new Map<string,string>(),rects=[{top:10,bottom:140},{top:10,bottom:140},{top:150,bottom:280},{top:150,bottom:280},{top:290,bottom:420}]
+ const rows=rects.map(rect=>({getBoundingClientRect:()=>({...rect,height:130}),marginTop:'0',marginBottom:'0'}))
+ const list={classList:{contains:()=>true},style:{getPropertyValue:(key:string)=>properties.get(key),setProperty:(key:string,value:string)=>properties.set(key,value),removeProperty:(key:string)=>properties.delete(key)},querySelectorAll:()=>rows,paddingTop:'8',paddingBottom:'8',rowGap:'10'}
+ vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));vi.stubGlobal('getComputedStyle',(element:unknown)=>element)
+ const stop=reserveMobileRows(list as unknown as HTMLElement,measure=>{measure();return()=>{}})
+ expect(properties.get('--minimum-two-rows')).toBe('286px');stop();expect(properties.size).toBe(0)
+})

@@ -65,3 +65,12 @@ describe('native Worker provider fetch receiver', () => {
     } finally { provider.mockRestore(); sql.close() }
   })
 })
+
+it('emits operational metrics only when opted in and never logs raw routes or account/request data',async()=>{
+ const log=vi.spyOn(console,'info').mockImplementation(()=>{});try{
+  const request=new Request('https://stage.example.test/api/cloud/not-a-route-private?token=private',{headers:{Cookie:'private'}})
+  await handleCloud(request,{});expect(log).not.toHaveBeenCalled()
+  await handleCloud(request,{CLOUD_METRICS:'1'});expect(log).toHaveBeenCalledWith('Spinner cloud metric',{action:'unknown',status:404,elapsedMs:expect.any(Number)})
+  expect(JSON.stringify(log.mock.calls)).not.toContain('private')
+ }finally{log.mockRestore()}
+})

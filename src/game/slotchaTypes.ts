@@ -7,6 +7,6 @@ export interface WeightedRoll<T> { entries: WeightedEntry<T>[]; index: number; f
 interface SlotchaRollInputs { id: number; startedAt: number; stageMs: 3000; cooldownMs: number
   type: WeightedRoll<SlotchaKind>; quality: WeightedRoll<number>; purity: WeightedRoll<number>; base: WeightedRoll<Amount>
 }
-export type SlotchaRoll = SlotchaRollInputs & ({ version:1 } | { version:2; pauseMs:1000; color:SlotColor; wordIndex:number } | { version:3; pauseMs:1000; color:SlotColor; wordIndex:number; paidRotations:Amount } | { version:4; pauseMs:1000; color:SlotColor; wordIndex:number; paidRotations:Amount; attempt:number; paidScraps:Amount })
+export type SlotchaRoll = SlotchaRollInputs & ({ version:1 } | { version:2; pauseMs:1000; color:SlotColor; wordIndex:number } | { version:3; pauseMs:1000; color:SlotColor; wordIndex:number; paidRotations:Amount } | { version:4; pauseMs:1000; color:SlotColor; wordIndex:number; paidRotations:Amount; attempt:number; paidScraps:Amount } | { version:5; pauseMs:1000; color:SlotColor; wordIndex:number; paidRotations:Amount; attempt:number; paidScraps:Amount })
 export interface SlotchaState { accepted: number; settled: number; pending: SlotchaRoll | null; readyAt: number; lastSlotId: string | null; offer: SlotchaRoll | null; giftGranted: boolean }
 export const freshSlotcha = (): SlotchaState => ({ accepted: 0, settled: 0, pending: null, readyAt: 0, lastSlotId: null, offer: null, giftGranted: false })

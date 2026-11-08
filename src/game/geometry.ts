@@ -1,9 +1,5 @@
 export const normalize = (degrees: number) => ((degrees % 360) + 360) % 360
 export const landedIndex = (angle: number, count: number) => Math.floor(normalize(-angle) / (360 / count)) % count
-export function travelToSlot(from: number, index: number, count: number, turns: number) {
-  const to = normalize(-(index + 0.5) * 360 / count)
-  return { from, to, travel: turns * 360 + normalize(to - from) }
-}
 export const initialAngle = (count: number) => normalize(-180 / count)
 export function travelToAngle(from: number, pointerAngle: number, turns: number) {
   const target = normalize(-pointerAngle)

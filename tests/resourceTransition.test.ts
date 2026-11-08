@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from 'vitest'
 import {IDBFactory,IDBObjectStore} from 'fake-indexeddb'
-import {freshState,transact,settleSpin} from '../src/game/engine'
+import {freshState,settleSpin} from '../src/game/engine'
 import {createSlot} from '../src/game/entities'
 import {acceptFormat11} from './fixtures/format11'
 import {encodeSave} from '../src/persistence/codec'
@@ -8,7 +8,7 @@ import {SaveRepository} from '../src/persistence/repository'
 async function storage(){const factory=new IDBFactory(),repo=new SaveRepository(factory,'resource-transition');await repo.open();const db=await new Promise<IDBDatabase>(resolve=>{const q=factory.open('resource-transition',1);q.onsuccess=()=>resolve(q.result)});const write=(key:string,value:unknown)=>new Promise<void>((resolve,reject)=>{const t=db.transaction('saves','readwrite');t.objectStore('saves').put(value,key);t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error)});const read=(key:string)=>new Promise<unknown>(resolve=>{const q=db.transaction('saves').objectStore('saves').get(key);q.onsuccess=()=>resolve(q.result)});return{repo,db,write,read}}
 describe('schema17 pending non-pie transition',()=>{
  it('rolls back failed writes, preserves old rewards once, and recovers an entire compatible backup',async()=>{
-  let s=freshState();s.rotations=s.lifetimeRotations='1000';s=transact(transact(s,{type:'upgrade-wheel',wheelId:'main'}),{type:'upgrade-wheel',wheelId:'main'});const slot=createSlot('s6','rotation');slot.baseValue='2';s.slots.push(slot);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]=slot.id
+  const s=freshState();s.rotations=s.lifetimeRotations='1000';s.wheels[0].level=2;s.wheels[0].priceRevision='wheel-5';s.wheels[0].lastUpgradeCost='400';s.rotations='300';const slot=createSlot('s6','rotation');slot.baseValue='2';s.slots.push(slot);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]=slot.id
   let draw=0;const accepted=acceptFormat11(s,1000,()=>draw++%2?.99:0),raw={...encodeSave(accepted),version:17};delete(raw as {guiScale?:number}).guiScale
   expect(accepted.pending!.rotations.value).toBe('7.625')
   const x=await storage();try{

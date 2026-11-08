@@ -131,7 +131,9 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
     {
       const s = freshState(); s.slots[1].definitionId = 'rotation-fixture'; s.slots[1].baseValue = '10'
       const done = settleSpin(acceptSpin(s, 0, payingRandom()), 3000)
-      expect(done.pies).toBe('0'); expect(done.rotations).toBe(amount(decimal('66.06208').plus(decimal(3567).div(360))))
+      const compression = decimal('2.828').log(10).plus(1)
+      const expected = decimal(15).times(compression).plus(decimal('3.36').times(compression)).plus(decimal(3567).div(360))
+      expect(done.pies).toBe('0'); expect(done.rotations).toBe(amount(expected))
       expect(validateSave(done)).toEqual(done)
     }
   })

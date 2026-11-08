@@ -1,6 +1,7 @@
+import type {CollectionWatch} from './collectionObserver'
 // Rows determine their own height; previews are out of flow to avoid a height feedback loop.
 // Bound unusually tall/name-heavy previews so text always retains usable horizontal space.
-export function fitListPreviews(list:HTMLElement):()=>void {
+export function fitListPreviews(list:HTMLElement,watch?:CollectionWatch):()=>void {
   let rows:HTMLElement[]=[],stopped=false
   const measure=()=>{
     if(stopped)return
@@ -11,10 +12,13 @@ export function fitListPreviews(list:HTMLElement):()=>void {
         const text=row.querySelector<HTMLElement>(selector)
         if(!text)continue
         text.style.removeProperty('font-size')
-        let size=parseFloat(getComputedStyle(text).fontSize)
+        const size=parseFloat(getComputedStyle(text).fontSize)
         const container=text.parentElement!
-        while(size>9&&(container.scrollHeight>container.clientHeight+1||container.scrollWidth>container.clientWidth+1)){
-          size-=1;text.style.fontSize=size+'px'
+        const overflows=()=>container.scrollHeight>container.clientHeight+1||container.scrollWidth>container.clientWidth+1
+        if(size>9&&overflows()){
+          let low=1,high=Math.ceil(size-9)
+          while(low<high){const mid=Math.floor((low+high)/2);text.style.fontSize=(size-mid)+'px';if(overflows())low=mid+1;else high=mid}
+          text.style.fontSize=(size-low)+'px'
         }
       }
       const s=getComputedStyle(row)
@@ -25,6 +29,7 @@ export function fitListPreviews(list:HTMLElement):()=>void {
       if(row.style.getPropertyValue('--row-preview-size')!==px)row.style.setProperty('--row-preview-size',px)
     }
   }
+  if(watch){const unwatch=watch(()=>{const next=[...list.querySelectorAll<HTMLElement>('.item-row')];for(const row of rows)if(!next.includes(row))row.style.removeProperty('--row-preview-size');rows=next;measure()});return()=>{stopped=true;unwatch();for(const row of rows)row.style.removeProperty('--row-preview-size')}}
   const sizes=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure)
   const refresh=()=>{
     if(stopped)return

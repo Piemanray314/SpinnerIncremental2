@@ -1,3 +1,4 @@
+import {assertPendingOwnership} from '../game/consistency'
 import {LAST_GUIDE_STEP} from '../content/guide'
 import {validGuiScale} from '../content/guiScale'
 import { validComboHistory } from '../game/combos'
@@ -81,7 +82,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   for (const wheel of raw.wheels) {
     requireCheck(record(wheel)&&typeof wheel.scrapProtected==='boolean','ITEM_PROTECTION','Invalid wheel scrap-protection metadata.')
     requireCheck(record(wheel) && validItemRating(wheel.quality) && validItemRating(wheel.purity), 'ITEM_QUALITY_PURITY', 'Wheel quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
-    requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3', 'wheel-4', 'wheel-5'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
+    requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3', 'wheel-4', 'wheel-5', 'wheel-6'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
     const positions = oldFrames && wheel.definitionId !== 'pie-frame' ? 1 : WHEEL_DEFINITIONS[wheel.definitionId].maxSlots
     requireCheck(wheel.slots.length === positions, 'FRAME_SCHEMA', 'Invalid wheel frame: ' + wheel.id + ' has ' + wheel.slots.length + ' positions; expected ' + positions + '.')
   }
@@ -127,12 +128,12 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   if(state.pending && state.pending.calculationVersion>=8){
     requireCheck(state.pending.landings.every(l=>{const h=state.wheels.find(w=>w.id===l.wheelId)?.combo;return !h||l.combo?.previous.color===h.color&&l.combo?.previous.count===h.count}),'COMBO_HISTORY','Accepted combo history disagrees with its owned checkpoint.')
   }
-  if (state.pending) { validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
+  if (state.pending) { try { assertPendingOwnership(state) } catch { throw new SaveProblem('PENDING_OWNERSHIP', 'Accepted wheel and slot identities disagree with the equipped build.') } validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
   if (state.last) { validateSavedSpin(state.last); requireCheck(state.last.id === state.settled, 'SPIN_SEQUENCE', 'Completed spin ID disagrees.') }
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 13) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 14) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

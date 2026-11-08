@@ -221,3 +221,5 @@ describe('approved cloud development reset boundary',()=>{
   }finally{f.close()}
  })
 })
+
+it('rejects future cloud clocks before mutations and accepts old/legacy reports with server receipt times',async()=>{const f=await fixture();try{const input={...f.op(),snapshot:encodeSave(freshState())};expect((await f.call('save',{...input,reportedAt:310001})).status).toBe(422);expect(f.row().payload).toBeNull();expect((await f.call('save',{...input,reportedAt:0})).status).toBe(200);expect(f.row().saved_at).toBe(10000);f.advance(-9000);expect((await f.call('save',{...input,reportedAt:1})).status).toBe(200)}finally{f.close()}})

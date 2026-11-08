@@ -5,6 +5,6 @@ export interface CloudInfo {
   playerId: number; avatarUrl: string; nextNameChangeAt: number
   savedAt: number | null; nextAllowedAt: number; ownerExempt: boolean
 }
-export type CloudSession = { available: false } | { available: true; account: CloudInfo | null }
+export type CloudSession = { available: false; error?: string } | { available: true; account: CloudInfo | null }
 export interface CloudReceipt { account: CloudInfo; snapshot?: unknown }
 export interface CloudOperation { accountId: string; expectedRevision: number; requestId: string }

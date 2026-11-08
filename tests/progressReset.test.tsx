@@ -252,3 +252,19 @@ describe('reset settings copy and initial confirmation controls',()=>{
     expect(html).toContain('>Cancel</button>')
   })
 })
+
+it('bounds challenge issuance and prunes only acknowledged completed receipts',async()=>{const f=await serverFixture();try{
+ const first=await f.challenge(),input={accountId:user,id:first.id,answer:piAnswer(first.start)}
+ expect((await f.call('reset-ack',input)).status).toBe(409)
+ expect((await f.call('reset',input)).status).toBe(200)
+ expect((await f.call('reset-ack',input)).status).toBe(200)
+ const second=await f.challenge(),unacked={accountId:user,id:second.id,answer:piAnswer(second.start)}
+ expect((await f.call('reset',unacked)).status).toBe(200)
+ for(let i=0;i<8;i++)await f.challenge()
+ expect((await f.call('reset-challenge',{accountId:user})).status).toBe(429)
+ f.sqlite.prepare('UPDATE cloud_sessions SET expires_at=?').run(9999999999)
+ f.advance(31*24*60*60*1000);await f.challenge()
+ expect(f.sqlite.prepare('SELECT id FROM progress_reset_challenges WHERE id=?').get(first.id)).toBeUndefined()
+ expect(f.sqlite.prepare('SELECT used_at FROM progress_reset_challenges WHERE id=?').get(second.id)?.used_at).not.toBeNull()
+ expect((await f.call('reset',unacked)).status).toBe(200)
+}finally{f.close()}})

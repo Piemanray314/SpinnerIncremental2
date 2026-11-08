@@ -1,3 +1,4 @@
+import {slotCalculationV7} from '../src/game/calculationV7'
 import {fullBuild,payingRandom} from './fixtures/build'
 import {slotCalculationV5} from '../src/game/calculationV5'
 import {calculateResourceRewards as retainedRewards} from '../src/game/resourceRewardsV1'
@@ -67,7 +68,7 @@ describe('logarithmic non-pie rewards',()=>{
   let s=freshState();s.guide.step=10;s.rotations=s.lifetimeRotations='100000';s.pies=s.lifetimePies='10000';s=transact(transact(s,{type:'upgrade-wheel',wheelId:'main'}),{type:'upgrade-wheel',wheelId:'main'});s.upgrades[UPGRADE.economicBoom]=5
   const slot=createSlot('s6','rotation');slot.baseValue='2';s.slots.push(slot);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]=slot.id
   let draw=0;const accepted=acceptSpin(s,1000,()=>draw++%2?.99:0),spin=accepted.pending!
-  expect(spin.calculationVersion).toBe(13);const resource=amount(decimal(4).times(decimal(2).log(10).plus(1))),expected=amount(decimal(resource).plus('3.125'))
+  expect(spin.calculationVersion).toBe(14);const resource='8',expected=amount(decimal(resource).plus('3.125'))
   expect(spin.rotations.value).toBe(expected);validateSpinSnapshot(spin)
   const semantic=(t:typeof spin.rotations)=>{expect(t.term).not.toBe('literal');t.children.forEach(semantic)};semantic(spin.rotations)
   const changed=transact(accepted,{type:'gui-scale',percent:100});expect(changed.pending).toEqual(spin)
@@ -131,7 +132,18 @@ it('preserves accepted Play12 support credits while new Play13 additions use raw
  Object.assign(old,retainedRewards(old.landings,old.comboUpgrades!,old.upgrades,old.comboRotations));accepted.pending=old
  const restored=decodeSave(encodeSave(accepted));expect(restored.pending).toEqual(old)
  expect(settleSpin(restored,4000).rotations).toBe(amount(decimal(state.rotations).plus(old.rotations.value)))
- const current=acceptSpin(state,1000,payingRandom(.3,.99));expect(current.pending!.calculationVersion).toBe(13)
+ const current=acceptSpin(state,1000,payingRandom(.3,.99));expect(current.pending!.calculationVersion).toBe(14)
  expect(decodeSave(encodeSave(current)).pending).toEqual(current.pending)
  expect(current.pending!.rotations.value).not.toBe(old.rotations.value)
+})
+
+
+it('aligns true Economic Boom production with the wheel label and excludes it from log factors',()=>{
+ const u={...upgrades,[UPGRADE.economicBoom]:2},r=landing('resource','resource','20',3),m=landing('support','multiply','100')
+ r.calculation=slotCalculationV7({id:'resource',level:1,quality:1,purity:1},{effect:r.effect!,levelRule:'none'},3,'Resource',u,'rotations');r.value=r.calculation.value
+ const result=calculateResourceRewards([r,m],inputs,u)
+ // 20 * (1+.5*3) * (1+.2*2) =70; 70*(1+log10(100)) +6 travel =216.
+ expect(r.value).toBe('70');expect(findTrace(result.rotations,t=>t.term==='resource.trueProduction')!.value).toBe(r.value)
+ expect(findTrace(result.rotations,t=>t.term==='resource.otherScales')!.value).toBe('100')
+ expect(result.rotations.value).toBe('216')
 })

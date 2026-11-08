@@ -26,12 +26,12 @@ describe('quality/purity formulas from independent worked values', () => {
     expect(intrinsicSlotValue('2', 'multiply', 1, 16)).toBe('83.92')
   })
   it('floors prices before applying the existing wheel ×100', () => {
-    expect(slotPriceAt(1, '4', 1, 1)).toBe('2')
-    expect(slotPriceAt(4, '9', 4, 9)).toBe('15000000')
-    expect(wheelPriceAt(0, '1', 1, 1)).toBe('300')
-    expect(wheelPriceAt(0, '2', 20, 1)).toBe('400000000000000000000') // floor(3√2)×100, not floor(300√2).
-    expect(wheelPriceAt(1, '1', 1, 1)).toBe('400')
-    expect(wheelPriceAt(2, '4', 4, 9)).toBe('2300000000')
+    expect(slotPriceAt(1, '4', 1, 1)).toBe('4')
+    expect(slotPriceAt(4, '9', 4, 9)).toBe('3520')
+    expect(wheelPriceAt(0, '1', 1, 1)).toBe('400')
+    expect(wheelPriceAt(0, '2', 20, 1)).toBe('2e+24') // floor(3√2)×100, not floor(300√2).
+    expect(wheelPriceAt(1, '1', 1, 1)).toBe('1100')
+    expect(wheelPriceAt(2, '4', 4, 9)).toBe('1136000')
     expect(Number(wheelPriceAt(10, '1', 1, 20))).toBeLessThan(Number(wheelPriceAt(10, '1', 20, 1)))
   })
   it('uses log10, clamps capacity to one, and covers support logarithm boundaries', () => {

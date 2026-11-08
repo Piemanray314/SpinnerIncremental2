@@ -4,15 +4,16 @@ import type { CloudInfo, CloudOperation } from '../../src/services/cloudTypes'
 import { decodeArchivedSave, decodeSave, encodeSave } from '../../src/persistence/codec'
 import { SaveProblem } from '../../src/persistence/errors'
 import { validateCatalog } from '../../src/content/validation'
-import type { CloudDependencies, CloudEnv, Profile } from './types'
+import type { CloudDependencies, CloudEnv, Profile, ProfileMetadata } from './types'
 import { CloudError, hash, json, readJson } from './http'
-import { profile } from './auth'
+import { readProfile as profile } from './players'
+import { checkReportedAt } from './timestamps'
 import { NAME_CHANGE_MS } from '../../src/services/playerProfile'
 export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
 let catalogChecked = false
 const size = (s: string) => new TextEncoder().encode(s).length
-export function info(row: Profile, env: CloudEnv): CloudInfo {
-  return { progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
+export function info(row: Profile | ProfileMetadata, env: CloudEnv): CloudInfo {
+  return { progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: 'has_payload' in row ? row.has_payload === 1 : row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
 function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
   try {
@@ -33,11 +34,12 @@ function storedSnapshot(row: Profile, archiveOnly=false) {
   try { raw = JSON.parse(row.payload) } catch { throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.') }
   return snapshot(raw, true, archiveOnly)
 }
-function operation(raw: unknown, account: string): CloudOperation & { snapshot?: unknown } {
+function operation(raw: unknown, account: string, now: number): CloudOperation & { snapshot?: unknown } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CloudError('input', 400, 'Invalid cloud request.')
   const r = raw as Record<string, unknown>
   if (r.accountId !== account) throw new CloudError('account_changed', 409, 'The signed-in account changed. Refresh cloud status.')
-  if (typeof r.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(r.requestId) || !Number.isSafeInteger(r.expectedRevision) || Number(r.expectedRevision) < 0 || Number(r.expectedRevision) >= Number.MAX_SAFE_INTEGER || Object.keys(r).some(k => !['accountId', 'requestId', 'expectedRevision', 'snapshot'].includes(k))) throw new CloudError('input', 400, 'Invalid cloud operation.')
+  if (typeof r.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(r.requestId) || !Number.isSafeInteger(r.expectedRevision) || Number(r.expectedRevision) < 0 || Number(r.expectedRevision) >= Number.MAX_SAFE_INTEGER || Object.keys(r).some(k => !['accountId', 'requestId', 'expectedRevision', 'snapshot', 'reportedAt'].includes(k))) throw new CloudError('input', 400, 'Invalid cloud operation.')
+  checkReportedAt(r.reportedAt, now)
   return { accountId: account, requestId: r.requestId, expectedRevision: Number(r.expectedRevision), snapshot: r.snapshot }
 }
 function replay(row: Profile, input: CloudOperation, kind: 'save' | 'load', digest: string) {
@@ -50,7 +52,7 @@ function allowed(row: Profile, input: CloudOperation, env: CloudEnv, now: number
   if (row.discord_id !== env.OWNER_DISCORD_ID && row.next_allowed_at > now) throw new CloudError('cooldown', 429, 'Cloud Save and Cloud Load share a one-hour cooldown.', row.next_allowed_at)
 }
 export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDependencies, account: string, kind: 'save' | 'load') {
-  const input = operation(await readJson(request, CLOUD_MAX_BYTES + 4096), account)
+  const input = operation(await readJson(request, CLOUD_MAX_BYTES + 4096), account, deps.now())
   const normalized = kind === 'save' ? snapshot(input.snapshot, false) : null
   const digest = normalized ? await hash(normalized.payload) : ''
   let row = await profile(env, account)

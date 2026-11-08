@@ -72,11 +72,11 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
     expect(slotCapacity(mult.slots.at(-2)!)).toBe(1)
     expect(freshState().slots[0].baseValue).toBe('1')
   })
-  it('makes rotation resource slots usable and prices floored-zero levels explicitly Free',()=>{
+  it('makes rotation resource slots usable and charges at least one pie for small-base levels',()=>{
     let s=settleAndClaim(acceptSlotcha(unlocked(),0,samples([.5,0,0,0])),16000)
     const slot=s.slots.at(-1)!
-    expect(slotCost(1,slot)).toEqual({free:true})
-    expect(slotLevelQuote(s,slot,'max')).toMatchObject({count:2,to:3,free:true,costs:{}})
+    expect(slotCost(1,slot)).toEqual({pies:'1'});s.pies=s.lifetimePies='2'
+    expect(slotLevelQuote(s,slot,'max')).toMatchObject({count:2,to:3,costs:{pies:'2'}})
     s=transact(s,{type:'upgrade-slot',slotId:slot.id,mode:'max'})
     expect(s.slots.at(-1)?.level).toBe(3);expect(s.pies).toBe('0')
     s.upgrades[UPGRADE.anotherOne]=1
@@ -124,7 +124,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
       (w:typeof wire)=>{w.slotcha.pending!.purity.e[0][1]=-1},
       (w:typeof wire)=>{w.slotcha.settled=1},
     ]){const bad=structuredClone(wire);mutate(bad);expect(()=>decodeSave(bad)).toThrow()}
-    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:5})
+    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:6})
     expect(()=>decodeSave(newer)).toThrow(/newer/)
     Object.assign(newer,{upgrades:{future:1}});expect(()=>decodeSave(newer)).toThrow(/newer/)
     for (const old of [v9.fresh]) expect(()=>decodeSave({...old,encoding:2})).toThrow(/newer/)
@@ -207,7 +207,7 @@ describe('preserving Slotcha checkpoint boundary',()=>{
   it('protects an unknown newer Slotcha backup without overwriting either checkpoint',async()=>{
     const factory=new IDBFactory(),repo=new SaveRepository(factory,'slotcha-checkpoints');await repo.open()
     const current=encodeSave(unlocked()),backup=encodeSave(acceptSlotcha(unlocked(),0,()=>0))
-    Object.assign(backup.slotcha.pending!,{v:5})
+    Object.assign(backup.slotcha.pending!,{v:6})
     await dbRecord(factory,'current',current);await dbRecord(factory,'backup',backup)
     try {
       expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'})

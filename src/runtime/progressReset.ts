@@ -1,5 +1,5 @@
 import { prepareProgressReset, readResetIntent, finishProgressReset, abandonRejectedReset } from '../persistence/progressReset'
-import { commitProgressReset } from '../services/progressResetApi'
+import { commitProgressReset, acknowledgeProgressReset } from '../services/progressResetApi'
 import type { ResetInput, ResetReceipt } from '../services/progressResetApi'
 import { CloudRequestError } from '../services/cloudApi'
 import { RevisionConflict, SaveProblem } from '../persistence/errors'
@@ -11,6 +11,7 @@ export async function resumeProgressReset(factory: IDBFactory, commit: Commit = 
   try {
     const receipt = await commit(pending.input, new AbortController().signal)
     await finishProgressReset(factory, pending, now(), name)
+    if(commit===commitProgressReset){try{await acknowledgeProgressReset(pending.input,new AbortController().signal)}catch{/* Retain receipt if acknowledgement is unavailable. */}}
     return receipt
   } catch (error) {
     // These replies prove that no server reset committed. Unknown/network/authentication

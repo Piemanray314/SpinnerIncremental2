@@ -1,9 +1,11 @@
+import {leaderboardMetric} from './metrics'
 import { LEADERBOARD_CURRENCIES, LEADERBOARD_LIMIT, LEADERBOARD_REFRESH_MS } from '../../src/services/leaderboardTypes'
 import type { LeaderboardCurrency, LeaderboardSnapshot, LeaderboardTotals } from '../../src/services/leaderboardTypes'
 import { decodeLeaderboard, decodeLeaderboardTotals, encodeLeaderboard } from '../../src/services/leaderboardCodec'
 import type { StoredLeaderboardSnapshot } from '../../src/services/leaderboardCodec'
 import { encodeAmount } from '../../src/persistence/amountCodec'
 import { profile } from './auth'
+import { checkReportedAt } from './timestamps'
 import { CloudError, json, readJson } from './http'
 import type { CloudDatabase, CloudEnv } from './types'
 interface Row {playerId:number;name:string;avatarUrl:string;mantissa:string;exponent:number}
@@ -14,7 +16,7 @@ export const invalidateLeaderboards=(db:CloudDatabase)=>cache.delete(db)
 export async function leaderboardSnapshot(env:CloudEnv,now:number):Promise<StoredLeaderboardSnapshot> {
   const db=env.SPINNER_DB!,hit=cache.get(db)
   const generation=(await db.prepare('SELECT generation FROM leaderboard_cache_epoch WHERE id=1').first<{generation:number}>())!.generation
-  if(hit&&hit.generation===generation&&now>=hit.snapshot.generatedAt&&now<hit.until)return hit.snapshot
+  if(hit&&hit.generation===generation&&now>=hit.snapshot.generatedAt&&now<hit.until){leaderboardMetric(env,true,0);return hit.snapshot}
   const boards=Object.fromEntries(await Promise.all(LEADERBOARD_CURRENCIES.map(async currency=>{
     // Currency is from the closed registry, never interpolated request input.
     const m=currency+'_m',e=currency+'_e'
@@ -22,6 +24,7 @@ export async function leaderboardSnapshot(env:CloudEnv,now:number):Promise<Store
     return [currency,rows.results.map(row=>({playerId:row.playerId,name:row.name,avatarUrl:row.avatarUrl,total:[row.mantissa,row.exponent]}))]
   })))
   const snapshot=encodeLeaderboard(decodeLeaderboard({version:1,generatedAt:now,boards}))
+  leaderboardMetric(env,false,Object.values(snapshot.boards).reduce((count,rows)=>count+rows.length,0))
   cache.set(db,{generation,until:now+LEADERBOARD_REFRESH_MS,snapshot})
   return snapshot
 }
@@ -30,7 +33,8 @@ export async function submitLeaderboard(request:Request,env:CloudEnv,account:str
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new CloudError('input',400,'Invalid leaderboard report.')
   const input=raw as Record<string,unknown>
   if(input.accountId!==account)throw new CloudError('account_changed',409,'The signed-in account changed. Refresh account status.')
-  if(input.version!==1||Object.keys(input).some(k=>!['version','accountId','totals','progressEpoch'].includes(k)))throw new CloudError('input',422,'This leaderboard report is not supported.')
+  if(input.version!==1||Object.keys(input).some(k=>!['version','accountId','totals','progressEpoch','reportedAt'].includes(k)))throw new CloudError('input',422,'This leaderboard report is not supported.')
+  checkReportedAt(input.reportedAt,now)
   const epoch=input.progressEpoch??0
   if(!Number.isSafeInteger(epoch)||Number(epoch)<0)throw new CloudError('input',422,'Invalid progress generation.')
   let totals:LeaderboardTotals

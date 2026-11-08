@@ -17,7 +17,7 @@ export function fullBuild() {
   // Explicit paid-Level-1 fixture keeps the independent 40/28-pie examples.
   // Three 300-rotation levels were purchased from 900 earned rotations.
   state.lifetimeRotations = '900'
-  for (const wheel of state.wheels) { wheel.level = 1; wheel.lastUpgradeCost = '300' }
+  for (const wheel of state.wheels) { wheel.priceRevision='wheel-5'; wheel.level = 1; wheel.lastUpgradeCost = '300' }
   state.nextSlot = 8
   return state
 }
