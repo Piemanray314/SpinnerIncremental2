@@ -2,6 +2,12 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
 
+## Continuous resize / list alignment fix
+
+Removed the abrupt1280px/orientation scale switch and legacy desktop list-value/font overrides. Above720px, savedScale×max(0.8,width/1600) gives continuous desktop sizing and20% larger controls at normal desktop widths; both sidebars remain18%. Current saved preferences are preserved. List names/effect text are slightly larger, values occupy the upper-right, and square previews track row content height with a34%-width guard for unusually tall/narrow rows. Grid remains unchanged and phone values retain readable stacking. No gameplay, save, dependency or database changes.
+
+Verification:25 relevant GUI-scale, preview lifecycle, mobile-row and slot-mark tests, strict app/test TypeScript, targeted ESLint and production build pass. Disposable signed-out Chromium checks reproduce1918×946, inspect1250/1280/1400±1px widths (continuous scale/fonts, right-side values), verify square/full-height normal and wrapped rows, List/Grid cleanup, wheel previews, Build, keyboard selection, reload,390×844 phone readability and1280px orientation changes. Play fits1280×630 without scrolling. No horizontal overflow or browser warnings/errors; no real account/save modified. Native mobile/other engines were not tested. Staging publication recorded below after deployment; existing bundle-size advisory remains.
+
 ## Width-based desktop layout / thumbnail follow-up
 
 Desktop landscape viewports at least1280px wide now scale all controls from horizontal width relative to1920px, adjusted by the existing saved GUI Scale preference. Both sidebars stay18% of the viewport; compact/portrait/phone layout is preserved. Height still constrains wheel artwork, and short desktop support captions use the surrounding column to prevent wrapping from creating a Play scrollbar. Thumbnail T/Q/P shrinks18→11px, and the inner slot/wheel artwork grows×1.15 without changing icon layout/hit boxes. No gameplay, saved preference range, schema, dependency or account change.

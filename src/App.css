@@ -561,13 +561,16 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .item-grid .item-row { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; height: 84px; width: 100%; padding: 5px; margin: 0; }
 .item-grid .empty-list { grid-column: 1 / -1; }
 
-/* Desktop size follows window width; the saved preference adjusts the 1920px baseline. */
-@media (min-width: 1280px) and (orientation: landscape) {
+/* Continuous desktop scaling: no 1280px or orientation switch to native zoom. */
+@media (min-width: 721px) {
   .game-layout {
-    --gui-scale: calc(var(--preferred-gui-scale, .85) * (100vw / 1920px));
+    --gui-scale: calc(var(--preferred-gui-scale, .85) * max(.8, 100vw / 1600px));
     zoom: var(--gui-scale);
     grid-template-columns: 18% minmax(0, 1fr) 18%;
   }
+  nav button {font-size:22px;padding:9px 12px;gap:12px;overflow-wrap:anywhere;}
+  .stat-line {font-size:24px;gap:12px;}
+  .stat-line strong {font-size:27px;}
   /* Short windows shrink wheel artwork without forcing every caption onto several lines. */
   .play-wheels .support-row {--support-caption-width:260px;}
   .play-wheels .support-wheel figcaption {width:max-content;max-width:var(--support-caption-width);position:relative;left:50%;transform:translateX(-50%);overflow-wrap:anywhere;}
@@ -588,7 +591,7 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .gui-scale-setting small {display:block;margin-top:6px;}
 
 /* Keep Play supports beside the main wheel when a large chosen scale leaves a narrow desktop play area. */
-@media (min-width:1280px) and (orientation:landscape) {
+@media (min-width:721px) {
   @container play (max-width:649px) {
     .play-screen:not(.solo-play) .play-wheels {grid-template-columns:minmax(0,1fr) auto;gap:16px;}
     .play-screen:not(.solo-play) .play-wheels > .main-wheel {width:100%;}
@@ -601,3 +604,28 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
 .slot-type-mark, .wheel-slot-mark {fill:var(--slot-ink,#344035);font-weight:800;pointer-events:none;}
 .slot-type-mark {font-size:24px;}
 .wheel-slot-mark {font-size:15px;}
+
+/* List geometry is shared across viewport breakpoints; Grid keeps its fixed icon cells. */
+.item-list:not(.item-grid) .item-row {
+  display:grid;grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr);
+  grid-template-rows:1fr auto;gap:4px 10px;padding:6px;min-height:112px;
+}
+.item-list:not(.item-grid) .slot-row {grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr) auto;}
+.item-list:not(.item-grid) .item-thumbnail {
+  position:absolute;left:6px;top:6px;width:var(--row-preview-size,92px);height:var(--row-preview-size,92px);
+}
+.item-list:not(.item-grid) .item-summary {grid-column:2;grid-row:1;align-self:start;justify-content:flex-start;}
+.item-list:not(.item-grid) .item-summary strong {font-size:25px;}
+.item-list:not(.item-grid) .item-meta {font-size:15px;}
+.item-list:not(.item-grid) .item-value {grid-column:3;grid-row:1;align-self:start;align-items:flex-end;justify-content:flex-start;padding:0;text-align:right;min-width:0;max-width:160px;overflow-wrap:anywhere;}
+.item-list:not(.item-grid) .item-value b {font-size:22px;}
+.item-list:not(.item-grid) .item-value small {font-size:15px;white-space:normal;}
+.item-list:not(.item-grid) .item-bottom {grid-column:2 / -1;grid-row:2;}
+@media (max-width:720px) {
+  .item-list:not(.item-grid) .slot-row {grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr);grid-template-rows:auto auto auto;}
+  .item-list:not(.item-grid) .slot-row .item-value {grid-column:2;grid-row:2;align-items:flex-start;text-align:left;max-width:none;}
+  .item-list:not(.item-grid) .slot-row .item-bottom {grid-row:3;}
+  .item-list:not(.item-grid) .item-summary strong {font-size:21px;}
+  .item-list:not(.item-grid) .item-value b {font-size:17px;}
+  .item-list:not(.item-grid) .item-value small {font-size:13px;}
+}
