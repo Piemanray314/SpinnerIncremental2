@@ -1,3 +1,4 @@
+import {sourceRecords} from './fixtures/sourceRecords'
 import {acceptFormat11} from './fixtures/format11'
 import {describe,it,expect} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -15,9 +16,9 @@ describe('confirmed GUI scale preference',()=>{
   expect(validGuiScale(value)).toBe(false);const s=freshState();expect(()=>transact(s,{type:'gui-scale',percent:value as number})).toThrow('GUI scale');const wire=encodeSave(s);Object.assign(wire,{guiScale:value});expect(()=>decodeSave(wire)).toThrow()
  })
  it('preserves a schema17 accepted spin and defaults only its new preference',()=>{
-  const s=acceptFormat11(freshState(),1000,()=>.3),wire={...encodeSave(s),version:17};delete(wire as {guiScale?:number}).guiScale
-  const loaded=decodeSave(wire);expect(loaded.guiScale).toBe(85);expect(loaded.revision).toBe(s.revision+2);expect(loaded.pending).toEqual(s.pending);expect({...loaded,revision:s.revision}).toEqual(s)
-  expect(()=>decodeSave({...wire,version:20})).toThrow('newer')
+  const s=acceptFormat11(freshState(),1000,()=>.3),wire={...sourceRecords(encodeSave(s)),version:17};delete(wire as {guiScale?:number}).guiScale
+  const loaded=decodeSave(wire);expect(loaded.guiScale).toBe(85);expect(loaded.revision).toBe(s.revision+3);expect(loaded.pending).toEqual(s.pending);expect({...loaded,revision:s.revision}).toEqual({...s,wheels:s.wheels.map(w=>({...w,priceRevision:'wheel-5'}))})
+  expect(()=>decodeSave({...wire,version:21})).toThrow('newer')
  })
  it('shows a bounded slider and a separate disabled-until-changed Confirm button',()=>{
   const html=renderToStaticMarkup(<GuiScaleSettings value={85} disabled={false} confirm={()=>{}} />)
