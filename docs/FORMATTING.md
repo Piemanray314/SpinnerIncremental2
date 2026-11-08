@@ -41,3 +41,6 @@ Scraps uses shared currency metadata (singular scrap, plural scraps, display ord
 
 
 Current wheelLabelOptions applies consistently to Build/Play sectors, Play earnings and result/critical popup values: absolute value >99 uses zero decimal places, >9 uses one, otherwise three significant figures. Exact SVG titles/tooltips remain unrounded. Inventory effect/cost/balance presentation and left-breakdown final totals retain their separate approved formatting. The selected notation still applies to huge values; rounding is never written back to the economy.
+
+
+GUI scale is an independent native integer preference, owned by content/guiScale.ts and confirmed through Settings (default 85%,50..125 in 5-point steps). It applies only to landscape viewports≥1280×720; compact/portrait layout and numeric formatter options stay unchanged. Use browser 100% when reviewing. No formatted text drives economics or serialization. New Play12 log nodes render explicitly as log-base(argument), preserving actual tree/source/currency semantics; compact and expanded views traverse the same compressed payout AST rather than reconstructing support order.

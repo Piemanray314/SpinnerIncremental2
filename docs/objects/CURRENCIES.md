@@ -1,6 +1,6 @@
 # Currency Contract
 
-Current state schema 17 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
+Current state schema 18 / encoding 1 / rules-2. Decimal arithmetic and canonical Amount encoding are unchanged. FORMULAS.md owns all reward, price, funding and disposal equations; FORMATTING.md owns presentation.
 
 | Stable ID | Singular / plural | Display order | Current / lifetime state fields | Cost/refund wire code |
 | --- | --- | --- | --- | --- |
@@ -33,3 +33,6 @@ Scraps now funds Slotcha rerolls: 1/2/4/8/... per successive attempt on one uncl
 
 
 Schema17 preserves all economic fields and pending payouts. Slot disposal warnings count categories across inventory/mounted slots; wheel warnings compare remaining ownership with all unlocked positions. Neither warning nor cancel grants income. Count-bound Yes is revalidated atomically. Resource wheel production in new Play11 compounds pies by2^L and non-pies by1.5^L; physical rotations, Support1.4^L and flat combo rotations are unchanged. Accepted formats5..10 retain prior factors. See FORMULAS.md.
+
+
+Play12 nerfs only non-pie slot-generated spin resources, currently rotations. Each additive source is its intrinsic/flat value times the additive Resource-wheel true factor, times1+log10(the product of all other applicable factors). Supports retain order and explicit currency targeting. Pies, physical rotations and flat capped Combo Rotations retain prior rules; disposal/reroll/refund accounting is unchanged. Accepted formats5..11 remain frozen. Native guiScale preferences do not enter currency math.

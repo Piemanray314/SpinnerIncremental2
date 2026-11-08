@@ -1,6 +1,6 @@
 # Wheel Object Contract
 
-Current state schema: 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 18 / encoding 1 / rules-2 / new calculation format 12 (retained formats 5/6/7/8/9/10/11 supported) / development-4. Update this document whenever wheel parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable WheelDefinition
 
@@ -48,7 +48,7 @@ A wheel has no duplicated mutable usedCapacity, active flag, support-order index
 - Replacement exchanges compatible active wheels or activates the selected stored wheel in the loaded active position. Active-to-active swaps check both roles.
 - Used capacity sums mounted slot costs. Replacing a slot reclaims outgoing cost before checking incoming cost. Max Slots and Max Capacity are checked independently.
 - Every active wheel spins and consumes its critical sample. Empty landings contribute physical travel but cannot be critical.
-- Level scaling is 2^level for pies and 1.5^level for non-pies on Resource wheels, 1.4^level for Support wheels (including multiplication magnitude); fresh Level 0 means ×1 and 0% individual critical chance. Each wheel level also adds one critical percentage point. Future modifier scaling requires an explicit decision; default no change.
+- Level scaling is 2^level for pies and1+0.5×level as the true non-pie factor on Resource wheels, with raw1.4^level for Support wheels (inside the non-pie other-factor product) (including multiplication magnitude); fresh Level 0 means ×1 and 0% individual critical chance. Each wheel level also adds one critical percentage point. Future modifier scaling requires an explicit decision; default no change.
 
 ## Presentation and History
 
@@ -111,3 +111,9 @@ Wheel scrapping unlocks permanently when four owned wheels are reached; GameStat
 Lists support Capacity (effective max capacity) and Recent (owned acquisition array order, newest first on selection) sorts plus icon-only List/Grid toggles. Their independent Inventory/Build preferences persist for the UI session. Switching the loaded Build wheel selects Resource/Support filtering for its slot list while preserving other filters/view; manual type overrides persist until the next wheel switch. Grid retains identity/selection/notifications/accessibility. Owned arrays/loadout are never reordered by presentation sorts.
 
 New Play11 uses the updated currency-specific growth; accepted formats5..10 keep their original effects. Inventory previews and Build labels show both pie/non-pie factors for a Resource wheel. See FORMULAS.md and SAVE_COMPATIBILITY.md.
+
+
+Collection thumbnails now retain larger 18px quality/purity labels in both List/Grid; slots also retain tier, wheels have none. Desktop GUI scale defaults to0.85 (confirmed saved 50..125% preference) only at landscape CSS viewports≥1280×720; compact/portrait layouts retain native sizing. This is presentation only; no object field, reward or serialization change. See FORMULAS.md.
+
+
+Play12 non-pie Resource-wheel true scaling is1+0.5×level, replacing compounded growth for future spins. Applicable other upgrade, Support-wheel, later multiplication-slot, critical and combo factors combine inside1+log10(M) once per additive source; source order/targeting stays meaningful. Intrinsic slot values/capacity/prices and pie arithmetic are unchanged. Displayed source values/previews and payout explanations share the semantic calculation helpers; pending5..11 keeps its own accepted interpretation. See FORMULAS.md.

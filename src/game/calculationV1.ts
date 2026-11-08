@@ -18,6 +18,7 @@ export function operation(op: Exclude<Trace['op'], 'value'>, children: [Trace, T
     case 'add': value = plus(left.value, right.value); break
     case 'multiply': value = times(left.value, right.value); break
     case 'power': value = amount(decimal(left.value).pow(right.value)); break
+    case 'log': value = amount(decimal(left.value).log(decimal(right.value))); break
     case 'divide': value = amount(decimal(left.value).div(right.value)); break
     default: return assertNever(op, 'Trace operation')
   }

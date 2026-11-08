@@ -413,3 +413,10 @@ Owner-confirmed Settings reset: show the exact irreversible warning below Local 
 Inventory/Build support selectable icon-only Grid and List, Capacity and Recent sorts. Build defaults slot type to its loaded Resource/Support wheel, preserving manual override until a wheel switch and keeping other session filters. Starter/grant slots are scrappable after Slotcha, except the last owned Resource slot. Warn at≤4 owned slots of the target category; Support/future Modifier can reach zero. Equipped slots remain ineligible. Wheel scrapping permanently unlocks after four owned wheels; inactive starters/grants are eligible, active wheels are not. Warn if remaining wheels are fewer than all unlocked main+support positions.
 
 Non-support Resource wheels compound pies ×2 per level and non-pies ×1.5 per level (+50%). Support wheels retain ×1.4. Preserve prior progress and accepted outcomes; no price/refund/reset change. FORMULAS.md owns equations; schema17/Play11 provides the preserving transition.
+
+
+### Confirmed non-pie compression and adjustable desktop GUI
+
+Non-pie spin resources use(base+flat)×true×(1+log10(other factors)). Resource-wheel true scaling is additive1+0.5×level. Other applicable upgrade/support/critical/combo factors combine once per additive contribution; support order stays meaningful. Physical rotations and flat capped Combo Rotations stay outside this nerf; pies retain their rewards. Preserve existing progress and accepted outcomes.
+
+Desktop GUI defaults to85% at landscape CSS viewports≥1280×720, with a Settings slider and right-hand Confirm button. Confirmed 50..125% values save; drafts do not change layout. Compact/portrait/phone layouts retain native scaling. The existing larger T/Q/P labels remain in List/Grid. New glossary section Non-Pie Resource Multipliers unlocks with Slotcha, with TBA for owner-written copy.

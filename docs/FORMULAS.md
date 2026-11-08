@@ -1,6 +1,6 @@
 # Master Formula Reference
 
-Current rules: November 7, 2026 / state schema 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4.
+Current rules: November 7, 2026 / state schema 18 / encoding 1 / rules-2 / new calculation format 12 (retained formats 5/6/7/8/9/10/11 supported) / development-4.
 
 **Maintenance contract:** update this file whenever any formula is added, changed, or removed. This is the numeric reference; GAME_DESIGN.md owns intent and approval, and object documents own parameter contracts. Source links identify the implementations. Values marked provisional are authorized development tuning, not release balance.
 
@@ -15,7 +15,7 @@ Current rules: November 7, 2026 / state schema 17 / encoding 1 / rules-2 / new c
 
 ## Individual Slot Effects and Capacity
 
-Current formats 10/11 use corrected multiplier growth to q×b/100; resource and addition formulas remain unchanged. Accepted formats 7/8/9 retain the original q×b/5 multiplier formula. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
+Current formats 10..12 use corrected multiplier growth to q×b/100; resource and addition formulas remain unchanged. Accepted formats 7/8/9 retain the original q×b/5 multiplier formula. The owner approved replacing the old resource +1/level and support +10%/level rules with these intrinsic values. Use x = cumulative slot level (starting at 1):
 
 | Intrinsic value | Formula |
 | --- | --- |
@@ -23,7 +23,7 @@ Current formats 10/11 use corrected multiplier growth to q×b/100; resource and 
 | Addition V_a(x) | b + q×b/5 × floor(q^(q/8) × x × ((x + 99)/100)^(1.2 + q/20)) |
 | Multiplication V_m(x) | b + q×b/100 × floor(q^(q/8) × x × ((x + 299)/300)^(2 + q/20)) |
 
-Resource effect = (V_r + applicable Tasty Pies flat) × Scrumptious Pies × Economic Boom × wheel scaling. Support effect = (V_a or V_m) × wheel scaling. Keep these separate trace terms; the intrinsic leaf has semantic ID slot.intrinsic. No modifier gameplay is added.
+Pie resource effect = (V_r + applicable Tasty Pies flat) × Scrumptious Pies × Economic Boom × wheel scaling. Pie-targeted support effect = (V_a or V_m) × wheel scaling. Non-pie production uses the compression rule below. Keep these separate trace terms; the intrinsic leaf has semantic ID slot.intrinsic. No modifier gameplay is added.
 
 | Separate term | Formula / scope |
 | --- | --- |
@@ -31,7 +31,7 @@ Resource effect = (V_r + applicable Tasty Pies flat) × Scrumptious Pies × Econ
 | Scrumptious Pies | 2^U(Scrumptious Pies), pie resource slots only |
 | Economic Boom | 1 + 0.2 × U(Economic Boom), resource slots only |
 | Resource wheel scaling, pies | 2^Lw |
-| Resource wheel scaling, non-pies | 1.5^Lw (+50% compounded per level) |
+| Resource wheel true scaling, non-pies | 1 + 0.5×Lw (+50% additive per level, outside logarithmic compression) |
 | Support wheel scaling | 1.4^Lw, including multiplier magnitude |
 | Unspecified modifier level scaling | 1 in isolated previews; playable modifier handlers require owner rules |
 
@@ -55,13 +55,13 @@ Sources: [itemMath.ts](../src/game/itemMath.ts), [current calculationV4.ts](../s
 
 1. Start each resource total at 0.
 2. Main resource landing adds its evaluated slot effect.
-3. Resolve active supports in displayed order. Addition: total = total + effect. Multiplication: total = total × effect. Empty landings perform no slot operation.
-4. Apply combined critical scaling, then combined active-wheel combo scaling to slot-generated resource totals.
+3. Resolve pie-targeted supports in displayed order: addition adds and multiplication multiplies the running pie total. For non-pies, keep additive sources separate and attach a multiplier only to the sources already introduced (see current compression below). Empty landings perform no slot operation.
+4. Apply combined critical/combo scaling to pies normally; include those factors inside each non-pie source’s combined other multiplier.
 5. Add physical travel rotations separately.
 
 A support targeting “main” uses the main landed resource's currency, falling back to the main frame's default currency for an empty landing.
 
-For each active wheel with an occupied landing (formats 9/10; retained 5..8 keep their original rules):
+For each active wheel with an occupied landing (formats 9..12; retained 5..8 keep their original rules):
 
 - Critical Chance C = Lw + U(Lucky Wheels), measured in percentage points. Base chance before these terms is 0%.
 - Critical magnitude M = 2 × 1.1^U(Power Wheels).
@@ -72,7 +72,7 @@ For each active wheel with an occupied landing (formats 9/10; retained 5..8 keep
 - Global critical scaling G = product of all active wheel critical scalings.
 
 Final pies = ordered pie total × (G × combinedComboFactor).
-Final rotations = (actual travel degrees / 360 + ordered slot-generated rotation total × (G × combinedComboFactor)) + Combo Rotations.
+Final rotations = (actual travel degrees / 360 + sum of compressed non-pie contributions) + Combo Rotations.
 Combo Rotations = 0 before its unlock, otherwise sum(min(actual per-wheel combo count,10+U(Combo Congo))) over all active wheels. This flat rotation reward is outside every multiplier; empty/reset streaks contribute 0.
 
 Supports do not scale physical rotations. Different additive and multiplicative support orders are intentionally not interchangeable.
@@ -329,3 +329,18 @@ Wheel scrap eligibility = saved wheelScrapUnlocked OR ownedWheels≥4. On reachi
 Play 11: a Resource wheel at level L gives pies 2^L and non-pies 1.5^L. Support remains 1.4^L for all eligible effects. Undefined Modifier scaling remains neutral, with no invented gameplay. Individual/global flat and multiplier terms retain their order, followed by supports, criticals/combos, physical rotations and flat combo rotations as already documented. Physical travel never receives production scaling. Accepted formats 7..10 keep 2^L for Resource wheels. Examples at L=2: base-2 rotation resource =4.5, plus 1125°/360 physical rotations =7.625 without criticals; the retained format-10 total is 11.125. A base-3 pie with Tasty 2, Scrumptious 1, Economic 1 gives (3+2)×2×1.2×4=48.
 
 Sources: game/scrapping.ts, calculationV4.ts, trace.ts, engine.ts; UI SlotList/WheelList/itemFilters and WheelProduction. Capacity sort uses slotCapacity or wheelCapacity; Recent uses owned-array acquisition order (newest first initially), never lexical IDs or current loadout. These presentation sorts do not alter state order or reward order.
+
+
+## Desktop presentation scale
+
+At CSS viewport width≥1280px, height≥720px and landscape orientation, GUI scale S=saved guiScale/100, default 0.85. Otherwise S=1, preserving compact/portrait/phone layouts. The slider allows integer 50..125 percent in 5-point steps; draft changes do not apply until Confirm. A compact desktop Play fit preserves support visibility at the upper scale. The zoomed game grid fills available width; logical height=100dvh/S and Play height constraints use the compensated height. Browser zoom remains independent; review at browser 100%. T/Q/P thumbnail labels remain18px before scaling in List/Grid; wheels omit tier. No geometry/timing/economic change comes from presentation. Sources: content/guiScale.ts, ui/GuiScaleSettings.tsx, App.tsx/App.css.
+
+## Current non-pie spin compression (owner-confirmed, Play12)
+
+For each non-pie additive contribution i, compute E_i=(B_i+F_i)×T_i×(1+log10(M_i)). B_i is the intrinsic base/level/quality value, F_i any applicable type flat (currently0 for non-pies), and T_i=1+0.5×L for a Resource-wheel contribution, otherwise1. Only T_i stays outside compression. M_i is one combined product: applicable resource upgrade factors, Support-wheel scaling, every later targeting multiplication-slot magnitude (including that slot’s Support-wheel scaling), and all active occupied-wheel critical/combo factors. Take log10 of the product once. M=1/10/100/1000 yields1/2/3/4. No native-number conversion; 10^1000 yields1001. Current factors are≥1; sub-one/nonfinite products explicitly fail until a future weakening effect has approved rules. Do not silently clamp negative logarithmic results.
+
+Process additions in order, retaining a distinct source. Later multiplication supports attach to all preceding contributions of that currency and never to a later addition. Addition-slot intrinsic magnitude stays a flat source; its Support-wheel factor belongs inside M. Sum the resulting source credits in order. Pies retain their existing ordered arithmetic. Travel rotations and capped flat Combo Rotations are appended unchanged and never compressed. Scraps is not spin income. This policy covers non-pie spin resources; adding a new currency still requires its catalog/serializer/accounting support.
+
+Independent examples: base2, Resource-wheel Level2 gives T=2; a later ×25 support and two ×2 criticals give M=100, so credit=2×2×3=12. With six physical rotations the total is18. Base10 at T=2, then +5 then ×100 gives(10×2+5)×3=75; reversing supports gives10×2×3+5=65, because the later flat source does not inherit ×100. Without this nerf those orders would pay2500/2005. GUI scale and display rounding never affect these values.
+
+Slot previews use the same intrinsic/true/local-other terms; actual spin traces attach subsequent supports/global factors before compression. Log AST nodes explicitly record argument and base10, units and stable source IDs. Source: game/calculationV5.ts, resourceRewards.ts, logarithmicMultiplier.ts, terms.ts; retained calculations V1..V4 and formats5..11 stay frozen.

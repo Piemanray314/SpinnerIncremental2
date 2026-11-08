@@ -1,3 +1,5 @@
+import {GUI_SCALE} from './content/guiScale'
+import type {CSSProperties} from 'react'
 import { UiSessionContext, useUiState, createUiSession } from './ui/uiSession'
 import { wheelLabelOptions } from './presentation/numbers'
 import { EmptyWheel } from './ui/EmptyWheel'
@@ -95,7 +97,7 @@ function GameScreen() {
     else if(unseen.length)void action({type:'seen-guide',targets:unseen})
   }
   const openItem = (kind: 'slot' | 'wheel', id: string) => { setInventoryMemory(previous=>({...previous,kind,...(kind==='slot'?{slotId:id,slotRequest:previous.slotRequest+1}:{wheelId:id,wheelRequest:previous.wheelRequest+1})})); navigate('Inventory',`Inventory:${kind}`) }
-  return <div className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
+  return <div style={{'--preferred-gui-scale':(state?.guiScale??GUI_SCALE.default)/100} as CSSProperties} className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
     onPointerMoveCapture={e => { if (Math.hypot(e.clientX - pointer.current.x, e.clientY - pointer.current.y) > 8) pointer.current.moved = true }}
     onPointerCancelCapture={() => { pointer.current.moved = true }}

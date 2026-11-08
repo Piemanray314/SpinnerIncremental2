@@ -1,6 +1,6 @@
 # Wheel Combo Contract
 
-Current state schema 15 / encoding 1 / new spin interpretation 10 (retained 8/9 frozen). FORMULAS.md owns the arithmetic; SAVE_COMPATIBILITY.md owns transitions. This is local Play gameplay, separate from Slotcha acquisition selectors.
+Current state schema 18 / encoding 1 / new spin interpretation 12 (retained5..11 frozen). FORMULAS.md owns the arithmetic; SAVE_COMPATIBILITY.md owns transitions. This is local Play gameplay, separate from Slotcha acquisition selectors.
 
 | Parameter | Contract |
 | --- | --- |
@@ -26,3 +26,6 @@ Popup shows [N Combo!] for positive accepted counts, without truncating the disp
 Current format 9 uses F=1 at zero combo; otherwise 1.1+(0.1+0.1×Strongo)×(effectiveCombo−1)^(1+0.01×Scaling), with the first 1.1 outside growth. Format 8 retains its original coefficient×count^exponent through game/combosV1.ts; current code is game/combos.ts. Never reinterpret accepted totals under the new formula.
 
 Combo Rotations (000004, Slots, one time, 1000 rotations, requires Combo Gamer!) freezes a separate boolean Spin.comboRotations. The current wire stores it as spin z; format 9 requires this field, formats ≤8 omit it. When enabled, sum each active wheel's capped positive combo count and append it as flat rotations after travel and all resource/global factors. Empty landings reset count to zero. Current counts still grow beyond the cap; only the paid flat reward and multiplier use the effective cap. Settlement credits balance and lifetime rotations once with the ordinary reward. Upgrade purchases during animation affect future accepted spins only. The resource/rotation explanations traverse this same AST with stable combo.rotations terms and source wheel IDs.
+
+
+In Play12, the combined critical/combo factor remains multiplicative for pies but enters the combined other-factor product inside each non-pie source’s logarithm. It is not compressed separately per wheel. Capped flat Combo Rotations remain outside every factor/logarithm. Count, cap, history/reset and frozen input parameters are unchanged; accepted earlier formats retain their payouts.

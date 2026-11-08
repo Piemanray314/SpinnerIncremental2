@@ -1,6 +1,6 @@
 # Global Upgrade Contract
 
-State schema 15 / encoding 1 / rules-2 / calculation format 9 (retained formats 5/6/7/8 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
+State schema 18 / encoding 1 / rules-2 / calculation format12 (retained5..11 supported). Maintain this contract whenever upgrade parameters, purchasing, reset eligibility, or serialization change. [FORMULAS.md](../FORMULAS.md) owns all prices/effects; [SAVE_COMPATIBILITY.md](../SAVE_COMPATIBILITY.md) owns migration/recovery.
 
 ## Permanent UpgradeId registry
 
@@ -83,3 +83,6 @@ Combo Rotations (000004) is a level-only one-time Slots upgrade with the explici
 Spinning for Slots additionally grants the four introductory slots defined in SLOTCHA.md, atomically with its unchanged 10000-pie purchase. It still requires owner retention policy before any future refund/reset; the new gift must not be silently regranted by resetting its global level. Existing owners receive the gift once via saved giftGranted metadata, without refunds/reset. New glossary sections must use owner-written copy or TBA, with their unlock conditions declared.
 
 The owner-approved pi-confirmed full progress reset is separate from automatic price-change refunds. It replaces gameplay with freshState (including starter items, zero upgrade levels/spending and a fresh guide), rather than refunding purchases or selectively retaining grant unlocks. Identity is retained. See PROGRESS_RESET.md.
+
+
+Play12 keeps every listed price, purchased level, payment/refund record and nominal upgrade contribution unchanged. For non-pie spin income, applicable production/critical/combo factors now combine inside the single per-source logarithmic factor; only additive Resource-wheel level scaling stays outside. Pies keep their prior arithmetic. GUI scale is a saved preference, not a purchasable upgrade. See FORMULAS.md / SAVE_SCHEMA.md.

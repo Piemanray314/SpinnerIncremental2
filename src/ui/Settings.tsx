@@ -1,3 +1,4 @@
+import {GuiScaleSettings} from './GuiScaleSettings'
 import type { Action, GameState } from '../game/types'
 import { NUMBER_FORMATS } from '../content/numberFormats'
 import { ResetProgress } from './ResetProgress'
@@ -9,6 +10,7 @@ export function Settings({ state, disabled, action }: { state: GameState; disabl
     <AccountSettings />
     <article className="item-detail settings-card" aria-label="General Settings">
       <h2>General Settings</h2>
+      <GuiScaleSettings key={state.guiScale} value={state.guiScale} disabled={disabled} confirm={percent=>action({type:'gui-scale',percent})} />
       <label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={disabled} onChange={e => action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label>
       <p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p>
       <label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={disabled} onChange={e => action({ type: 'wheel-results', enabled: e.target.checked })} /> Show Results on Wheels</label>

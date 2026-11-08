@@ -66,3 +66,6 @@ Maintain docs/objects/PROGRESS_RESET.md when changing the explicit pi-confirmed 
 
 
 Schema 16 → 17 preserves progress and accepted rolls, archives the raw checkpoint pair at pre-collection-qol-v17, and persists wheelScrapUnlocked (milestone: four owned wheels, sticky through ordinary disposal). Legacy scrapProtected/z is provenance only; current scarcity/placement checks replace its disposal block. Never scrap the last owned Resource slot. New Play11 uses calculationV4 for pie2^L / non-pie1.5^L Resource-wheel growth; keep accepted formats5..10 frozen. Support remains1.4^L. UI session sorts/views/default Build type filters never reorder canonical owned arrays or enter saves.
+
+
+Schema17→18 preserves progress and accepted Play5..11/Slotcha1..4, archives pre-resource-scaling-v18 and adds guiScale=85 to old saves. GUI scale is a confirmed 50..125% native presentation preference, not an economic amount. New Play12/calculationV5/resourceRewards use additive non-pie Resource-wheel true growth and one log10 compression per ordered additive source; keep V1..V4 frozen. Pies/travel/flat Combo Rotations are unchanged. Reward-term selection includes stable source identity; log traces retain argument/base, currency and units. Deploy frontend/server validators together; no SQL migration/reset is implied.

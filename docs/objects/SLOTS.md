@@ -1,6 +1,6 @@
 # Slot Object Contract
 
-Current state schema: 17 / encoding 1 / rules-2 / new calculation format 11 (retained formats 5/6/7/8/9/10 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
+Current state schema: 18 / encoding 1 / rules-2 / new calculation format 12 (retained formats 5/6/7/8/9/10/11 supported) / development-4. Update this document whenever slot parameters, defaults, derived properties, placement, validation, or persistence change. Math belongs in [FORMULAS.md](../FORMULAS.md).
 
 ## Reusable SlotDefinition
 
@@ -112,3 +112,9 @@ The Slotcha unlock grants four unequipped slots once: Pie b=2.5, Rotation b=1.5,
 Slotcha unlock still gates slot disposal. All unequipped slots, including starter/grant slots, are eligible except the last owned Resource slot. Count every owned slot, mounted or not, across both pie/rotation subtypes. At category counts≤4 warn before disposal; Resource count1 blocks outright. Support/Modifier may reach zero. The Yes/No modal defaults focus to No, Escape cancels, and confirmation binds item identity/current category count; stale confirmations reject without payout. Scrap prices/production/capacity are unchanged. Earlier protection descriptions document historical behavior, superseded by these rules.
 
 Capacity sorts by derived slot cost; Recent uses acquisition array order, newest first when selected. List/Grid shows either existing summaries or only square icons, retaining names/effects as accessible labels, selection and unread badges. Session preferences are independent per screen/category. A newly loaded Build Resource/Support wheel selects that slot type, preserving remaining filters; manual overrides last until switching the loaded wheel. No sorting mutates canonical ownership/order. Resource slots on Resource wheels now receive pies2^L or non-pies1.5^L; Support scaling stays1.4^L. Intrinsic slot math and accepted outcomes are unchanged.
+
+
+Collection thumbnails now retain larger 18px quality/purity labels in both List/Grid; slots also retain tier, wheels have none. Desktop GUI scale defaults to0.85 (confirmed saved 50..125% preference) only at landscape CSS viewports≥1280×720; compact/portrait layouts retain native sizing. This is presentation only; no object field, reward or serialization change. See FORMULAS.md.
+
+
+Play12 non-pie Resource-wheel true scaling is1+0.5×level, replacing compounded growth for future spins. Applicable other upgrade, Support-wheel, later multiplication-slot, critical and combo factors combine inside1+log10(M) once per additive source; source order/targeting stays meaningful. Intrinsic slot values/capacity/prices and pie arithmetic are unchanged. Displayed source values/previews and payout explanations share the semantic calculation helpers; pending5..11 keeps its own accepted interpretation. See FORMULAS.md.

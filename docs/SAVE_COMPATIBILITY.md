@@ -1,6 +1,6 @@
 # Save Compatibility and Price-Change Refunds
 
-Current playable baseline: schema **17**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **11**, new Slotcha interpretation **4**. IndexedDB remains spinner-incremental-local, version 1, store saves.
+Current playable baseline: schema **18**, encoding **1**, rules **rules-2**, content **development-4**, Play interpretation **12**, new Slotcha interpretation **4**. IndexedDB remains spinner-incremental-local, version 1, store saves.
 
 ## Explicit owner-approved guide reset
 
@@ -8,7 +8,7 @@ On November 7, 2026 the owner requested **Reset progress** for the opening-guide
 
 Preserve an existing archive instead of overwriting it. Validation/write failure rolls back all replacements. A current/newer or incompatible backup blocks an old-current reset; a mixed current schema-13/pre-reset backup also blocks automatic replacement. Newer schema, encoding, content family or calculation/acquisition headers stay protected. Missing current with only a recognized discarded backup can be archived/reset as a pair. Reopening schema 13 never resets again. Malformed discarded data is archived, not trusted as earned progress. No D1/profile deletion or SQL migration.
 
-decodeSave accepts schema 17 directly and schemas 13..16 through preserving transitions; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
+decodeSave accepts schema 18 directly and schemas 13..17 through preserving transitions; discarded pre-13 data cannot resume. decodeArchivedSave retains the bounded explicit legacy readers for structural inspection of archived records and safe cloud replacement only. Their old amount/price/capacity/pending interpretations stay frozen; producing a typed inspection result does not authorize resuming it. Old preserved-transition tests apply to the archive reader; former local migration assertions were replaced by current reset coverage. No preserving migration into playable schema 13 is claimed.
 
 ## Current state, accepted outcomes and history
 
@@ -117,3 +117,10 @@ Preserve current progress and all accepted Play/Slotcha outcomes. Add wheelScrap
 Archive raw current/backup together at pre-collection-qol-v17 before replacing both in one transaction. On failure retain originals; retries/reloads do not advance again. Recover each whole checkpoint independently; never merge milestone flags, balances or refunds across snapshots. Spaced older supported checkpoints still decode through the preserving path. Unknown newer schemas/interpretations remain protected. Reset receipts, pending reset intent and external progress-generation fences are unchanged.
 
 Play11 uses currency-targeted Resource wheel growth. Accepted formats5..10 stay frozen, with the same outcomes and exactly-once settlement even if current definitions/names/levels change. New actions use calculationV4; retained format10 uses calculationV3. Slotcha4 offers/receipts/gift flags retain their existing schema-16 interpretation. Frontend/server validators ship together. No D1 schema/account operation.
+
+
+## Preserving schema17 →18
+
+Add saved guiScale=85 for old supported inputs; keep all funds/lifetimes, actual payments/refunds, levels, ownership, time, unlocks and pending outcomes. Source17 increments revision once, earlier sources cumulatively. Normal migration archives the raw pair at pre-resource-scaling-v18 then writes both independently in one transaction. Failure retains originals; retry/reload cannot repeat the step. Unknown newer backups block replacement; supported fallback restores a whole checkpoint, never merging balances/preferences across revisions. Existing reset intent/epoch and checkpoint-chain rules remain unchanged.
+
+New spins use Play12: additive non-pie Resource-wheel true scaling and a single log10 compression per ordered additive source. Frozen Play5..11 interpreters remain supported, including11’s compounded1.5^L and original non-pie support/critical payouts. Historical labels/definitions/current ownership still cannot reinterpret accepted inputs. No individual/global price changes, payment reconstruction, released refund migration or reset. GUI confirmation is an ordinary atomic saved preference action and may occur during accepted Play without modifying its snapshot. Frontend/server validators must match on the next deployment; there is no D1 schema/setup change.
