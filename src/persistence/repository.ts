@@ -30,7 +30,7 @@ export class SaveRepository {
   constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY, now:()=>number=()=>Date.now()) { this.now=now; this.factory = factory; this.name = name; this.policy = policy }
   private decode = (raw: unknown) => decodeSave(raw, this.policy)
   private encode = (state: GameState) => encodeSave(state, this.policy)
-  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].includes((raw as { version: number }).version) || (raw as GameState).version === 19 && (raw as GameState).rulesRevision !== this.policy.current) }
+  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].includes((raw as { version: number }).version) || (raw as GameState).version === 20 && (raw as GameState).rulesRevision !== this.policy.current) }
   async open() {
     if (!this.policyChecked) { migrationPath(this.policy.current, this.policy); this.policyChecked = true }
     if (this.db) return

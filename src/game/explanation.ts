@@ -19,7 +19,7 @@ export function selectedTrace(spin: Spin, selection: TraceSelection): Trace | un
     return landing && findTrace(landing.calculation, match)
   }
   const rewardMatch=(trace:Trace)=>match(trace)&&(!selection.source||trace.source===selection.source)
-  return findTrace(spin.pies, rewardMatch) ?? findTrace(spin.rotations, rewardMatch)
+  return findTrace(spin.pies, rewardMatch) ?? findTrace(spin.rotations, rewardMatch) ?? (spin.scraps?findTrace(spin.scraps,rewardMatch):undefined)
 }
 export function isNeutral(trace: Trace): boolean {
   return trace.unit === 'factor' ? trace.value === '1' : trace.value === '0'

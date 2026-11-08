@@ -1,3 +1,4 @@
+import {ratingUpgradeLimit} from './slotchaRules'
 import { nextRevision } from './revision'
 import { settingsAction, isSettingsAction } from './settingsActions'
 import { assertPendingOwnership } from './consistency'
@@ -57,7 +58,7 @@ import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trac
 import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 19,
+    version: 20,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
     guide: freshGuide(),
@@ -164,7 +165,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       id: state.accepted + 1,
       startedAt: now,
       durationMs: spinDuration(state.upgrades),
-      calculationVersion: 14,
+      calculationVersion: 15,
       comboRotations: state.upgrades[UPGRADE.comboRotations] > 0,
       comboUpgrades: combos,
       mainCurrency,
@@ -196,6 +197,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     lifetimePies: plus(state.lifetimePies, spin.pies.value),
     rotations: plus(state.rotations, spin.rotations.value),
     lifetimeRotations: plus(state.lifetimeRotations, spin.rotations.value),
+    scraps:plus(state.scraps,spin.scraps?.value??'0'),lifetimeScraps:plus(state.lifetimeScraps,spin.scraps?.value??'0'),
     wheels: state.wheels.map((w) => {
       const l = spin.landings.find((l) => l.wheelId === w.id)
       return {
@@ -301,10 +303,11 @@ export function transact(state: GameState, action: Action, random?: () => number
         throw new RuleRejection('This upgrade is not unlocked yet.')
       if (definition.requires && next.upgrades[definition.requires] === 0)
         throw new RuleRejection('Unlock the previous support upgrade first.')
+      if(next.upgrades[action.upgradeId]>=ratingUpgradeLimit(next.upgrades,action.upgradeId,definition.maxLevel)&&next.upgrades[action.upgradeId]<definition.maxLevel)throw new RuleRejection('Increase the corresponding rating cap first.')
       const quote = quotePurchase(
         next,
         next.upgrades[action.upgradeId],
-        definition.maxLevel,
+        ratingUpgradeLimit(next.upgrades,action.upgradeId,definition.maxLevel),
         action.mode,
         (level) => globalCost(action.upgradeId, level),
         { monotone: definition.cost.kind === 'formula' },

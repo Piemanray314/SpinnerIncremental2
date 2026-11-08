@@ -15,11 +15,11 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 
 describe('permanent six-digit upgrade identities', () => {
   it('registers the owner-approved IDs without coupling them to names or list order', () => {
-    expect(UPGRADE).toEqual({ tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations:'000004', anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002', fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006',comboGamer:'001007',strongoCombo:'001008',comboCongo:'001009',scalingCombo:'001010' })
-    expect(new Set(UPGRADE_IDS).size).toBe(16)
+    expect(UPGRADE).toMatchObject({ tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations:'000004', anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002', fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006',comboGamer:'001007',strongoCombo:'001008',comboCongo:'001009',scalingCombo:'001010' })
+    expect(new Set(UPGRADE_IDS).size).toBe(23)
     for (const u of UPGRADES) {
       expect(u.id).toMatch(/^0\d{5}$/)
-      expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : '01')
+      expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : u.category==='Wheels'?'01':'02')
     }
     expect(() => validateCatalog({ ...CATALOG, upgrades: [...UPGRADES].reverse().map(u => ({ ...u, name: 'Replaceable Copy' })) })).not.toThrow()
     const state = freshState();state.guide.step=2; state.pies = state.lifetimePies = '5'
@@ -47,7 +47,7 @@ describe('compact schema-8 encoding 1', () => {
   it('omits completed calculations while preserving every economic and ownership field', () => {
     const pending = acceptSpin(fullBuild(), 1000, payingRandom())
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version:19, encoding: 1 })
+    expect(wire).toMatchObject({ version:20, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
@@ -87,8 +87,8 @@ describe('compact schema-8 encoding 1', () => {
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
-    for (const bad of [{ ...wire, version:20 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
-    const future = structuredClone(wire); Object.assign(future.pending!, { v:15 })
+    for (const bad of [{ ...wire, version:21 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    const future = structuredClone(wire); Object.assign(future.pending!, { v:16 })
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
       (s: typeof wire) => { s.pending!.r[0] = ['4.1', 1] },

@@ -34,6 +34,7 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 
 const unique = (values: unknown[]) => new Set(values).size === values.length
 export function validateUpgrades(value: unknown): asserts value is GlobalUpgrades {
   requireCheck(record(value) && Object.keys(value).length === UPGRADES.length && UPGRADES.every(u => integer(value[u.id]) && Number(value[u.id]) <= u.maxLevel), 'UPGRADE_SCHEMA', 'Invalid global upgrade levels.')
+  requireCheck(Number(value[UPGRADE.qualityCheck])<=4+Number(value[UPGRADE.highQuality])&&Number(value[UPGRADE.cleansing])<=4+Number(value[UPGRADE.pristine]),'SLOTCHA_RATING_BOUNDS','Rating minimum exceeds its cap.')
   requireCheck(UPGRADES.every(u => !u.requires || value[u.id] === 0 || Number(value[u.requires]) > 0), 'UPGRADE_PREREQUISITE', 'A support upgrade is missing its prerequisite.')
 }
 export const validateSave=(raw:unknown,expectedRules=RULES_POLICY.current):GameState=>validateState(raw,expectedRules,usedCapacity)
@@ -41,8 +42,8 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 19) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 19, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 20) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 20, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
   requireCheck(typeof raw.wheelScrapUnlocked==='boolean','SCRAP_UNLOCK','Invalid wheel-scrap unlock.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
@@ -133,7 +134,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 14) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 15) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

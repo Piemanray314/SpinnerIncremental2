@@ -1,10 +1,11 @@
+import {sourceRecords} from './fixtures/sourceRecords'
 import {acceptFormat11 as acceptSpin} from './fixtures/format11'
 import {wheelScaling as wheelMultiplier,slotCalculationV4} from '../src/game/calculationV4'
 import {slotDefinition,slotEffect} from '../src/game/entities'
 import {describe,it,expect} from 'vitest'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {freshState,settleSpin,transact} from '../src/game/engine'
+import {freshState,settleSpin} from '../src/game/engine'
 import {createSlot} from '../src/game/entities'
 const slotCalculation=(slot:Parameters<typeof slotCalculationV4>[0]&{definitionId:string;baseValue:string},level:number,upgrades:Parameters<typeof slotCalculationV4>[4],currency:'pies'|'rotations'='pies',type:Parameters<typeof slotCalculationV4>[3]='Resource')=>slotCalculationV4(slot,{...slotDefinition(slot),effect:slotEffect(slot)},level,type,upgrades,currency)
 import {slotCalculationV3} from '../src/game/calculationV3'
@@ -14,7 +15,8 @@ import {decodeSave,encodeSave} from '../src/persistence/codec'
 import {validateSpinSnapshot} from '../src/game/snapshots'
 import {WheelProduction} from '../src/ui/WheelProduction'
 const safeRandom=()=>{let i=0;return()=>i++%2?.99:0}
-const ready=()=>{const s=freshState();s.guide.step=10;s.rotations=s.lifetimeRotations='10000';return transact(transact(s,{type:'upgrade-wheel',wheelId:'main'}),{type:'upgrade-wheel',wheelId:'main'})}
+// Historical Level2 wheel: paid300 then400 under wheel-5.
+const ready=()=>{const s=freshState();s.guide.step=10;s.lifetimeRotations='10000';s.rotations='9300';Object.assign(s.wheels[0],{level:2,priceRevision:'wheel-5',lastUpgradeCost:'400'});return s}
 describe('currency-specific non-support wheel scaling',()=>{
  it('compounds pies ×2 and non-pies ×1.5 per level, keeping support ×1.4',()=>{
   for(const [level,pies,other,support]of [[0,'1','1','1'],[1,'2','1.5','1.4'],[2,'4','2.25','1.96'],[3,'8','3.375','2.744']]as const){
@@ -42,12 +44,12 @@ describe('currency-specific non-support wheel scaling',()=>{
   for(const l of old.landings){l.calculation=slotCalculationV3({id:l.slotId!,level:l.slotLevel,quality:l.slotQuality!,purity:l.slotPurity!},{effect:l.effect!,levelRule:l.levelRule},l.wheelLevel,l.wheelType!,old.upgrades,l.currency);l.value=l.calculation.value;l.slotDefinitionId='removed-historical-content';l.slotName='Renamed historical resource'}
   Object.assign(old,calculateWithCombos(old.landings,old.comboUpgrades!,old.comboRotations));validateSpinSnapshot(old)
   expect(old.rotations.value).toBe('11.125') // old 2×2² + physical 3.125
-  const raw={...encodeSave(accepted),version:16};delete (raw as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
-  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+3)
+  const raw={...sourceRecords(encodeSave(accepted)),version:16};delete (raw as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
+  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+4)
   expect(settleSpin(loaded,3000).lifetimeRotations).toBe('10011.125');expect(loaded.wheels[0].level).toBe(2)
  })
  it('rejects unknown future calculations and clearly labels both resource production factors',()=>{
-  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:14});expect(()=>decodeSave(wire)).toThrow('newer')
+  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:16});expect(()=>decodeSave(wire)).toThrow('newer')
   const html=renderToStaticMarkup(createElement(WheelProduction,{level:1,to:2,type:'Resource'}));expect(html).toContain('Pies');expect(html).toContain('Non-Pie Resources');expect(html).toContain('1.5');expect(html).toContain('2')
  })
 })

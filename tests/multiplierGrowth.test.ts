@@ -24,9 +24,9 @@ describe('corrected multiplier growth and retained accepted payouts', () => {
     expect(slotValue(state, slot.id)).toBe('4.708')
     expect(slotCalculation(slot, 1, state.upgrades, 'rotations', 'Support').value).toBe('6.5912')
   })
-  it('round-trips new format-14 spins and settles exactly once', () => {
+  it('round-trips new format-15 spins and settles exactly once', () => {
     const state = acceptSpin(fullBuild(), 1000, payingRandom()), wire = encodeSave(state)
-    expect(wire.pending!.v).toBe(14)
+    expect(wire.pending!.v).toBe(15)
     expect(state.pending!.pies.value).toBe('26.47008') // (6+3.36) × (2.02×1.4).
     expect(decodeSave(wire)).toEqual(state)
     const done = settleSpin(decodeSave(wire), 4000)
@@ -54,7 +54,7 @@ describe('corrected multiplier growth and retained accepted payouts', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
     wire.pending!.v = 9
     expect(() => decodeSave(wire)).toThrow()
-    Object.assign(wire.pending!, { v:15 })
+    Object.assign(wire.pending!, { v:16 })
     expect(() => decodeSave(wire)).toThrow(/newer version/)
   })
 })

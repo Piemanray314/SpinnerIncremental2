@@ -145,7 +145,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
   boundInput(input)
   const s = validateSave(input, policy.current)
   return {
-    version: 19,
+    version: 20,
     guiScale: s.guiScale,
     wheelScrapUnlocked: s.wheelScrapUnlocked,
     ...(s.spinResultsMode === undefined ? {} : { spinResultsMode: s.spinResultsMode }),
@@ -245,7 +245,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       record(raw.slotcha) &&
       record(raw.slotcha.offer) &&
       typeof raw.slotcha.offer.v === 'number' &&
-      raw.slotcha.offer.v > (Number(raw.version)<=18?4:5)
+      raw.slotcha.offer.v > (Number(raw.version)<=18?4:Number(raw.version)===19?5:6)
     )
       throw new SaveProblem(
         'SAVE_NEWER',
@@ -265,7 +265,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         )
     }
     if (
-      (typeof raw.version === 'number' && raw.version > 19) ||
+      (typeof raw.version === 'number' && raw.version > 20) ||
       ((raw.version === 8 ||
         raw.version === 9 ||
         raw.version === 10 ||
@@ -277,7 +277,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         raw.version === 16 ||
         raw.version === 17 ||
         raw.version === 18 ||
-        raw.version === 19) &&
+        (raw.version === 19 || raw.version === 20)) &&
         typeof raw.encoding === 'number' &&
         raw.encoding > 1)
     )
@@ -358,7 +358,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       'The save revision cannot advance safely.',
     )
     const state: GameState = {
-      version: 19,
+      version: 20,
       guiScale: Number(r.version) < 18 ? GUI_SCALE.default : number(r.guiScale),
       wheelScrapUnlocked: Number(r.version) < 17 ? false : boolean(r.wheelScrapUnlocked),
       ...(oldState || r.spinResultsMode === undefined

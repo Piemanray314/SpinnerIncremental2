@@ -1,5 +1,6 @@
+import {slotchaInputs,slotchaRatings,slotchaTypes} from './slotchaRules'
 import {nextRevision} from './revision'
-import { slotchaPrice, acceptedSlotchaPayment,currentSlotchaPayment } from './slotchaPricing'
+import { slotchaPrice, acceptedSlotchaPayment } from './slotchaPricing'
 import { SLOT_COLOR_WEIGHTS, SLOT_COLOR_WORDS } from '../content/slotNames'
 import { generatedSlotName } from './slotNames'
 import { slotchaDuration } from './slotchaTiming'
@@ -33,22 +34,29 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
   if (!Number.isFinite(now) || now < 0 || state.slotcha.accepted >= Number.MAX_SAFE_INTEGER - 1) throw new CalculationError('SLOTCHA_INPUT', 'Cannot start this slot roll safely.')
   if (now < state.slotcha.readyAt) throw new RuleRejection('Wait for the next slot roll.')
   if (state.slots.length >= 256 || state.nextSlot >= 999999) throw new RuleRejection('The prototype inventory limit has been reached.')
-  const price=slotchaPrice(state.slotcha.accepted)
+  const price=slotchaPrice(state.slotcha.accepted,state.upgrades[UPGRADE.bargain])
   validatePrice(price)
   const costs = priceCosts(price)
   if (!canAfford(state, costs)) throw new RuleRejection('You cannot afford this slot roll.')
   // Quote and frozen result commit together; the first roll is explicitly Free; subsequent prices are paid once.
-  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha, accepted: state.slotcha.accepted + 1, pending: { ...generateSlotcha(state.slotcha.accepted + 1, now, random), version:5, paidRotations:currentSlotchaPayment(state.slotcha.accepted+1), attempt:0, paidScraps:'0' } } }
+  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha, accepted: state.slotcha.accepted + 1, pending: generateCurrentSlotcha(state.slotcha.accepted+1,now,random,state.upgrades) } }
 }
 export function settleSlotcha(state: GameState, elapsed: number): GameState {
   const roll = state.slotcha.pending
   if (!roll || !Number.isFinite(elapsed) || elapsed < slotchaDuration(roll)) return state
   validateSlotcha(state.slotcha)
-  if ((roll.version === 4||roll.version === 5)) return { ...state, revision: nextRevision(state.revision), slotcha: { ...state.slotcha, pending:null, offer:structuredClone(roll) } }
+  if ((roll.version === 4||roll.version === 5||roll.version===6)) return { ...state, revision: nextRevision(state.revision), slotcha: { ...state.slotcha, pending:null, offer:structuredClone(roll) } }
   const next = structuredClone(state), slot = createRolledSlot('s' + next.nextSlot++, roll)
   if (next.slots.length >= 256) throw new CalculationError('SLOTCHA_CAPACITY', 'The reserved inventory position is missing.')
   next.slots.push(slot); next.inventory.push(slot.id); notifyOwned(next, [slot.id], [])
   next.slotcha = { ...next.slotcha, pending: null, settled: roll.id, readyAt: roll.cooldownMs ? roll.startedAt + slotchaDuration(roll) + roll.cooldownMs : 0, lastSlotId: slot.id }
   next.revision=nextRevision(next.revision)
   return next
+}
+
+export function generateCurrentSlotcha(id:number,now:number,random:()=>number,upgrades:GameState['upgrades'],pricingLevel=upgrades[UPGRADE.bargain]):Extract<SlotchaRoll,{version:6}>{
+ const rules={...slotchaInputs(upgrades),bargainLevel:pricingLevel}
+ const type=rollWeighted(slotchaTypes(rules),random),quality=rollWeighted(slotchaRatings(rules,'quality'),random),purity=rollWeighted(slotchaRatings(rules,'purity'),random)
+ const base=rollWeighted(SLOTCHA_BASES[rolledValue(type)],random),color=weightedChoice(SLOT_COLOR_WEIGHTS,random),wordIndex=Math.floor(uniformSample(random)*SLOT_COLOR_WORDS[color].length)
+ return {version:6,rules,paidRotations:slotchaPrice(id-1,pricingLevel).rotations??'0',paidScraps:'0',attempt:0,pauseMs:SLOTCHA.pauseMs,id,startedAt:now,stageMs:SLOTCHA.stageMs,cooldownMs:SLOTCHA.cooldownMs,type,quality,purity,base,color,wordIndex}
 }

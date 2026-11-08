@@ -31,7 +31,7 @@ describe('capacity clamp and approved overflow transition',()=>{
  })
  it('preserves positions while returning overflow in order with all owned stats intact',()=>{
   const state=decodeSave(v10.overCapacity)
-  expect(state.version).toBe(19);expect(state.revision).toBe(v10.overCapacity.revision+9)
+  expect(state.version).toBe(20);expect(state.revision).toBe(v10.overCapacity.revision+10)
   expect(state.wheels.map(w=>w.slots)).toEqual([['s1','s2',null,null],[null,null,null,null,null],['s7',null,null,null,null,null]])
   expect(state.inventory).toEqual(['s5','s3','s4','s6'])
   expect(state.slots.map(s=>[s.id,s.level,s.quality,s.purity,s.baseValue,s.name,s.color])).toEqual(v10.overCapacity.slots.map(s=>[s.i,s.l,s.q,s.p,String(Number(s.b[0])*10**Number(s.b[1])),s.n,s.c]))
@@ -76,7 +76,7 @@ describe('weighted cosmetics and frozen slot naming',()=>{
  it('freezes color and word choice before saving and grants the same name once after all four holds',()=>{
   const state=acceptSlotcha(unlocked(),1000,samples([0,.99,.8,.35,.9,.999]))
   const wire=encodeSave(state)
-  expect(wire.slotcha.pending).toMatchObject({v:4,h:1000,f:['brown',4]})
+  expect(wire.slotcha.pending).toMatchObject({v:6,h:1000,f:['brown',4]})
   expect(settleAndClaim(state,15999)).toBe(state)
   const done=settleAndClaim(decodeSave(wire),16000)
   expect(done.slots.at(-1)).toMatchObject({quality:5,purity:3,baseValue:'4',color:'brown',name:'Lackluster Scary Boring Pie Slot'})

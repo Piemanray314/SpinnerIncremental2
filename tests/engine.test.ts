@@ -64,8 +64,8 @@ describe('atomic gameplay and independent bonuses', () => {
   })
   it('preserves historical traces after individual and global purchases', () => {
     let state = spin()
-    state.rotations = '1000'
-    state.lifetimeRotations = '1600'
+    state.rotations = '2000'
+    state.lifetimeRotations = '2600'
     const history = structuredClone(state.last), lifetime = state.lifetimePies
     state = transact(state, { type: 'upgrade-slot', slotId: 's2' })
     state = transact(state, { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 })
@@ -100,11 +100,11 @@ describe('atomic gameplay and independent bonuses', () => {
     expect(slotCalculation(slot, 2, s.upgrades, 'pies', 'Support').value).toBe('4.0768')
   })
   it('spends only the quoted currency while keeping lifetime totals', () => {
-    const state = spin(); state.rotations = '1010.225'; state.lifetimeRotations = '1610.225'
+    const state = spin(); state.rotations = '2010.225'; state.lifetimeRotations = '2610.225'
     const next = transact(state, { type: 'upgrade-wheel', wheelId: 'main' })
-    expect(next.rotations).toBe('610.225'); expect(next.pies).toBe('26.47008')
+    expect(next.rotations).toBe('910.225'); expect(next.pies).toBe('26.47008')
     expect(next.lifetimeRotations).toBe(state.lifetimeRotations)
-    expect(next.wheels[0].level).toBe(2); expect(next.wheels[0].lastUpgradeCost).toBe('400')
+    expect(next.wheels[0].level).toBe(2); expect(next.wheels[0].lastUpgradeCost).toBe('1100')
     expect(validateSave(next)).toEqual(next)
   })
   it('rejects invalid/insufficient purchases without mutating input', () => {
@@ -130,9 +130,9 @@ describe('atomic gameplay and independent bonuses', () => {
   })
 })
 describe('approved upgrade prices and bulk transactions', () => {
-  it('uses the current level for the next individual price', () => {
-    expect([1, 2, 3, 4].map(x => slotCost(x).pies)).toEqual(['1', '2', '3', '5'])
-    expect([0, 1, 2, 3].map(x => wheelCost(x).rotations)).toEqual(['300', '400', '1100', '3900'])
+  it('uses the purchased level for the next individual price', () => {
+    expect([1, 2, 3, 4].map(x => slotCost(x).pies)).toEqual(['2', '3', '5', '7'])
+    expect([0, 1, 2, 3].map(x => wheelCost(x).rotations)).toEqual(['400', '1100', '3900', '12500'])
     expect(globalCost(UPGRADE.tastyPies, 0)).toEqual({ pies: '5' })
     expect(globalCost(UPGRADE.tastyPies, 1)).toEqual({ pies: '50' })
     expect(globalCost(UPGRADE.tastyPies, 2)).toEqual({ pies: '250' })

@@ -1,3 +1,5 @@
+import {sourceRecords} from './fixtures/sourceRecords'
+import {V14_UPGRADE_IDS} from '../src/content/upgradeIds'
 import v13 from './fixtures/v13.json'
 import v14 from './fixtures/v14.json'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -57,7 +59,7 @@ describe('known legacy frame recovery', () => {
       expect(await x.repository.load()).toMatchObject({ kind:'recovery', canRepair:true, backup:null })
       await x.repository.repairFrames()
       const loaded = await x.repository.load()
-      expect(loaded).toMatchObject({kind:'ready',state:{revision:6}})
+      expect(loaded).toMatchObject({kind:'ready',state:{revision:7}})
       const key = (await x.keys()).find(k=>String(k).startsWith('pre-support-frame-repair:'))!
       expect(await x.read(String(key))).toEqual({current:raw,backup:raw})
       await expect(x.repository.repairFrames()).rejects.toThrow('no longer needs')
@@ -75,7 +77,7 @@ describe('known legacy frame recovery', () => {
     } finally { x.close() }
   })
   it('retains an accepted outcome and settles it once after a layout repair', async () => {
-    const x = await setup(), pending = codec.decodeSave(v13.pending), raw = {...codec.encodeSave(pending),version:14}
+    const x = await setup(), pending = codec.decodeSave(v13.pending), raw = {...sourceRecords(codec.encodeSave(pending),V14_UPGRADE_IDS),version:14}
     delete (raw.upgrades as Partial<typeof raw.upgrades>)[UPGRADE.comboRotations];delete (raw.upgradeSpending as Partial<typeof raw.upgradeSpending>)[UPGRADE.comboRotations]
     raw.wheels[2].s = [raw.wheels[2].s[0]];raw.wheels[2].p=3
     try {

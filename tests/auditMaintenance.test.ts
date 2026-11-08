@@ -247,17 +247,17 @@ import { CURRENCIES, SPIN_CURRENCIES } from '../src/game/types'
 import { LIFETIME_KEYS } from '../src/game/currencies'
 import { CURRENCY_DISPLAY, orderedCurrencies } from '../src/presentation/currencies'
 import { LEADERBOARD_CURRENCIES } from '../src/services/leaderboardTypes'
-import { UPGRADE_IDS, V15_UPGRADE_IDS } from '../src/content/upgradeIds'
+import { UPGRADE_IDS, V15_UPGRADE_IDS,V20_UPGRADE_IDS } from '../src/content/upgradeIds'
 import { UPGRADES, freshUpgrades } from '../src/content/upgrades'
 import { interpretation, supportedInterpretation } from '../src/game/interpretations'
 import { collectionObserver } from '../src/ui/collectionObserver'
 describe('registry completeness', () => {
-  it('keeps main-world display, funding, ranking, and persisted currency projections complete while excluding Scraps from spins', () => {
+  it('keeps main-world display, funding, ranking, and persisted currency projections complete including the unlocked Scrap spin resource', () => {
     expect(Object.keys(LIFETIME_KEYS).sort()).toEqual([...CURRENCIES].sort())
     expect(Object.keys(CURRENCY_DISPLAY).sort()).toEqual([...CURRENCIES].sort())
     expect([...LEADERBOARD_CURRENCIES].sort()).toEqual([...CURRENCIES].sort())
     expect(orderedCurrencies()).toEqual(['pies', 'rotations', 'scraps'])
-    expect(SPIN_CURRENCIES).not.toContain('scraps')
+    expect(SPIN_CURRENCIES).toContain('scraps')
     const state = freshState()
     for (const c of CURRENCIES) {
       state[c] = '1.25'
@@ -269,14 +269,14 @@ describe('registry completeness', () => {
   it('keeps upgrade definitions, fresh levels and the released source domain complete without silently extending history', () => {
     expect(UPGRADES.map((u) => u.id).sort()).toEqual([...UPGRADE_IDS].sort())
     expect(Object.keys(freshUpgrades()).sort()).toEqual([...UPGRADE_IDS].sort())
-    expect([...V15_UPGRADE_IDS].sort()).toEqual([...UPGRADE_IDS].sort())
+    expect(V15_UPGRADE_IDS).toHaveLength(16);expect([...V20_UPGRADE_IDS].sort()).toEqual([...UPGRADE_IDS].sort())
   })
   it('dispatches every supported interpretation to an immutable policy and rejects unknown versions', () => {
-    for (let version = 5; version <= 13; version++) {
+    for (let version = 5; version <= 15; version++) {
       expect(supportedInterpretation(version)).toBe(true)
       expect(Object.isFrozen(interpretation(version))).toBe(true)
     }
-    for (const version of [0, 4, 14, NaN, Infinity])
+    for (const version of [0, 4, 16, NaN, Infinity])
       expect(() => interpretation(version)).toThrow(/Unsupported/)
   })
 })

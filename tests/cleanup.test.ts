@@ -29,7 +29,7 @@ describe('approved cleanup and balancing', () => {
   it('starts wheels at zero, costs 100 times the floored individual price, and leaves global prices intact', () => {
     const s = freshState()
     expect(s.wheels[0].level).toBe(0)
-    expect([0, 1, 2, 3].map(level => wheelCost(level).rotations)).toEqual(['300', '400', '1100', '3900'])
+    expect([0, 1, 2, 3].map(level => wheelCost(level).rotations)).toEqual(['400', '1100', '3900', '12500'])
     expect(globalCost(UPGRADE.powerWheels, 0)).toEqual({ rotations: '100' })
     expect(globalCost(UPGRADE.fasterWheels, 0)).toEqual({ pies: '1' })
     const result = settleSpin(acceptSpin(s, 0, () => 0.3), 3000)
@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(19); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(20); expect(s.rulesRevision).toBe('rules-2')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -193,8 +193,8 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     expect(s.notifications.inventorySlots).toEqual([]); expect(s.showNotifications).toBe(true); expect(s.automatic).toBe(false)
     const done = settleSpin(s, 3000)
     expect(done.pies).toBe('719'); expect(settleSpin(done, 99999)).toBe(done)
-    const leveled = transact(done, { type: 'upgrade-wheel', wheelId: 'main' })
-    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-5', lastUpgradeCost: '400' })
+    const leveled = transact({...done,rotations:'2000',lifetimeRotations:'3000'}, { type: 'upgrade-wheel', wheelId: 'main' })
+    expect(leveled.wheels[0]).toMatchObject({ level: 2, priceRevision: 'wheel-6', lastUpgradeCost: '1100' })
     expect(decodeSave(encodeSave(leveled))).toEqual({ ...leveled, last: null })
     const history = decodeSave(old.completed)
     expect(history.last).toBeNull(); expect(encodeSave(history)).not.toHaveProperty('last')
@@ -208,7 +208,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     expect(() => decodeSave(invalid)).toThrow(/previous wheel level/)
     expect(() => decodeSave({ ...old.fresh, version: 99 })).toThrow(/newer/)
     const future = encodeSave(acceptSpin(freshState(), 0, () => 0.3))
-    Object.assign(future.pending!, { v:14 })
+    Object.assign(future.pending!, { v:16 })
     expect(() => decodeSave(future)).toThrow(/newer/)
   })
   it('archives/reset pre-guide current/backup atomically and retries without resetting again', async () => {
@@ -225,7 +225,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       expect((await repo.load()).kind).toBe('ready')
       expect(await read('pre-guide-reset-v13')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(19)
+      expect((await read('backup') as { version: number }).version).toBe(20)
     } finally { repo.close(); db.close() }
   })
 })

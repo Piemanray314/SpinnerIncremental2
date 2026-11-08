@@ -44,7 +44,7 @@ export const maxSlotLevel = (slot: SlotInstance) => slot.tier * TUNING.levelsPer
 export function slotCapacity(slot: SlotInstance): number {
   const effect = slotEffect(slot)
   if (effect.type === 'modifier') throw new ConfigurationError('CAPACITY_UNSUPPORTED', 'Modifier capacity is not defined.')
-  return capacityFor(effect.value, effect.type, slot.quality, slot.purity)
+  return capacityFor(effect.value, effect.type==='resource'&&effect.currency==='scraps'?'multiply':effect.type, slot.quality, slot.purity)
 }
 export const usedCapacity = (state: GameState, wheel: WheelInstance) => wheel.slots.reduce<number>((total, id) => total + (id === null ? 0 : slotCapacity(getSlot(state, id))), 0)
 export function slotPlacement(state: GameState, id: string) {

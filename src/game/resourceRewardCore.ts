@@ -13,11 +13,13 @@ export function resourceRewards(
   comboRotations: boolean,
   terms: typeof nonPieTerms,
   compress: typeof compressedScale,
+  selected?: 'rotations'|'scraps',
 ) {
+  const currency=selected??'rotations'
   // Reuse the frozen pie/travel/critical/combo calculation with non-pie slot
   // operations omitted. This avoids calculating an enormous uncompressed payout.
   const result = calculateWithCombos(
-    landings.map((l) => (l.currency === 'pies' ? l : { ...l, operation: 'none' })),
+    landings.map((l) => (l.currency === 'pies' ? l : { ...l, operation: 'none',...(selected!==undefined&&l.currency==='scraps'?{currency:'rotations' as const}:{}) })),
     inputs,
     comboRotations,
   )
@@ -30,8 +32,7 @@ export function resourceRewards(
   }[] = []
   for (const l of landings) {
     if (l.currency === 'pies') continue
-    if (l.currency !== 'rotations')
-      throw new CalculationError('RESOURCE_CURRENCY', 'Unsupported spin resource.')
+    if(l.currency!==currency){if(selected!==undefined&&(l.currency==='rotations'||l.currency==='scraps'))continue;throw new CalculationError('RESOURCE_CURRENCY','Unsupported spin resource.')}
     switch (l.operation) {
       case 'resource':
       case 'add': {
@@ -55,7 +56,7 @@ export function resourceRewards(
             [c.other, l.calculation],
             l.wheelName + ': Later Support',
             c.source,
-            'rotations',
+            currency,
             'factor',
             'reward',
             'resource.otherScales',
@@ -73,8 +74,8 @@ export function resourceRewards(
     '0',
     'Starting Resource Total',
     'all',
-    'rotations',
-    'rotations',
+    currency,
+    currency,
     'reward',
     'reward.start',
   )
@@ -84,7 +85,7 @@ export function resourceRewards(
       [c.other, result.globalMultiplier],
       'Other Factors',
       c.source,
-      'rotations',
+      currency,
       'factor',
       'reward',
       'resource.otherScales',
@@ -94,18 +95,18 @@ export function resourceRewards(
       [c.base, c.trueScale],
       'Base & Wheel Level',
       c.source,
-      'rotations',
-      'rotations',
+      currency,
+      currency,
       'reward',
       'resource.trueProduction',
     )
     const earned = operation(
       'multiply',
-      [scaledBase, compress(other, c.source, 'rotations', 'reward')],
+      [scaledBase, compress(other, c.source, currency, 'reward')],
       c.name + ': Non-Pie Contribution',
       c.source,
-      'rotations',
-      'rotations',
+      currency,
+      currency,
       'reward',
       'resource.contribution',
     )
@@ -114,13 +115,14 @@ export function resourceRewards(
       [resources, earned],
       c.name + ': Add Resource',
       c.source,
-      'rotations',
-      'rotations',
+      currency,
+      currency,
       'reward',
       'reward.add',
     )
   }
-  resources = { ...resources, term: 'reward.resourceRotations' }
+  resources = { ...resources, term: currency==='scraps'?'reward.scraps':'reward.resourceRotations' }
+  if(currency==='scraps')return {...result,scraps:resources}
   const physical = findTrace(result.rotations, (t) => t.term === 'travel.rotations')
   if (!physical) throw new CalculationError('RESOURCE_TRAVEL', 'Missing physical rotations.')
   let rotations = operation(
@@ -128,8 +130,8 @@ export function resourceRewards(
     [physical, resources],
     'Total Rotations',
     'all',
-    'rotations',
-    'rotations',
+    currency,
+    currency,
     'reward',
     'reward.rotations',
   )
@@ -140,8 +142,8 @@ export function resourceRewards(
       [{ ...rotations, term: 'reward.rotationSources' }, flat],
       'Total Rotations',
       'all',
-      'rotations',
-      'rotations',
+      currency,
+      currency,
       'reward',
       'reward.rotations',
     )

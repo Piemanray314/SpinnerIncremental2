@@ -1,9 +1,10 @@
 // Permanent catalog identities: X TT YYY. Do not renumber or reuse retired IDs.
 // X is reserved; TT=00 Slots, TT=01 Wheels; YYY identifies the upgrade.
 export const UPGRADE = Object.freeze({
-  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations: '000004',
+  tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations: '000004', slottingForScraps:'000005',
   anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002',
   fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006', comboGamer:'001007', strongoCombo:'001008', comboCongo:'001009', scalingCombo:'001010',
+  highQuality:'002000',qualityCheck:'002001',pristine:'002002',cleansing:'002003',rngManipulation:'002004',bargain:'002005',
 } as const)
 export type UpgradeId = typeof UPGRADE[keyof typeof UPGRADE]
 export const UPGRADE_IDS = Object.freeze(Object.values(UPGRADE))
@@ -27,3 +28,5 @@ export const V14_UPGRADE_IDS=Object.freeze([...V13_UPGRADE_IDS,'001007','001008'
 
 // Frozen schema15..19 domain; future additions require their own source transition.
 export const V15_UPGRADE_IDS=Object.freeze([...V14_UPGRADE_IDS,'000004'] as const)
+
+export const V20_UPGRADE_IDS=Object.freeze([...V15_UPGRADE_IDS,'000005','002000','002001','002002','002003','002004','002005'] as const)

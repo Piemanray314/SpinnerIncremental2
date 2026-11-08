@@ -95,20 +95,20 @@ describe('upgrades during accepted Play',()=>{
  })
 })
 
-describe('first-free and triangular Slotcha pricing',()=>{
- it('quotes Free, 1000, 1100, 1300, 1600 and debits each accepted roll exactly once',()=>{
+describe('first-free and current Slotcha pricing',()=>{
+ it('quotes Free, 1000, 1100, 1304, 1620 and debits each accepted roll exactly once',()=>{
   let s=funded();s.upgrades[UPGRADE.spinningForSlots]=1
-  expect([0,1,2,3,4].map(n=>slotchaPrice(n))).toEqual([{free:true},{rotations:'1000'},{rotations:'1100'},{rotations:'1300'},{rotations:'1600'}])
-  for(const paid of ['0','1000','1100','1300']){const before=Number(s.rotations),accepted=acceptSlotcha(s,1000,()=>.3);expect(Number(accepted.rotations)).toBe(before-Number(paid));expect(accepted.slotcha.pending).toMatchObject({version:4,paidRotations:paid});expect(()=>acceptSlotcha(accepted,1000,()=>.3)).toThrow('already running');s=settleAndClaim(decodeSave(encodeSave(accepted)),16000)}
+  expect([0,1,2,3,4].map(n=>slotchaPrice(n))).toEqual([{free:true},{rotations:'1000'},{rotations:'1100'},{rotations:'1304'},{rotations:'1620'}])
+  for(const paid of ['0','1000','1100','1304']){const before=Number(s.rotations),accepted=acceptSlotcha(s,1000,()=>.3);expect(Number(accepted.rotations)).toBe(before-Number(paid));expect(accepted.slotcha.pending).toMatchObject({version:6,paidRotations:paid});expect(()=>acceptSlotcha(accepted,1000,()=>.3)).toThrow('already running');s=settleAndClaim(decodeSave(encodeSave(accepted)),16000)}
   expect(s.slotcha.accepted).toBe(4);expect(s.slotcha.settled).toBe(4);expect(s.lifetimeRotations).toBe('100000')
  })
  it('rejects unaffordable rolls before randomness and protects invalid/future accepted receipts',()=>{
   let s=funded();s.upgrades[UPGRADE.spinningForSlots]=1;s=settleAndClaim(acceptSlotcha(s,0,()=>.3),16000);s.rotations='999'
   const random=vi.fn(()=>.3);expect(()=>acceptSlotcha(s,0,random)).toThrow('cannot afford');expect(random).not.toHaveBeenCalled()
-  s.rotations='1000';const wire=encodeSave(acceptSlotcha(s,0,()=>.3));expect(wire.slotcha.pending).toMatchObject({v:4,z:['1',3]})
+  s.rotations='1000';const wire=encodeSave(acceptSlotcha(s,0,()=>.3));expect(wire.slotcha.pending).toMatchObject({v:6,z:['1',3]})
   const bad=structuredClone(wire);bad.slotcha.pending!.z=['1.1',3];expect(()=>decodeSave(bad)).toThrow('payment')
   for(const h of [undefined,0,999]){const invalid=structuredClone(wire);invalid.slotcha.pending!.h=h;expect(()=>decodeSave(invalid)).toThrow('landing hold')}
-  Object.assign(wire.slotcha.pending!,{v:5});expect(()=>decodeSave(wire)).toThrow('newer version')
+  Object.assign(wire.slotcha.pending!,{v:7});expect(()=>decodeSave(wire)).toThrow('newer version')
  })
 })
 

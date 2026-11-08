@@ -9,6 +9,13 @@ import {formatCurrency} from './currencies'
 export function upgradeCurrentEffect(state:GameState,id:UpgradeId,options:FormatOptions={}):string {
  const level=state.upgrades[id]
  switch(id){
+  case UPGRADE.highQuality:return formatNumber(5+level,options)+' Maximum Quality'
+  case UPGRADE.qualityCheck:return formatNumber(1+level,options)+' Minimum Quality'
+  case UPGRADE.pristine:return formatNumber(5+level,options)+' Maximum Purity'
+  case UPGRADE.cleansing:return formatNumber(1+level,options)+' Minimum Purity'
+  case UPGRADE.rngManipulation:return formatNumber(amount(decimal(2).minus(decimal('.015').times(level))),options)+' Adjacent Weight Ratio'
+  case UPGRADE.bargain:return '÷'+formatNumber(amount(decimal(level).plus(1)),options)+' Normal Slotcha Price'
+  case UPGRADE.slottingForScraps:return level?'Scrap Slots Unlocked':'Not Unlocked'
   case UPGRADE.tastyPies:return '+'+formatCurrency(amount(level),'pies',options)+' per Pie Slot'
   case UPGRADE.scrumptiousPies:return formatMultiplier(amount(decimal(2).pow(level)),options)+' Pie Slot Production'
   case UPGRADE.economicBoom:return '+'+formatPercentage(amount(decimal(level).times(20)),options)+' Resource Production'

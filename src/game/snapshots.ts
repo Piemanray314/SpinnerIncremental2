@@ -28,6 +28,7 @@ export function snapshotUpgrades(value: SpinUpgrades): SpinUpgrades {
 export function validateSpinSnapshot(spin: Spin): void {
   check(object(spin), 'SPIN_SHAPE', 'Invalid spin snapshot.')
   validateSpinUpgrades(spin.upgrades)
+  check(spin.calculationVersion>=15||spin.mainCurrency!=='scraps'&&spin.landings.every(l=>l.currency!=='scraps'),'SPIN_CURRENCY','Scraps require a supported interpretation.')
   check(supportedInterpretation(spin.calculationVersion) && integer(spin.id) && spin.id > 0 && typeof spin.startedAt === 'number' && Number.isFinite(spin.startedAt) && spin.startedAt >= 0 && spin.durationMs === spinDuration(spin.upgrades) && CURRENCIES.some(c=>c===spin.mainCurrency), 'SPIN_SCHEMA', 'Invalid spin timing or interpretation.')
   check(Array.isArray(spin.landings) && spin.landings.length > 0 && spin.landings.length <= 64, 'LANDING_SCHEMA', 'Invalid wheel outcomes.')
   check(new Set(spin.landings.map(l => l?.wheelId)).size === spin.landings.length, 'LANDING_ORDER', 'Duplicate wheel outcomes.')
@@ -66,5 +67,6 @@ export function validateSpinSnapshot(spin: Spin): void {
     check(l.value === expected.value && sameTrace(l.calculation, expected), 'LANDING_VALUE', 'The slot result disagrees with its calculation.')
   }
   const expected = policy.rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations)
+  check(spin.calculationVersion>=15?!!spin.scraps&&!!expected.scraps&&sameTrace(spin.scraps,expected.scraps):spin.scraps===undefined,'REWARD_SCRAPS','Scrap rewards disagree with accepted interpretation.')
   check(sameTrace(spin.pies, expected.pies) && sameTrace(spin.rotations, expected.rotations) && sameTrace(spin.globalMultiplier, expected.globalMultiplier), 'REWARD_TRACE', 'The reward disagrees with its calculation.')
 }

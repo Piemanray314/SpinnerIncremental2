@@ -2,6 +2,7 @@ import type { SlotDefinition, WheelDefinition } from '../game/types'
 import { TUNING } from './tuning'
 
 export const SLOT_DEFINITIONS: Readonly<Record<string, SlotDefinition>> = {
+  scrap:{id:'scrap',name:'Scrap Slot',description:'Awards scraps when the pointer lands here.',color:'gray',effect:{type:'resource',currency:'scraps',value:'0.015'},traits:['Resource','Scraps'],levelRule:'quality-level'},
   pie1: { id: 'pie1', name: 'Pie Slot', description: 'Awards pies when the pointer lands here.', color: 'brown', effect: { type: 'resource', currency: 'pies', value: '1' }, traits: ['Resource', 'Pies'], levelRule: 'quality-level' },
   pie3: { id: 'pie3', name: 'Pie Slot', description: 'Awards pies when the pointer lands here.', color: 'white', effect: { type: 'resource', currency: 'pies', value: '3' }, traits: ['Resource', 'Pies'], levelRule: 'quality-level' },
   rotation: { id: 'rotation', name: 'Rotation Slot', description: 'Awards rotations when the pointer lands here.', color: 'gray', effect: { type: 'resource', currency: 'rotations', value: '0.1' }, traits: ['Resource', 'Rotations'], levelRule: 'quality-level' },

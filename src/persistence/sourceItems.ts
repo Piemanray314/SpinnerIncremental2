@@ -41,7 +41,7 @@ export function readSourceItems(
           w.p === 2 ||
           (!legacy && w.p === 3) ||
           (!beforeCombos && w.p === 4) ||
-          (!beforeProtection && (w.p === 5 || source.version===19 && w.p === 6)),
+          (!beforeProtection && (w.p === 5 || source.version>=19 && w.p === 6)),
         'FRAME_SCHEMA',
         'Invalid wheel price revision.',
       )
