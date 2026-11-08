@@ -2,6 +2,10 @@
 
 Local prototype in D:\Projects\SpinnerIncremental2, verified November 8, 2026.
 
+## Inventory centering reference / larger Play marks
+
+Reproduced the Inventory-only offset at1280px: a legacy grid-row span moved the absolute preview's centering reference by about2px. Resetting preview grid-area to auto centers against the complete row. Browser measurements at1280/1400/1918/390px now show less than0.01px error for normal and wrapped rows, with no horizontal overflow. Play R/+ /× marks grow15→24 SVG units; Build remains15 and inventory artwork is unchanged. Production build/app TypeScript pass; CSS-only work needed no unrelated tests. Disposable signed-out browser data only; no real saves/accounts changed. Publication status follows after release.
+
 ## List centering / wheel level text
 
 List previews are centered vertically in their rows, including bounded previews for long names. Wheel levels now use Lv N with the same15px metadata font and2px title gap as slots; uncapped wheel levels have no denominator, and slot counts remain right-aligned. Shared Inventory/Build styles retain Grid layout. Targeted WheelList lint and production build (including app TypeScript) pass; disposable Chromium verified desktop slot/wheel centers (less than0.01px error), matching level spacing/font, and390px wheel centers with no horizontal overflow. No gameplay/save/dependency changes or unrelated tests. Published in staging commit8014d56 and deployed matching frontend/Worker versionbac7e84e-38ac-4915-9177-087062102d0f using wrangler.staging.jsonc and spinnerincremental-staging. Live root/current JS/CSS and anonymous cloud-session return200, with the new styles present and cloud availability true. No database migration, real-account mutation or production deployment.
