@@ -50,7 +50,7 @@ export function WheelList({ state, selectedId, onSelect, compact = false, notifi
           {notificationContext==='Build'&&d.roles.includes('support')&&!active.has(w.id)&&(state.guide.step!==7||w.id===secondSupportId)&&<GuideBadge state={state} target="build:choose-support" />}
           <ItemThumbnail color={d.color} quality={w.quality} purity={w.purity} wheel />
           {view==='List'&&<>
-          <span className="item-summary"><strong>{w.name}</strong><span className="wheel-row-stats"><span>Level {formatNumber(w.level)}</span><span>{formatNumber(w.slots.filter(Boolean).length)}/{formatNumber(d.maxSlots)} Slots</span></span></span>
+          <span className="item-summary"><strong>{w.name}</strong><span className="wheel-row-stats item-meta"><span>Lv {formatNumber(w.level)}</span><span>{formatNumber(w.slots.filter(Boolean).length)}/{formatNumber(d.maxSlots)} Slots</span></span></span>
           <span className="item-bottom"><small>{active.has(w.id) ? 'Active Wheel' : 'Not Active'} / Capacity {formatNumber(usedCapacity(state, w))}/{formatNumber(wheelCapacity(w))}</small><span className="item-traits"><span className="attribute">{d.type}</span></span></span>
           </>}
         </button>
