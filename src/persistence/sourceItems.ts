@@ -31,7 +31,7 @@ export function readSourceItems(
     }),
     wheels: list(r.wheels, 64, (rawWheel) => {
       const w = object(rawWheel)
-      if (typeof w.p === 'number' && (w.p > 5 || (beforeProtection && w.p > 4)))
+      if (typeof w.p === 'number' && (w.p > 6 || (beforeProtection && w.p > 4)))
         throw new SaveProblem(
           'SAVE_NEWER',
           'This wheel payment needs a newer version of the game. Original records were preserved.',
@@ -41,7 +41,7 @@ export function readSourceItems(
           w.p === 2 ||
           (!legacy && w.p === 3) ||
           (!beforeCombos && w.p === 4) ||
-          (!beforeProtection && w.p === 5),
+          (!beforeProtection && (w.p === 5 || source.version===19 && w.p === 6)),
         'FRAME_SCHEMA',
         'Invalid wheel price revision.',
       )
@@ -74,7 +74,7 @@ export function readSourceItems(
                 ? 'wheel-3'
                 : w.p === 4
                   ? 'wheel-4'
-                  : 'wheel-5',
+                  : w.p===5?'wheel-5':'wheel-6',
         quality: legacy ? 1 : number(w.q),
         purity: legacy ? 1 : number(w.u),
       } as WheelInstance

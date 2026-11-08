@@ -14,13 +14,13 @@ function inputs(base: Amount, quality: number, purity: number) {
 }
 export function itemPriceFactor(quality:number,purity:number):Amount {
   assertItemRatings(quality,purity)
-  return amount(decimal(10).pow(Math.max(0,quality+Math.floor(purity/2)-2)))
+  return amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))
 }
 function levelInput(level: number, minimum: number) { if (!Number.isSafeInteger(level) || level < minimum) throw new CalculationError('ITEM_LEVEL', 'Invalid item level.') }
 export function slotPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 1)
-  const b = inputs(base, quality, purity), x = decimal(level)
-  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor().times(itemPriceFactor(quality,purity)))
+  const b = inputs(base, quality, purity), x = decimal(level).plus(1)
+  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor().clamp(1,Infinity).times(itemPriceFactor(quality,purity)))
 }
 export function previousWheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 0)
@@ -66,9 +66,12 @@ export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply',
 // Frozen wheel-4 pricing keeps already-paid amounts verifiable.
 export function wheelPriceAtV1(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(decimal(10).pow(purity+quality-2)))}
 // Current individual prices multiply only after the owner's existing floor/scaling.
-export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(itemPriceFactor(quality,purity)))}
+export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{levelInput(level,0);return amount(decimal(previousWheelPriceAt(level+1,base,quality,purity)).times(itemPriceFactor(quality,purity)))}
 export function capacityBonusAtLevel(level:number):number {
  levelInput(level,0);const result=decimal(level).plus(1).pow(2).div(4).floor().toNumber()
  if(!Number.isSafeInteger(result))throw new NumericRangeError()
  return result
 }
+
+// Frozen wheel-5 receipts retain the previous current-level, half-purity curve.
+export function wheelPriceAtV2(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(decimal(10).pow(Math.max(0,quality+Math.floor(purity/2)-2))))}

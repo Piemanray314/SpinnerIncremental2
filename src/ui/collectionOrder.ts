@@ -27,9 +27,10 @@ export function orderSlots(
   state: GameState,
   visible: SlotInstance[],
   f: Pick<CollectionFilters, 'sort' | 'descending'>,
+  value:(id:string)=>string=id=>slotValue(state,id),
 ): SlotInstance[] {
   if (f.sort === 'Value') {
-    const values = new Map(visible.map((slot) => [slot, decimal(slotValue(state, slot.id))]))
+    const values = new Map(visible.map((slot) => [slot, decimal(value(slot.id))]))
     const indices = new Map(state.slots.map((slot, index) => [slot, index]))
     return [...visible].sort((a, b) => {
       const result = values.get(a)!.cmp(values.get(b)!) || indices.get(a)! - indices.get(b)!

@@ -5,7 +5,7 @@ import type { buildFocus } from './itemSelection'
 export type BuildMemory = ReturnType<typeof buildFocus> & { request: number; lastSlotSource: 'list-slot' | 'wheel-position'; lastSelected: 'list-slot' | 'wheel-position' | 'list-wheel' }
 export interface InventoryMemory { kind: 'slot' | 'wheel'; slotId: string | null; wheelId: string | null; slotRequest: number; wheelRequest: number }
 type CollectionKey = 'Inventory:slot' | 'Inventory:wheel' | 'Build:slot' | 'Build:wheel'
-export type UiMemory = Record<CollectionKey, CollectionFilters> & { inventory: InventoryMemory; build: BuildMemory }
+export type UiMemory = Record<CollectionKey, CollectionFilters> & { inventory: InventoryMemory; build: BuildMemory; itemValues:'base'|'effective' }
 export interface UiSession {
   read<K extends keyof UiMemory>(key:K):UiMemory[K]|undefined
   write<K extends keyof UiMemory>(key:K,value:UiMemory[K]):void

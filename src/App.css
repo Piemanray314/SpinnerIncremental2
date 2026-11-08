@@ -642,3 +642,6 @@ button:has(>.new-badge) {position:relative;}
 }
 
 @media(min-width:721px){.item-list:not(.item-grid) .slot-row {grid-template-columns:var(--row-preview-size,92px) minmax(0,1fr) minmax(0,32%);}}
+
+.wheel-value-toggle {cursor:pointer;}
+.wheel-value-toggle:focus-visible .wheel-hub {stroke:#e6ad4b;stroke-width:5px;}

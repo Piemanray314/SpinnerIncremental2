@@ -53,7 +53,7 @@ export function encodeSpin(spin: Spin): StoredSpin {
 export function readSpin(raw: unknown): Spin | null {
   if (raw === null) return null
   const r = object(raw)
-  if (typeof r.v === 'number' && r.v > 13) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof r.v === 'number' && r.v > 14) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   requireCheck(supportedInterpretation(r.v), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
   const policy=interpretation(r.v)
   validateSpinUpgrades(r.u)

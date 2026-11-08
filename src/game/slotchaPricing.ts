@@ -2,7 +2,7 @@ import { amount,decimal } from './numbers'
 import type { Price } from './types'
 import { CalculationError } from './errors'
 // Frozen acquisition price interpretation 3. Do not alter accepted receipts.
-export function slotchaPrice(purchased:number):Price {
+export function slotchaPriceV1(purchased:number):Price {
  if(!Number.isSafeInteger(purchased)||purchased<0)throw new CalculationError('SLOTCHA_PRICE','Invalid slot purchase counter.')
  if(purchased===0)return {free:true}
  const n=decimal(purchased-1)
@@ -12,4 +12,13 @@ export function slotchaRerollPrice(attempt:number):Price {
  if(!Number.isSafeInteger(attempt)||attempt<0)throw new CalculationError('SLOTCHA_PRICE','Invalid reroll counter.')
  return {scraps:amount(decimal(2).pow(attempt))}
 }
-export const acceptedSlotchaPayment=(id:number)=>slotchaPrice(id-1).rotations??'0'
+export const acceptedSlotchaPayment=(id:number)=>slotchaPriceV1(id-1).rotations??'0'
+
+// New purchases: Free,1000,1100,1304,1620,...; x=0 for the first paid roll.
+export function slotchaPrice(purchased:number):Price{
+ if(!Number.isSafeInteger(purchased)||purchased<0)throw new CalculationError('SLOTCHA_PRICE','Invalid slot purchase counter.')
+ if(purchased===0)return {free:true}
+ const x=decimal(purchased-1)
+ return {rotations:amount(x.pow(2).plus(x).times(50).plus(x.pow(4).div(4).floor()).plus(1000))}
+}
+export const currentSlotchaPayment=(id:number)=>slotchaPrice(id-1).rotations??'0'

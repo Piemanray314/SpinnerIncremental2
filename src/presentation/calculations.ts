@@ -6,7 +6,10 @@ import { EFFECT_FORMAT, formatMultiplier, formatNumber } from './numbers'
 import type { FormatOptions } from './numbers'
 
 export function slotText(state: GameState, slotId: string, wheelId?: string, options: FormatOptions = {}): string {
-  const effect = slotDefinition(getSlot(state, slotId)).effect, value = slotValue(state, slotId, wheelId)
+  return slotTextForValue(state,slotId,slotValue(state,slotId,wheelId),options)
+}
+export function slotTextForValue(state:GameState,slotId:string,value:string,options:FormatOptions={}) {
+  const effect=slotDefinition(getSlot(state,slotId)).effect
   const display = { ...EFFECT_FORMAT, ...options }
   if (effect.type === 'resource') return '+' + formatCurrency(value, effect.currency, display)
   if (effect.type === 'multiply') return formatMultiplier(value, display) + ' items'

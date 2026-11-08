@@ -9,7 +9,7 @@ export function maxPlayFormat(schema: number): number {
   if (schema <= 16) return 10
   if (schema === 17) return 11
   if (schema === 18) return 12
-  return 13
+  return 14
 }
 export const PRESERVING_ARCHIVES = [
   { before: 14, key: 'pre-combo-update-v14' },
@@ -35,6 +35,6 @@ export function sourceFormat(version: unknown) {
     beforeProtection: version <= 14,
     upgradeIds:
       version <= 13 ? V13_UPGRADE_IDS : version === 14 ? V14_UPGRADE_IDS : V15_UPGRADE_IDS,
-    slotchaFormat: version === 10 ? 1 : version <= 12 ? 2 : version <= 15 ? 3 : 4,
+    slotchaFormat: version === 10 ? 1 : version <= 12 ? 2 : version <= 15 ? 3 : version<=18?4:5,
   }
 }

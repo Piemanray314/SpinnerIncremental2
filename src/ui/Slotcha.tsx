@@ -24,7 +24,7 @@ export function Slotcha({ view, elapsed, rollSlot, reduced, chooseSlot, action }
   const { formatNumber, slotText, options } = useFormatting()
   const [clock,setClock]=useState({id:0,segment:0,remaining:0})
   const [preview,setPreview]=useState({key:'',stage:3})
-  const resultKey=offer?[offer.id,offer.startedAt,offer.version===4?offer.attempt:0].join(':'):''
+  const resultKey=offer?[offer.id,offer.startedAt,(offer.version===4||offer.version===5)?offer.attempt:0].join(':'):''
   // A render on navigation seeks the accepted clock; rAF updates only boundaries.
   const phase=pending?slotchaPhase(pending,elapsed()):null
   useEffect(()=>{
@@ -47,7 +47,7 @@ export function Slotcha({ view, elapsed, rollSlot, reduced, chooseSlot, action }
   const values = pending ? [SLOTCHA_NAMES[rolledValue(pending.type)],formatNumber(rolledValue(pending.quality)),formatNumber(rolledValue(pending.purity)),formatNumber(rolledValue(pending.base),EFFECT_FORMAT)] : last && lastKind ? [SLOTCHA_NAMES[lastKind],formatNumber(last.quality),formatNumber(last.purity),formatNumber(last.baseValue,EFFECT_FORMAT)] : ['—','—','—','—']
   const price=slotchaPrice(state.slotcha.accepted),affordable=canAfford(state,priceCosts(price))
   const remaining=clock.remaining, full=state.slots.length>=256
-  const rerollPrice=offer?.version===4?slotchaRerollPrice(offer.attempt):null
+  const rerollPrice=(offer?.version===4||offer?.version===5)?slotchaRerollPrice(offer.attempt):null
   const disabled=view.mode!=='active'||view.busy
   return <section className="screen slotcha-screen" aria-label="Slotcha"><div className="screen-heading"><h1>Slotcha</h1></div><div className="slotcha-layout">
     <div className="slotcha-machine"><h2>{result ? names[stage] : 'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <div className="slotcha-wheel-stage"><SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />{offer&&<><button className="slotcha-preview-arrow previous" aria-label="Previous Wheel Result" disabled={stage===0} onClick={()=>setPreview({key:resultKey,stage:stage-1})}>←</button><button className="slotcha-preview-arrow next" aria-label="Next Wheel Result" disabled={stage===3} onClick={()=>setPreview({key:resultKey,stage:stage+1})}>→</button></>}</div>}

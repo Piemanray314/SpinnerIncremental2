@@ -1,4 +1,4 @@
-import { slotchaRerollPrice, acceptedSlotchaPayment } from './slotchaPricing'
+import { slotchaRerollPrice, acceptedSlotchaPayment,currentSlotchaPayment } from './slotchaPricing'
 import { SLOT_COLORS } from '../content/slotColors'
 import { SLOT_COLOR_WORDS } from '../content/slotNames'
 import { CalculationError } from './errors'
@@ -14,13 +14,13 @@ export function validateSlotcha(state: SlotchaState): void {
   check(state && integer(state.accepted) && integer(state.settled) && state.accepted === state.settled + Number(state.pending !== null || state.offer !== null) && Number.isFinite(state.readyAt) && state.readyAt >= 0 && (state.lastSlotId === null || typeof state.lastSlotId === 'string' && /^s[1-9]\d{0,5}$/.test(state.lastSlotId)), 'Invalid slot-roll sequence.')
   check((state.settled === 0) === (state.lastSlotId === null), 'Missing or unexpected latest acquired slot identity.')
   check(typeof state.giftGranted === 'boolean' && !(state.pending && state.offer), 'Invalid Slotcha choice state.')
-  check(state.offer === null || state.offer.version === 4, 'Unsupported unclaimed result.')
+  check(state.offer === null || (state.offer.version===4||state.offer.version===5), 'Unsupported unclaimed result.')
   const r = state.pending ?? state.offer
   if (!r) return
-  check((r.version === 1 || (r.version === 2 || r.version === 3 || r.version === 4) && r.pauseMs === 1000) && r.id === state.accepted && Number.isFinite(r.startedAt) && r.startedAt >= state.readyAt && r.stageMs === 3000 && (r.cooldownMs === 0 || r.cooldownMs === 60000), 'Unsupported slot-roll timing or version.')
+  check((r.version === 1 || (r.version === 2 || r.version === 3 || (r.version === 4||r.version === 5)) && r.pauseMs === 1000) && r.id === state.accepted && Number.isFinite(r.startedAt) && r.startedAt >= state.readyAt && r.stageMs === 3000 && (r.cooldownMs === 0 || r.cooldownMs === 60000), 'Unsupported slot-roll timing or version.')
   if (r.version!==1) check(Object.hasOwn(SLOT_COLORS,r.color) && Number.isInteger(r.wordIndex) && r.wordIndex>=0 && r.wordIndex<SLOT_COLOR_WORDS[r.color].length,'Invalid frozen appearance.')
-  if(r.version===3 || r.version===4)check(isAmount(r.paidRotations)&&r.paidRotations===acceptedSlotchaPayment(r.id),'Invalid accepted Slotcha payment.')
-  if(r.version===4) check(integer(r.attempt) && r.attempt < Number.MAX_SAFE_INTEGER && isAmount(r.paidScraps) && r.paidScraps === (r.attempt === 0 ? '0' : slotchaRerollPrice(r.attempt-1).scraps), 'Invalid accepted reroll payment.')
+  if(r.version===3 || (r.version===4||r.version===5))check(isAmount(r.paidRotations)&&r.paidRotations===(r.version===5?currentSlotchaPayment(r.id):acceptedSlotchaPayment(r.id)),'Invalid accepted Slotcha payment.')
+  if((r.version===4||r.version===5)) check(integer(r.attempt) && r.attempt < Number.MAX_SAFE_INTEGER && isAmount(r.paidScraps) && r.paidScraps === (r.attempt === 0 ? '0' : slotchaRerollPrice(r.attempt-1).scraps), 'Invalid accepted reroll payment.')
   const validate = <T>(roll: WeightedRoll<T>, valid: (value: T) => boolean) => {
     check(roll && Array.isArray(roll.entries) && roll.entries.length >= 1 && roll.entries.length <= 20 && roll.entries.every(e => e && valid(e.value)) && new Set(roll.entries.map(e => e.value)).size === roll.entries.length, 'Invalid weighted roll entries.')
     check(integer(roll.index) && roll.index < roll.entries.length && roll.from === 0 && Number.isFinite(roll.to) && roll.to >= 0 && roll.to < 360 && Number.isFinite(roll.travel) && roll.travel >= 1080 && roll.travel < 1440 && Math.abs(normalize(roll.from + roll.travel) - roll.to) < 1e-7 && weightedIndex(roll.entries, -roll.to) === roll.index, 'Weighted landing and selected result disagree.')

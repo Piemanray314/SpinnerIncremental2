@@ -28,8 +28,7 @@ export function slotPrestigeQuote(state: Partial<Record<Currency, string>>, slot
 
 export function slotCost(x: number, slot?: SlotInstance): Price {
   const pies = slotPriceAt(x, slot?.baseValue ?? '1', slot?.quality ?? 1, slot?.purity ?? 1)
-  // Explicit consequence of the owner's floor formula for small rolled bases.
-  return pies === '0' ? { free: true } : { pies }
+  return { pies }
 }
 export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: currentWheelPrice(x, wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {

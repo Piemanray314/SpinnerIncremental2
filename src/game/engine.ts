@@ -164,7 +164,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       id: state.accepted + 1,
       startedAt: now,
       durationMs: spinDuration(state.upgrades),
-      calculationVersion: 13,
+      calculationVersion: 14,
       comboRotations: state.upgrades[UPGRADE.comboRotations] > 0,
       comboUpgrades: combos,
       mainCurrency,
@@ -291,7 +291,7 @@ export function transact(state: GameState, action: Action, random?: () => number
         ),
       )
       wheel.lastUpgradeCost = wheelCost(wheel.level - 1, wheel).rotations!
-      wheel.priceRevision = 'wheel-5'
+      wheel.priceRevision = 'wheel-6'
       break
     }
     case 'buy-global': {

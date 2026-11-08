@@ -1,3 +1,4 @@
+import {SlotValueContext} from './slotValueDisplay'
 import { secondSupportId } from '../game/guide'
 import { GuideBadge } from './GuideBadge'
 import { spinEditProblem } from '../game/actionRules'
@@ -17,6 +18,7 @@ import { ItemTabs } from './ItemTabs'
 
 export function BuildEditor({ state, disabled, action, openItem, selection = null, focusRequest=0, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; openItem: (kind: 'slot' | 'wheel', id: string) => void; selection?: ItemSelection; notificationsDisabled?:boolean; focusRequest?:number }) {
   const { formatNumber } = useFormatting()
+  const [valueMode,setValueMode]=useUiState('itemValues',previous=>previous??'effective')
   const initial = buildFocus(state, selection)
   const [remembered,setRemembered]=useUiState('build',previous=>{
     if(previous&&(!selection||previous.request===focusRequest))return previous
@@ -42,7 +44,7 @@ export function BuildEditor({ state, disabled, action, openItem, selection = nul
   const openName=kind==='wheel'?state.wheels.find(w=>w.id===openId)?.name:state.slots.find(s=>s.id===openId)?.name
   const activeEdit=!!state.pending&&activeWheels(state).some(w=>w.id===wheel.id)
   const cycle = (direction: number) => { setWheelId(wheels[(wheelIndex + direction + wheels.length) % wheels.length].id); setPosition(null) }
-  return <section className="screen build-screen"><div className="screen-heading"><h1>Build</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled} /></div>
+  return <SlotValueContext.Provider value={{mode:valueMode,wheelId:wheel.id}}><section className="screen build-screen"><div className="screen-heading"><h1>Build</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled} /></div>
     <ItemTabs action={action} state={state} context="Build" kind={kind} select={setKind} />
     <div className="collection-panel"><div className="split-screen build-columns">
 
@@ -53,7 +55,7 @@ export function BuildEditor({ state, disabled, action, openItem, selection = nul
           else { action({ type: 'swap-wheel', activeWheelId: wheel.id, selectedWheelId: ownedWheelId! }); setWheelId(ownedWheelId!); setPosition(null) }
         }}>Replace</button><button disabled={disabled || activeEdit || (kind === 'slot' ? !slotId : wheel.id === state.loadout.mainWheelId || !activeWheels(state).some(w => w.id === wheel.id))} onClick={() => { action(kind === 'slot' ? { type: 'remove-slot', wheelId: wheel.id, position: position! } : { type: 'remove-wheel', wheelId: wheel.id }); setPosition(null) }}>Remove</button><button disabled={!openId} title={openName?'Open '+openName+' in Inventory.':'Select an item to open.'} onClick={() => {if(openId)openItem(kind,openId)}}>Open</button></div>
         <p className="capacity-readout">Capacity: {formatNumber(usedCapacity(state, wheel))} / {formatNumber(wheelCapacity(wheel))}<span>Slots: {formatNumber(wheel.slots.filter(Boolean).length)} / {formatNumber(frame.maxSlots)}</span></p>
-        <WheelView wheel={wheel} state={state} main editor onSelect={kind === 'slot' ? choosePosition : undefined} recentPosition={lastSelected==='wheel-position'} selectedPosition={kind === 'slot' ? position : null} disabled={disabled} />
+        <WheelView valueMode={valueMode} onToggleValues={()=>setValueMode(valueMode==='base'?'effective':'base')} wheel={wheel} state={state} main editor onSelect={kind === 'slot' ? choosePosition : undefined} recentPosition={lastSelected==='wheel-position'} selectedPosition={kind === 'slot' ? position : null} disabled={disabled} />
         <h2 className="build-level">Level {formatNumber(wheel.level)}</h2><p className="wheel-effects">[<WheelProduction level={wheel.level} type={frame.type} />]</p>
         {kind === 'wheel' && canAdd && <button className="add-support" disabled={disabled || !!state.pending || state.loadout.supportWheelIds.length >= supportCapacity(state.upgrades)} onClick={() => { action({ type: 'add-wheel', wheelId: selectedWheel!.id }); setWheelId(selectedWheel!.id) }}>Add Support{(state.guide.step!==7||selectedWheel?.id===secondSupportId)&&<GuideBadge state={state} target="build:add-support" />}</button>}
         <p className="support-capacity">Active Supports: {formatNumber(state.loadout.supportWheelIds.length)} / {formatNumber(supportCapacity(state.upgrades))}</p>
@@ -61,5 +63,5 @@ export function BuildEditor({ state, disabled, action, openItem, selection = nul
         <div className="wheel-cycle"><button onClick={() => cycle(-1)} aria-label="Previous Active Wheel">◀ Previous</button><span>{formatNumber(wheelIndex + 1)} / {formatNumber(wheels.length)}</span><button onClick={() => cycle(1)} aria-label="Next Active Wheel">Next ▶</button></div>
       </article>
     </div></div>
-  </section>
+  </section></SlotValueContext.Provider>
 }

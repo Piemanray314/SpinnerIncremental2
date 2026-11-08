@@ -1,4 +1,4 @@
-import { nonPieTerms, compressedScale } from './calculationV6'
+import { nonPieTerms, compressedScale } from './calculationV7'
 import { resourceRewards } from './resourceRewardCore'
 import type { Landing, ComboInputs, SpinUpgrades } from './types'
 // The policy stays frozen with its accepted calculation format.

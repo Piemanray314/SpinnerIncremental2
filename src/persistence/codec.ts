@@ -68,7 +68,7 @@ interface StoredWheel {
   s: (string | null)[]
   a: number
   c: StoredAmount
-  p: 1 | 2 | 3 | 4 | 5
+  p: 1 | 2 | 3 | 4 | 5 | 6
   h: [WheelInstance['combo']['color'], number]
   q: number
   u: number
@@ -192,7 +192,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
               ? 3
               : w.priceRevision === 'wheel-4'
                 ? 4
-                : 5,
+                : w.priceRevision === 'wheel-5' ? 5 : 6,
       h: [w.combo.color, w.combo.count],
       q: w.quality,
       u: w.purity,
@@ -245,7 +245,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       record(raw.slotcha) &&
       record(raw.slotcha.offer) &&
       typeof raw.slotcha.offer.v === 'number' &&
-      raw.slotcha.offer.v > 4
+      raw.slotcha.offer.v > (Number(raw.version)<=18?4:5)
     )
       throw new SaveProblem(
         'SAVE_NEWER',

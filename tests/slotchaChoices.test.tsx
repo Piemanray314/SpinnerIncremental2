@@ -17,7 +17,7 @@ const unlocked=()=>transact(funded(),{type:'buy-global',upgradeId:UPGRADE.spinni
 const ready=()=>settleSlotcha(acceptSlotcha(unlocked(),1000,()=>.3),16000)
 // Each v15 source below explicitly describes its accepted sequence.
 async function storage(){const factory=new IDBFactory(),repo=new SaveRepository(factory,'choices');await repo.open();const db=await new Promise<IDBDatabase>(resolve=>{const r=factory.open('choices',1);r.onsuccess=()=>resolve(r.result)});return {repo,db,write:(key:string,value:unknown)=>new Promise<void>((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(value,key);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}),read:(key:string)=>new Promise<unknown>(resolve=>{const r=db.transaction('saves').objectStore('saves').get(key);r.onsuccess=()=>resolve(r.result)})}}
-function source15(){const current=encodeSave(unlocked());const {offer:_,giftGranted:__,...slotcha}=current.slotcha;void _;void __;return {...current,version:15,slotcha}}
+function source15(){const current=encodeSave(unlocked());current.wheels.forEach(w=>w.p=5);const {offer:_,giftGranted:__,...slotcha}=current.slotcha;void _;void __;return {...current,version:15,slotcha}}
 describe('Slotcha gifts and claim boundary',()=>{
  it('grants one of each exact base, T1/Q1/P1, unique IDs and weighted colors in the paid unlock transaction',()=>{
   const random=vi.fn(()=>.999999),s=transact(funded(),{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1},random)
@@ -31,7 +31,7 @@ describe('Slotcha gifts and claim boundary',()=>{
   expect(()=>transact(s,{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1},random)).toThrow('four');expect(s).toEqual(before);expect(random).not.toHaveBeenCalled()
  })
  it('saves a completed unclaimed result without owning it, then claims exactly once',()=>{
-  const s=ready();expect(s.slots).toHaveLength(9);expect(s.slotcha).toMatchObject({accepted:1,settled:0,pending:null,offer:{version:4,attempt:0,paidScraps:'0'},lastSlotId:null,readyAt:0})
+  const s=ready();expect(s.slots).toHaveLength(9);expect(s.slotcha).toMatchObject({accepted:1,settled:0,pending:null,offer:{version:5,attempt:0,paidScraps:'0'},lastSlotId:null,readyAt:0})
   const decoded=decodeSave(encodeSave(s));expect(decoded).toEqual(s);expect(()=>acceptSlotcha(s,20000,()=>0)).toThrow('Claim or reroll')
   const done=claimSlotcha(decoded,20000);expect(done.slots).toHaveLength(10);expect(done.slotcha).toMatchObject({settled:1,offer:null,lastSlotId:'s10',readyAt:0});expect(()=>claimSlotcha(done,20001)).toThrow();expect(done.lifetimeScraps).toBe('100')
  })
@@ -60,7 +60,7 @@ describe('Slotcha gifts and claim boundary',()=>{
  })
  it('validates offer geometry, receipt, exclusive state and newer versions',()=>{
   const wire=encodeSave(ready());for(const mutate of [(w:typeof wire)=>{w.slotcha.pending=w.slotcha.offer},(w:typeof wire)=>{w.slotcha.offer!.j=2},(w:typeof wire)=>{w.slotcha.offer!.k=['1',0]},(w:typeof wire)=>{w.slotcha.offer!.base.i=99},(w:typeof wire)=>{w.slotcha.accepted=0}]){const bad=structuredClone(wire);mutate(bad);expect(()=>decodeSave(bad)).toThrow()}
-  const future=structuredClone(wire);Object.assign(future.slotcha.offer!,{v:5});expect(()=>decodeSave(future)).toThrow('newer');Object.assign(future,{upgrades:{future:1}});expect(()=>decodeSave(future)).toThrow('newer')
+  const future=structuredClone(wire);Object.assign(future.slotcha.offer!,{v:6});expect(()=>decodeSave(future)).toThrow('newer');Object.assign(future,{upgrades:{future:1}});expect(()=>decodeSave(future)).toThrow('newer')
  })
  it('shows Claim and a currency-formatted Reroll quote in place of Purchase',()=>{
   const state=ready(),view={state,mode:'active',busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]} as View
@@ -77,7 +77,7 @@ describe('preserving schema 15 and durable choices',()=>{
  })
  it('keeps previously accepted v3 auto-grants while new v4 results await Claim',()=>{
   const s=unlocked();s.slotcha.pending=generateSlotcha(1,1000,()=>.3);s.slotcha.accepted=1
-  const current=encodeSave(s),{offer:_,giftGranted:__,...oldSlotcha}=current.slotcha;void _;void __;const old={...current,version:15,slotcha:oldSlotcha}
+  const current=encodeSave(s);current.wheels.forEach(w=>w.p=5);const {offer:_,giftGranted:__,...oldSlotcha}=current.slotcha;void _;void __;const old={...current,version:15,slotcha:oldSlotcha}
   const done=settleSlotcha(decodeSave(old),16000);expect(done.slots).toHaveLength(10);expect(done.slotcha.offer).toBeNull();expect(done.slotcha.settled).toBe(1)
  })
  it('grants the existing-owner gift once with injected randomness on activation',async()=>{
@@ -89,7 +89,7 @@ describe('preserving schema 15 and durable choices',()=>{
   try{await x.repo.save(state,null);const random=vi.fn(()=>.3),game=new GameController(x.repo,{mono:()=>0,wall:()=>1000},random);await game.activate();expect(game.getSnapshot()).toMatchObject({mode:'active',state:{slotcha:{giftGranted:false}}});expect(random).not.toHaveBeenCalled();for(const id of ['s253','s254','s255','s256'])await game.action({type:'scrap',kind:'slot',id});await game.action({type:'claim-slotcha-gift'});expect(game.getSnapshot().state?.slots).toHaveLength(256);expect(game.getSnapshot().state?.slotcha.giftGranted).toBe(true);expect(random).toHaveBeenCalledTimes(8)}finally{x.repo.close();x.db.close()}
  })
  it('recovers one whole unclaimed backup and claims it without duplicating a later grant',async()=>{
-  const x=await storage(),offer=ready();try{await x.write('current','broken');await x.write('backup',encodeSave(offer));expect(await x.repo.load()).toMatchObject({kind:'recovery',backup:{slotcha:{offer:{version:4}}}});await x.repo.recover();const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Expected recovered state');const claimed=claimSlotcha(loaded.state,20000);await x.repo.save(claimed,loaded.state.revision);const again=await x.repo.load();expect(again).toMatchObject({kind:'ready',state:{slotcha:{offer:null,settled:1}}});if(again.kind==='ready'&&again.state)expect(()=>claimSlotcha(again.state!,20000)).toThrow()}finally{x.repo.close();x.db.close()}
+  const x=await storage(),offer=ready();try{await x.write('current','broken');await x.write('backup',encodeSave(offer));expect(await x.repo.load()).toMatchObject({kind:'recovery',backup:{slotcha:{offer:{version:5}}}});await x.repo.recover();const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Expected recovered state');const claimed=claimSlotcha(loaded.state,20000);await x.repo.save(claimed,loaded.state.revision);const again=await x.repo.load();expect(again).toMatchObject({kind:'ready',state:{slotcha:{offer:null,settled:1}}});if(again.kind==='ready'&&again.state)expect(()=>claimSlotcha(again.state!,20000)).toThrow()}finally{x.repo.close();x.db.close()}
  })
  it('serializes repeated Claim/Reroll clicks, persists an offer and retries a failed claim without duplication',async()=>{
   class Failure extends SaveRepository{fail=false;override async save(...args:Parameters<SaveRepository['save']>){if(this.fail)throw Error('Disk fixture');return super.save(...args)}}

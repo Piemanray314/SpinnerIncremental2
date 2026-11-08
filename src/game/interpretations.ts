@@ -1,3 +1,5 @@
+import {slotCalculationV7} from './calculationV7'
+import {calculateResourceRewards as resourcesV2} from './resourceRewardsV2'
 import { calculate, criticalCalculation, slotCalculationV1 } from './calculationV1'
 import { slotCalculationV2 } from './calculationV2'
 import { slotCalculationV3 } from './calculationV3'
@@ -59,10 +61,11 @@ const interpretations: Readonly<Record<Spin['calculationVersion'], Interpretatio
     10: { ...play9, slot: slotCalculationV3 },
     11: { ...play9, slot: slotCalculationV4 },
     12: { ...play9, slot: slotCalculationV5, rewards: (l, c, u, r) => resourcesV1(l, c!, u, r) },
+    14: { ...play9, slot: slotCalculationV7, rewards: (l,c,u,r)=>calculateResourceRewards(l,c!,u,r) },
     13: {
       ...play9,
       slot: slotCalculationV6,
-      rewards: (l, c, u, r) => calculateResourceRewards(l, c!, u, r),
+      rewards: (l, c, u, r) => resourcesV2(l, c!, u, r),
     },
   },
 )
