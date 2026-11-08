@@ -1,3 +1,4 @@
+import {nextRevision} from './revision'
 import { UPGRADE } from '../content/upgradeIds'
 import { canAfford } from './costs'
 import { CalculationError, RuleRejection } from './errors'
@@ -17,7 +18,7 @@ export function rerollSlotcha(state: GameState, now:number, random:()=>number):G
   const price=slotchaRerollPrice(offer.attempt); validatePrice(price)
   if (!canAfford(state,priceCosts(price))) throw new RuleRejection('You cannot afford this reroll.')
   const pending = { ...generateSlotcha(offer.id, now, random), version:4 as const, attempt:offer.attempt+1, paidScraps:price.scraps!, paidRotations:offer.paidRotations }
-  return { ...state, revision:state.revision+1, scraps:minus(state.scraps,price.scraps!), slotcha:{...state.slotcha,offer:null,pending} }
+  return { ...state, revision:nextRevision(state.revision), scraps:minus(state.scraps,price.scraps!), slotcha:{...state.slotcha,offer:null,pending} }
 }
 export function claimSlotcha(state:GameState,now:number):GameState {
   validateSlotcha(state.slotcha)
@@ -28,6 +29,6 @@ export function claimSlotcha(state:GameState,now:number):GameState {
   const next=structuredClone(state),slot=createRolledSlot('s'+next.nextSlot++,offer)
   next.slots.push(slot);next.inventory.push(slot.id);notifyOwned(next,[slot.id],[])
   next.slotcha={...next.slotcha,offer:null,settled:offer.id,lastSlotId:slot.id,readyAt:offer.cooldownMs?now+offer.cooldownMs:0}
-  next.revision++
+  next.revision=nextRevision(next.revision)
   return next
 }

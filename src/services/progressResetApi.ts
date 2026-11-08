@@ -15,6 +15,7 @@ export async function verifyResetAnswer(input: ResetInput, signal: AbortSignal):
   if (!object(raw) || typeof raw.valid !== 'boolean') throw new CloudRequestError('protocol', 'The pi answer could not be verified.')
   return raw.valid
 }
+export const acknowledgeProgressReset=(input:ResetInput,signal:AbortSignal)=>cloudCall('reset-ack',signal,input)
 export async function commitProgressReset(input: ResetInput, signal: AbortSignal): Promise<ResetReceipt> {
   const raw = await cloudCall('reset', signal, input)
   if (!object(raw) || raw.resetId !== input.id) throw new CloudRequestError('protocol', 'Reset completion could not be confirmed. Reload to retry the same reset.')

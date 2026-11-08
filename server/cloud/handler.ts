@@ -1,3 +1,4 @@
+import {requestMetric} from './metrics'
 import { resetRequest } from './reset'
 import { leaderboardSnapshot, submitLeaderboard } from './leaderboards'
 import type { CloudDependencies, CloudEnv } from './types'
@@ -6,13 +7,13 @@ import { CloudError, configured, json, sameOrigin } from './http'
 import { info, saveOrLoad } from './saves'
 import { renamePlayer } from './players'
 import { cloudFailureCategory } from './diagnostics'
-export async function handleCloud(request: Request, env: CloudEnv, dependencies: CloudDependencies = { fetch: (input, init) => globalThis.fetch(input, init), now: Date.now }): Promise<Response> {
+async function processCloud(request: Request, env: CloudEnv, dependencies: CloudDependencies = { fetch: (input, init) => globalThis.fetch(input, init), now: Date.now }): Promise<Response> {
   let action = 'unknown'
   try {
     const route = new URL(request.url).pathname.replace(/\/$/, '').slice('/api/cloud/'.length)
-    if (!['session', 'login', 'callback', 'logout', 'save', 'load', 'profile', 'leaderboards', 'reset-challenge', 'reset-verify', 'reset'].includes(route)) return json({ error: { code: 'not_found', message: 'Unknown cloud action.' } }, 404)
+    if (!['session', 'login', 'callback', 'logout', 'save', 'load', 'profile', 'leaderboards', 'reset-challenge', 'reset-verify', 'reset-ack', 'reset'].includes(route)) return json({ error: { code: 'not_found', message: 'Unknown cloud action.' } }, 404)
     action = route
-    if (['reset-challenge', 'reset-verify', 'reset'].includes(route)) { sameOrigin(request, env); if (request.method !== 'POST') return json({ error: { code: 'method', message: 'Use POST for progress reset.' } }, 405); return await resetRequest(request, env, dependencies, route) }
+    if (['reset-challenge', 'reset-verify', 'reset-ack', 'reset'].includes(route)) { sameOrigin(request, env); if (request.method !== 'POST') return json({ error: { code: 'method', message: 'Use POST for progress reset.' } }, 405); return await resetRequest(request, env, dependencies, route) }
     if (!configured(env)) return route === 'session' ? json({ available: false }) : json({ error: { code: 'unavailable', message: 'Cloud saving is not configured on this deployment.' } }, 503)
     sameOrigin(request, env)
     if (route === 'leaderboards' ? !['GET','POST'].includes(request.method) : ['session', 'login', 'callback'].includes(route) ? request.method !== 'GET' : request.method !== 'POST') return json({ error: { code: 'method', message: 'Unsupported cloud request method.' } }, 405)
@@ -33,7 +34,13 @@ export async function handleCloud(request: Request, env: CloudEnv, dependencies:
     const reference = crypto.randomUUID()
     const category = cloudFailureCategory(error)
     console.error('Spinner cloud request failed', { reference, action, category })
-    if (['reset-challenge', 'reset-verify', 'reset'].includes(action) && category === 'd1_schema') return json({ error: { code: 'reset_unavailable', message: 'Reset Progress is unavailable on this server. Please contact the game owner.', reference } }, 503)
+    if (['reset-challenge', 'reset-verify', 'reset-ack', 'reset'].includes(action) && category === 'd1_schema') return json({ error: { code: 'reset_unavailable', message: 'Reset Progress is unavailable on this server. Please contact the game owner.', reference } }, 503)
     return json({ error: { code: 'storage', message: action==='leaderboards'?'Leaderboards are unavailable. Local progress is unchanged.':'Cloud storage is unavailable. Local progress is unchanged. Retry the same action.', reference } }, 503)
   }
+}
+
+export async function handleCloud(request:Request,env:CloudEnv,dependencies:CloudDependencies={fetch:(input,init)=>globalThis.fetch(input,init),now:Date.now}):Promise<Response>{
+ const start=performance.now(),response=await processCloud(request,env,dependencies)
+ requestMetric(env,request,response,performance.now()-start)
+ return response
 }

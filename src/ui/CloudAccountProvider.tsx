@@ -9,8 +9,14 @@ export function CloudAccountProvider({ children }: { children: ReactNode }) {
   const request = useRef(0), alive = useRef(true)
   const refresh = useCallback(async (signal: AbortSignal) => {
     signal.throwIfAborted()
-    const id = ++request.current, value = await cloudSession(signal)
-    if (!signal.aborted && alive.current && id === request.current) setSession(current => value.available && value.account && current?.available && current.account?.accountId === value.account.accountId ? { available: true, account: mergeCloudAccount(current.account, value.account) } : value)
+    const id=++request.current
+    try{
+      const value=await cloudSession(signal)
+      if(!signal.aborted&&alive.current&&id===request.current)setSession(current=>value.available&&value.account&&current?.available&&current.account?.accountId===value.account.accountId?{available:true,account:mergeCloudAccount(current.account,value.account)}:value)
+    }catch(error){
+      if(!signal.aborted&&alive.current&&id===request.current)setSession(current=>current?.available?current:{available:false,error:'Account status could not load. Local play remains available.'})
+      throw error
+    }
   }, [])
   const updateAccount = useCallback((account: CloudInfo) => {
     if (alive.current) setSession(current => current?.available && current.account?.accountId === account.accountId ? { available: true, account: mergeCloudAccount(current.account, account) } : current)
@@ -21,7 +27,7 @@ export function CloudAccountProvider({ children }: { children: ReactNode }) {
     const life = new AbortController(); alive.current = true
     const cancel = () => life.abort()
     window.addEventListener('pagehide', cancel)
-    void refresh(life.signal).catch(() => { if (!life.signal.aborted && alive.current) setSession({ available: false }) })
+    void refresh(life.signal).catch(() => { /* refresh owns stale-request and error handling. */ })
     return () => { alive.current = false; cancel(); window.removeEventListener('pagehide', cancel) }
   }, [refresh])
   return <CloudAccountContext.Provider value={{ session, refresh, updateAccount, clearAccount, signOut }}>{children}</CloudAccountContext.Provider>

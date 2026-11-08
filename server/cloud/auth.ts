@@ -1,7 +1,7 @@
 import type { CloudDependencies, CloudEnv } from './types'
 import { CloudError, cookie, cookieName, cookies, hash, json, origin, randomToken } from './http'
 import { discordAvatar, playerStatements } from './players'
-export { readProfile as profile } from './players'
+export { readProfileMetadata as profile } from './players'
 const SESSION_SECONDS = 7 * 24 * 60 * 60
 const redirect = (url: string, headers: HeadersInit = {}) => new Response(null, { status: 303, headers: { ...headers, Location: url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
 export async function identity(request: Request, env: CloudEnv, deps: CloudDependencies): Promise<string | null> {

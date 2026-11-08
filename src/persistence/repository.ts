@@ -1,3 +1,5 @@
+import {pruneRedundantArchives} from './archiveRetention'
+import {PRESERVING_ARCHIVES} from './sourceFormats'
 import { frameRepairPlan } from './frameRepair'
 import { CHECKPOINT_RECENT, CHECKPOINT_OLDER, CHECKPOINT_INTERVAL_MS, readCheckpoint, rebaseCheckpoints } from './checkpoints'
 import { freshState } from '../game/engine'
@@ -67,8 +69,10 @@ export class SaveRepository {
       // Storage failures are retried; they never imply malformed progress.
       if (!(error instanceof SaveProblem)) throw error
       if (protectedFailure(error)) return { kind: 'blocked', message: error.message, checkId: error.checkId }
-      if (['WHEEL_LEVEL_COST', 'ITEM_QUALITY_PURITY'].includes(error.checkId)) await this.recordIntegrity(error.checkId)
-      let good: GameState | null = null
+      if (['WHEEL_LEVEL_COST', 'ITEM_QUALITY_PURITY'].includes(error.checkId)) {
+        try { await this.recordIntegrity(error.checkId) } catch { /* Optional diagnostics must not prevent checkpoint recovery. */ }
+      }
+      let good: GameState | null
       try { good = this.recoveryPoint(backup, recent, older) } catch (problem) { if (problem instanceof SaveProblem && protectedFailure(problem)) return { kind: 'blocked', message: problem.message, checkId: problem.checkId }; throw problem }
       let canRepair = false
       if (error.checkId === 'FRAME_SCHEMA') { try { canRepair = !!frameRepairPlan(current, backup, this.policy) } catch { /* No automatic repair of any other inconsistency. */ } }
@@ -111,6 +115,7 @@ export class SaveRepository {
           store.add({ current: current.result, backup: backup.result }, archiveKey)
           rebaseCheckpoints(store, repaired, this.now(), archiveKey)
           store.put(repaired, 'current'); store.put(recovery, 'backup')
+          pruneRedundantArchives(store)
         } catch (error) { failure = error; tx.abort() }
       }
       tx.oncomplete = () => resolve()
@@ -120,20 +125,22 @@ export class SaveRepository {
   private async migrateRecords(): Promise<GameState> {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
-      const current = store.get('current'), backup = store.get('backup'), archive=store.get('pre-combo-update-v14'), protectionArchive=store.get('pre-item-protection-v15'), slotchaArchive=store.get('pre-slotcha-choices-v16'), collectionArchive=store.get('pre-collection-qol-v17'), resourceArchive=store.get('pre-resource-scaling-v18'), guideArchive=store.get('pre-guide-extension-v19')
+      const current = store.get('current'), backup = store.get('backup'), archives=PRESERVING_ARCHIVES.map(plan=>({plan,request:store.get(plan.key)}))
       let state: GameState, failure: unknown
-      guideArchive.onsuccess = () => {
+      archives[archives.length-1].request.onsuccess = () => {
         try {
           state = this.decode(current.result)
           let recovery = state
           try { if (backup.result !== undefined) recovery = this.decode(backup.result) } catch (error) { if (protectedFailure(error)) throw error }
           if (!this.needsMigration(current.result) && !this.needsMigration(backup.result)) return
-          if(guideArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<19))store.put({current:current.result,backup:backup.result},'pre-guide-extension-v19')
-          if(resourceArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<18))store.put({current:current.result,backup:backup.result},'pre-resource-scaling-v18')
-          if(collectionArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<17))store.put({current:current.result,backup:backup.result},'pre-collection-qol-v17')
-          if(slotchaArchive.result===undefined&&[current.result,backup.result].some(raw=>Number((raw as {version?:number})?.version)<16))store.put({current:current.result,backup:backup.result},'pre-slotcha-choices-v16')
-          if((current.result as {version?:number})?.version===14||(backup.result as {version?:number})?.version===14){if(protectionArchive.result===undefined)store.put({current:current.result,backup:backup.result},'pre-item-protection-v15')}
-          else if((current.result as {version?:number})?.version===13||(backup.result as {version?:number})?.version===13){if(archive.result===undefined)store.put({current:current.result,backup:backup.result},'pre-combo-update-v14')}else store.put({ current: current.result, backup: backup.result }, 'pre-rules-migration')
+          const pair={current:current.result,backup:backup.result}
+          const versions=[current.result,backup.result].map(raw=>Number((raw as {version?:number})?.version))
+          // v13/v14 historically used their dedicated archives; keep their keys.
+          for(const {plan,request} of archives){
+            const needed=plan.before<=15?versions.includes(plan.before-1):versions.some(version=>version<plan.before)
+            if(needed&&request.result===undefined)store.put(pair,plan.key)
+          }
+          if(!versions.includes(13)&&!versions.includes(14))store.put(pair,'pre-rules-migration')
           store.put(this.encode(state), 'current'); store.put(this.encode(recovery), 'backup')
         } catch (error) { failure = error; tx.abort() }
       }
@@ -168,6 +175,7 @@ export class SaveRepository {
           if (archive.result === undefined) store.put({ current: current.result, backup: backup.result }, 'pre-guide-reset-v13')
           rebaseCheckpoints(store, wire, this.now(), 'pre-guide-reset-v13')
           store.put(wire, 'current'); store.put(wire, 'backup')
+          pruneRedundantArchives(store)
         } catch (error) { failure = error; tx.abort() }
       }
       tx.oncomplete = () => resolve(state)

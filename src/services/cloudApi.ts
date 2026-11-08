@@ -38,7 +38,7 @@ export const cloudLogout = (signal: AbortSignal) => cloudCall('logout', signal, 
 export function cloudSave(input: CloudOperation, state: GameState, signal: AbortSignal) {
   const snapshot = encodeSave(state)
   if (new TextEncoder().encode(JSON.stringify(snapshot)).length > CLOUD_MAX_BYTES) throw new CloudRequestError('size', 'This save is too large for cloud storage.')
-  return receipt(cloudCall('save', signal, { ...input, snapshot }), input.accountId)
+  return receipt(cloudCall('save', signal, { ...input, reportedAt: Date.now(), snapshot }), input.accountId)
 }
-export const cloudLoad = (input: CloudOperation, signal: AbortSignal) => receipt(cloudCall('load', signal, input), input.accountId)
+export const cloudLoad = (input: CloudOperation, signal: AbortSignal) => receipt(cloudCall('load', signal, { ...input, reportedAt: Date.now() }), input.accountId)
 export const changePlayerName = (accountId: string, name: string, signal: AbortSignal) => receipt(cloudCall('profile', signal, { accountId, name }), accountId)

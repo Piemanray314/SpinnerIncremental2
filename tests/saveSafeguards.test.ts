@@ -178,3 +178,12 @@ describe('spaced local safety checkpoints', () => {
     }finally{x.close()}
   })
 })
+it('offers the valid backup even when an optional integrity diagnostic write fails',async()=>{
+ const f=await setup();try{
+  const good=codec.encodeSave(fullBuild()),broken=structuredClone(good);broken.wheels[0].c=['1',9]
+  await f.put('current',broken);await f.put('backup',good)
+  const original=IDBObjectStore.prototype.put
+  vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value:unknown,key?:IDBValidKey){if(key==='integrity-diagnostic')throw Error('quota');return original.call(this,value,key)})
+  const loaded=await f.repository.load();expect(loaded.kind).toBe('recovery');if(loaded.kind==='recovery')expect(loaded.backup).toEqual(codec.decodeSave(good))
+ }finally{f.close()}
+})

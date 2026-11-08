@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { seekWheelAnimation } from './wheelAnimation'
 import { point } from '../game/geometry'
 import { weightedSectors } from '../game/weightedWheel'
 import type { WeightedRoll } from '../game/slotchaTypes'
@@ -8,9 +9,8 @@ export function SlotchaWheel({ roll, labels, stageStart, elapsed, reduced, color
   const sectors = weightedSectors(roll.entries), total = roll.entries.reduce((sum,e) => sum+e.weight,0)
   useEffect(() => {
     if (!rotating.current || reduced || stageStart < 0) return
-    const animation = rotating.current.animate([{ transform: 'rotate(' + roll.from + 'deg)' }, { transform: 'rotate(' + (roll.from + roll.travel) + 'deg)' }], { duration: 3000, easing: 'cubic-bezier(0.15,0.65,0.25,1)', fill: 'forwards' })
-    animation.currentTime = Math.max(0, Math.min(3000, elapsed() - stageStart))
-    return () => animation.cancel()
+    const animation = seekWheelAnimation(rotating.current, roll.from, roll.travel, 3000, elapsed() - stageStart)
+    return () => animation?.cancel()
   }, [roll, stageStart, elapsed, reduced])
   return <svg className="slotcha-wheel" viewBox="0 0 300 310" role="img" aria-label={labels.join(', ')}>
     <circle cx="150" cy="150" r="143" className="slotcha-rim" />

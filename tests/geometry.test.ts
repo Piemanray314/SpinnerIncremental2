@@ -1,6 +1,7 @@
 import { fullBuild as freshState } from './fixtures/build'
 import { describe, expect, it } from 'vitest'
 import { acceptSpin, settleSpin } from '../src/game/engine'
+import { amount, decimal } from '../src/game/numbers'
 import { landedIndex, normalize, travelToAngle } from '../src/game/geometry'
 import { formatNumber as formatRotations } from '../src/presentation/numbers'
 describe('continuous angle landing and display precision', () => {
@@ -14,7 +15,8 @@ describe('continuous angle landing and display precision', () => {
       expect(l.travel).toBeLessThan(1440)
     }
     const done = settleSpin(pending, 3000)
-    expect(done.pies).toBe('31.4496')
+    // Both supports land on empty positions; the Level-1 main contributes 3 × 2.
+    expect(done.pies).toBe('6')
     expect(done.last!.landings[0].index).toBe(1)
   })
   it('keeps rendered travel and paid positions consistent at floating-point boundaries', () => {
@@ -32,7 +34,7 @@ describe('continuous angle landing and display precision', () => {
     expect(formatRotations('12345')).toBe('12,345')
     const done = settleSpin(acceptSpin(freshState(), 0, () => 0.3), 3000)
     const exact = done.rotations
-    expect(formatRotations(exact)).toBe('10')
-    expect(done.rotations).toBe('10.225')
+    expect(formatRotations(exact)).toBe('11')
+    expect(done.rotations).toBe(amount(decimal(1377 + 1368 + 1362).div(360)))
   })
 })

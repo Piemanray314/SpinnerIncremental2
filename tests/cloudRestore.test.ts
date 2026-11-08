@@ -107,9 +107,9 @@ describe('explicit cloud client protocol', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/cloud/save')
     const options = fetch.mock.calls[0][1]
     expect(options.credentials).toBe('same-origin'); expect(options.headers['X-Spinner-Request']).toBe('1')
-    expect(JSON.parse(options.body)).toEqual({ ...op, snapshot: encodeSave(pending) })
-    expect(fetch.mock.calls[1][1].body).toBe(options.body)
-    await cloudLoad(op, signal()); expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual(op)
+    expect(JSON.parse(options.body)).toEqual({ ...op, reportedAt:expect.any(Number), snapshot: encodeSave(pending) })
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ ...op, snapshot:encodeSave(pending) })
+    await cloudLoad(op, signal()); expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({...op,reportedAt:expect.any(Number)})
   })
   it('distinguishes unconfigured hosting, cooldown and server errors without reporting false success', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(new Response('<html>static</html>')).mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'cooldown', message: 'Wait', retryAt: 99 } }), { status: 429, headers: { 'Content-Type': 'application/json' } }))

@@ -8,6 +8,7 @@ import { changePlayerName } from '../src/services/cloudApi'
 import { Settings } from '../src/ui/Settings'
 import { freshState } from '../src/game/engine'
 import type { CloudInfo } from '../src/services/cloudTypes'
+vi.mock('../src/runtime/browser',()=>({game:{getSnapshot:vi.fn()},startBrowserRuntime:vi.fn(),stopBrowserRuntime:vi.fn()}))
 const account: CloudInfo = { accountId: '123456789012345678', playerId: 2, displayName: 'Player 2', avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', nextNameChangeAt: 0, hasSave: false, revision: 0, savedAt: null, nextAllowedAt: 0, ownerExempt: false }
 afterEach(() => vi.unstubAllGlobals())
 describe('Settings profile presentation', () => {

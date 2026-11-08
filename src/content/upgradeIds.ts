@@ -24,3 +24,6 @@ export const V13_UPGRADE_IDS=Object.freeze(Object.values(LEGACY_UPGRADE_MAP))
 
 // Frozen complete schema-14 domain; do not extend with later catalog entries.
 export const V14_UPGRADE_IDS=Object.freeze([...V13_UPGRADE_IDS,'001007','001008','001009','001010'] as const)
+
+// Frozen schema15..19 domain; future additions require their own source transition.
+export const V15_UPGRADE_IDS=Object.freeze([...V14_UPGRADE_IDS,'000004'] as const)

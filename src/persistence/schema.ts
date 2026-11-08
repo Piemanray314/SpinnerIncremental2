@@ -1,3 +1,4 @@
+import {assertPendingOwnership} from '../game/consistency'
 import {LAST_GUIDE_STEP} from '../content/guide'
 import {validGuiScale} from '../content/guiScale'
 import { validComboHistory } from '../game/combos'
@@ -127,7 +128,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   if(state.pending && state.pending.calculationVersion>=8){
     requireCheck(state.pending.landings.every(l=>{const h=state.wheels.find(w=>w.id===l.wheelId)?.combo;return !h||l.combo?.previous.color===h.color&&l.combo?.previous.count===h.count}),'COMBO_HISTORY','Accepted combo history disagrees with its owned checkpoint.')
   }
-  if (state.pending) { validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
+  if (state.pending) { try { assertPendingOwnership(state) } catch { throw new SaveProblem('PENDING_OWNERSHIP', 'Accepted wheel and slot identities disagree with the equipped build.') } validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
   if (state.last) { validateSavedSpin(state.last); requireCheck(state.last.id === state.settled, 'SPIN_SEQUENCE', 'Completed spin ID disagrees.') }
   return state
 }

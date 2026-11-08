@@ -2,7 +2,6 @@ import { amount, decimal } from './numbers'
 import type { Amount } from './numbers'
 import { CalculationError, NumericRangeError, assertNever } from './errors'
 
-export const ITEM_RATINGS = Object.freeze(Array.from({ length: 20 }, (_, index) => index + 1))
 export const validItemRating = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 20
 export function assertItemRatings(quality: number, purity: number): void {
   if (!validItemRating(quality) || !validItemRating(purity)) throw new CalculationError('ITEM_QUALITY_PURITY', 'Quality and purity must be integers from 1 to 20.')

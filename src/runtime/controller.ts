@@ -1,3 +1,5 @@
+import {nextRevision} from '../game/revision'
+import {consistencyChecks} from '../game/consistency'
 import { claimSlotcha, rerollSlotcha } from '../game/slotchaChoice'
 import { slotchaGiftFits } from '../game/slotchaGift'
 import { projectPlaytime, withPlaytime } from '../game/playtime'
@@ -51,6 +53,11 @@ export class GameController {
   getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
   getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(slotchaDuration(this.view.state.slotcha.pending), this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
   getPlaytime=()=>this.view.state?projectPlaytime(this.view.state.playtime,this.hasControl&&this.view.mode==='active'?Math.max(0,this.clock.mono()-this.timeAnchor):0,this.clock.wall()):null
+  private observations(state:GameState):Diagnostic[] {
+    const at=this.clock.wall(),previous=this.view.diagnostics
+    const ids=new Set(previous.map(d=>d.checkId))
+    return [...previous,...consistencyChecks(state).filter(id=>!ids.has(id)).map(checkId=>({checkId,context:'Local consistency observation; progress preserved.',at}))].slice(-20)
+  }
   private publish(update: Partial<View>) {
     this.view = { ...this.view, ...update }
     for (const listener of this.listeners) listener()
@@ -86,7 +93,7 @@ export class GameController {
       this.slotchaAnchor = this.clock.mono()
       this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
-      this.publish({ mode: 'active', state, busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
+      this.publish({ mode: 'active', state, diagnostics:this.observations(state), busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
@@ -105,7 +112,7 @@ export class GameController {
     this.timeAnchor=sampled
     if (startSlotcha) { this.slotchaAnchor = this.clock.mono(); this.slotchaResumed = 0 }
     if (startClock) { this.anchor = this.clock.mono(); this.resumedElapsed = 0 }
-    this.publish({ state: next, busy: false, message: 'Saved locally', saved: true, feedback: null })
+    this.publish({ state: next, diagnostics:this.observations(next), busy: false, message: 'Saved locally', saved: true, feedback: null })
   }
   async spin() {
     if (this.view.mode !== 'active' || this.view.busy || this.view.state?.pending || !this.view.state) return
@@ -147,7 +154,7 @@ export class GameController {
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
     if(this.clock.mono()-this.timeAnchor>=15000){
       this.running=true;this.publish({busy:true,saved:false})
-      try{await this.commit({...this.view.state,revision:this.view.state.revision+1})}catch(error){this.handleFailure(error,'storage')}finally{this.running=false}
+      try{await this.commit({...this.view.state,revision:nextRevision(this.view.state.revision)})}catch(error){this.handleFailure(error,'storage')}finally{this.running=false}
       if(this.view.mode!=='active'||!this.hasControl)return
     }
     if (this.view.state.slotcha.pending && this.getSlotchaElapsed() >= slotchaDuration(this.view.state.slotcha.pending)) {
@@ -223,7 +230,7 @@ export class GameController {
     this.standby('Control moved to another tab. Activate this tab to continue here.')
     while(this.running)await new Promise(resolve=>setTimeout(resolve,20))
     if(count&&this.view.state&&cutoff>this.timeAnchor){
-      const next=withPlaytime({...this.view.state,revision:this.view.state.revision+1},Math.max(0,cutoff-this.timeAnchor),wall)
+      const next=withPlaytime({...this.view.state,revision:nextRevision(this.view.state.revision)},Math.max(0,cutoff-this.timeAnchor),wall)
       this.running=true
       try{await this.repository.save(next,this.view.state.revision);this.timeAnchor=cutoff;this.publish({state:next})}
       catch(error){this.handleFailure(error,'storage')}
