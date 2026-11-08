@@ -21,6 +21,6 @@ describe('confirmed GUI scale preference',()=>{
  })
  it('shows a bounded slider and a separate disabled-until-changed Confirm button',()=>{
   const html=renderToStaticMarkup(<GuiScaleSettings value={85} disabled={false} confirm={()=>{}} />)
-  expect(html).toContain('type="range"');expect(html).toContain('min="50"');expect(html).toContain('max="125"');expect(html).toContain('step="5"');expect(html).toContain('value="85"');expect(html).toContain('disabled="">Confirm');expect(html).toContain('window width');expect(html).toContain('1280px');expect(html).toContain('1920px baseline')
+  expect(html).toContain('type="range"');expect(html).toContain('min="50"');expect(html).toContain('max="125"');expect(html).toContain('step="5"');expect(html).toContain('value="85"');expect(html).toContain('disabled="">Confirm');expect(html).toContain('window width');expect(html).toContain('phone layout');expect(html).toContain('1600px baseline')
  })
 })
