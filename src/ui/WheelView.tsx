@@ -1,3 +1,4 @@
+import {slotTypeMark} from '../presentation/slotMarks'
 import { startWheelAnimation } from './wheelAnimation'
 import { SLOT_COLORS } from '../content/slotColors'
 import { resultMode } from '../game/spinResults'
@@ -42,7 +43,10 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
       <circle cx="150" cy="150" r="142" className="wheel-rim" />
       <g ref={rotating} style={{ transformOrigin: '150px 150px', transform: 'rotate(' + displayedAngle + 'deg)' }}>
         {shownSlots.map((id, index) => ({ id, index })).sort((a, b) => Number(a.index === selectedPosition) - Number(b.index === selectedPosition)).map(({ id, index }) => {
-          const center = (index + 0.5) * 360 / shownSlots.length, position = point(center, 100)
+          const center = (index + 0.5) * 360 / shownSlots.length, position = point(center, 100),markPosition=point(center,58)
+          const candidate=landing??(shownSlots!==wheel.slots?oldGeometry:null)
+          const effect=id===null?null:candidate?.slotId===id?candidate.effect:slotDefinition(getSlot(state,id)).effect
+          const mark=slotTypeMark(effect)
           const color = id === null ? null : state.slots.find(slot => slot.id === id)?.color ?? (oldGeometry?.slotId === id ? oldGeometry.slotColor : null)
           const slotStyle = { '--slot-color': color ? SLOT_COLORS[color] : SLOT_COLORS.gray, '--slot-ink': color === 'black' ? '#f4eee2' : '#382e23' } as CSSProperties
           const chosen = selectedPosition === index && !!onSelect
@@ -50,6 +54,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
             onClick={onSelect ? () => { if (!disabled) onSelect(index) } : undefined}
             onKeyDown={onSelect ? e => { if ((e.key === 'Enter' || e.key === ' ') && !disabled) { e.preventDefault(); e.stopPropagation(); onSelect(index) } } : undefined}>
             {shownSlots.length === 1 ? <circle cx="150" cy="150" r="138" className={'wheel-slot ' + (id === null ? 'empty-position' : '') + (chosen ? ' chosen-position'+(recentPosition?' last-selected-position':'') : '')} /> : <path d={wedge(index, shownSlots.length)} className={'wheel-slot' + (id === null ? ' empty-position' : '') + (chosen ? ' chosen-position'+(recentPosition?' last-selected-position':'') : '')} />}
+            {mark&&<text x={markPosition.x} y={markPosition.y} textAnchor="middle" dominantBaseline="middle" transform={isEditor?undefined:'rotate('+center+', '+markPosition.x+', '+markPosition.y+')'} className="wheel-slot-mark" data-slot-mark={mark} aria-hidden="true">{mark}</text>}
             {(id !== null || onSelect) && <text x={position.x} y={position.y} textAnchor="middle" dominantBaseline="middle" transform={isEditor ? undefined : 'rotate(' + center + ', ' + position.x + ', ' + position.y + ')'} className={'slot-label ' + (id === null ? 'empty-label' : '')}>{id === null ? '—' : labels[index]}</text>}
           </g>
         })}

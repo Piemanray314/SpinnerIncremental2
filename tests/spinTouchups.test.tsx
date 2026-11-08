@@ -38,12 +38,12 @@ describe('slot palettes and wheel precision',()=>{
  })
  it.each([['0.123456','0.123'],['1.23456','1.23'],['9','9'],['9.01','9'],['12.345','12.3'],['99','99'],['99.1','99'],['100.5','101'],['1234567','1.23e+6']])('rounds %s consistently to %s without changing the amount',(input,output)=>{expect(formatNumber(input,wheelLabelOptions(input))).toBe(output);expect(amount(input)).toBe(input)})
 })
-describe('protected starter and grant items',()=>{
- it('protects every starter and both upgrade grants, including when unequipped',()=>{
+describe('retained starter and grant provenance',()=>{
+ it('retains provenance but permits eligible unequipped starter and grant disposal',()=>{
   let state=unlocked();state.upgrades[UPGRADE.spinningForSlots]=1
   expect(state.slots.every(s=>s.scrapProtected)).toBe(true);expect(state.wheels.every(w=>w.scrapProtected)).toBe(true)
   state=transact(state,{type:'remove-slot',wheelId:'add',position:0})
-  for(const id of ['s5','s6'])expect(()=>transact(state,{type:'scrap',kind:'slot',id})).toThrow('cannot be scrapped')
+  for(const id of ['s5','s6'])expect(transact(state,{type:'scrap',kind:'slot',id,confirmedCount:id==='s6'?2:undefined}).slots.some(s=>s.id===id)).toBe(false)
   expect(decodeSave(encodeSave(state))).toEqual(state)
  })
  it('keeps new Slotcha acquisitions scrap eligible while leaving the starter spare intact',()=>{
@@ -93,7 +93,7 @@ describe('format-9 criticals, combos and flat rotations',()=>{
 describe('schema-14 preserving transition',()=>{
  it('preserves accepted old combos and empty-slot criticals while adding protection and zero new purchases',()=>{
   for(const raw of [v14.occupied,v14.empty]){
-   const state=decodeSave(raw);expect(state.version).toBe(16);expect(state.revision).toBe(raw.revision+2)
+   const state=decodeSave(raw);expect(state.version).toBe(19);expect(state.revision).toBe(raw.revision+5)
    expect(state.pending!.calculationVersion).toBe(8);expect(state.pending!.pies.value).toBe(amount(raw.pending.r[0][0]+'e'+raw.pending.r[0][1]))
    expect(state.upgrades[UPGRADE.comboRotations]).toBe(0);expect(state.upgradeSpending[UPGRADE.comboRotations]).toEqual({})
    expect(state.slots.slice(0,6).every(s=>s.scrapProtected)).toBe(true);expect(state.wheels.every(w=>w.scrapProtected)).toBe(true)

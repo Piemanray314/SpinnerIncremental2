@@ -1,3 +1,5 @@
+import {GUI_SCALE} from './content/guiScale'
+import type {CSSProperties} from 'react'
 import { UiSessionContext, useUiState, createUiSession } from './ui/uiSession'
 import { wheelLabelOptions } from './presentation/numbers'
 import { EmptyWheel } from './ui/EmptyWheel'
@@ -87,7 +89,7 @@ function GameScreen() {
   }, [])
   const navigate = (item:Screen, category?:GuideDestination) => {
     setScreen(item)
-    if(!state||view.mode!=='active'||item==='Leaderboards')return
+    if(!state||view.mode!=='active')return
     const child=category??(item==='Inventory'?(selection?.kind==='wheel'&&guideDestinationUnlocked(state,'Inventory:wheel')?'Inventory:wheel':'Inventory:slot'):item==='Build'?('Build:'+(memory?.read('build')?.kind??'slot')) as GuideDestination:defaultGuideCategory[item])
     const targets:GuideDestination[]=[`screen:${item}`,...(child?[child]:[])]
     const unseen=targets.filter(t=>guideDestinationUnlocked(state,t)&&!(state.guide.seenTargets??[]).includes(t))
@@ -95,13 +97,13 @@ function GameScreen() {
     else if(unseen.length)void action({type:'seen-guide',targets:unseen})
   }
   const openItem = (kind: 'slot' | 'wheel', id: string) => { setInventoryMemory(previous=>({...previous,kind,...(kind==='slot'?{slotId:id,slotRequest:previous.slotRequest+1}:{wheelId:id,wheelRequest:previous.wheelRequest+1})})); navigate('Inventory',`Inventory:${kind}`) }
-  return <div className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
+  return <div style={{'--preferred-gui-scale':(state?.guiScale??GUI_SCALE.default)/100} as CSSProperties} className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
     onPointerMoveCapture={e => { if (Math.hypot(e.clientX - pointer.current.x, e.clientY - pointer.current.y) > 8) pointer.current.moved = true }}
     onPointerCancelCapture={() => { pointer.current.moved = true }}
     onClick={e => { if (screen === 'Play' && !welcomeOpen && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
     onKeyDown={e => { if (screen === 'Play' && !welcomeOpen && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
-    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&item!=='Leaderboards'&&<GuideBadge state={state} target={`screen:${item}`} />}</button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
+    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&<GuideBadge state={state} target={`screen:${item}`} hasItemNotice={screenUnread(state,item)} />}</button>)}</nav><Breakdown spin={state?.last ?? null} /></aside>
     <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
       {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}{view.diagnostics.at(-1)?.checkId === 'RESET_PENDING' && <a href="/api/cloud/login">Sign In to Finish Reset</a>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}

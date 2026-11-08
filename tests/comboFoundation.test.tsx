@@ -61,7 +61,7 @@ describe('approved combo and level rules',()=>{
   const done=settleSpin(decodeSave(encodeSave(accepted)),3000);expect(done.last!.pies.value).toBe('87.111288');expect(done.last!.rotations.value).toBe(decimal(done.last!.landings.reduce((sum,l)=>sum+l.travel,0)).div(360).toString());expect(settleSpin(done,99999)).toBe(done)
   let rotation=supports();rotation.loadout.supportWheelIds=[];rotation.slots[1].definitionId='rotation';rotation.slots[1].baseValue='0.1';rotation.upgrades[UPGRADE.luckyWheels]=50
   for(let i=0;i<2;i++)rotation=settleSpin(acceptSpin(rotation,1000,()=>.3),3000)
-  expect(rotation.last!.rotations.value).toBe('3.22') // 3 physical +0.1 resource ×2 critical ×1.1 combo.
+  expect(rotation.last!.rotations.value).toBe(decimal('0.1').times(decimal('2.2').log(10).plus(1)).plus(3).toString()) // 3 physical +0.1 × (1+log10(2×1.1)).
  })
  it('resets on unequip or replacing an active wheel with a stored wheel, but preserves reordering and active swaps',()=>{
   let s=spin(spin(supports()));expect(s.wheels[1].combo.count).toBe(1)
@@ -79,7 +79,7 @@ describe('approved combo and level rules',()=>{
 
 describe('schema-13 preserving frame/payment transition',()=>{
  it('preserves balances, purchased levels/payments and accepted 3x-critical outcomes while expanding frames',()=>{
-  const s=decodeSave(v13.pending);expect(s.version).toBe(15);expect(s.revision).toBe(v13.pending.revision+2);expect(s.pending!.pies.value).toBe('262.44')
+  const s=decodeSave(v13.pending);expect(s.version).toBe(19);expect(s.revision).toBe(v13.pending.revision+6);expect(s.pending!.pies.value).toBe('262.44')
   expect(s.wheels[1].slots).toEqual(['s6',null,null,null,null]);expect(s.wheels[2].slots).toHaveLength(6);expect(s.wheels.every(w=>w.combo.count===0)).toBe(true)
   expect(s.pies).toBe('1e+10000');expect(settleSpin(s,3000).last!.pies.value).toBe('262.44')
   expect(renderToStaticMarkup(<WheelView state={s} wheel={s.wheels[1]} />)).toContain('Basic Support: +2.4')
@@ -88,7 +88,7 @@ describe('schema-13 preserving frame/payment transition',()=>{
  })
  it('rejects forged old frame sizes, future headers and repeated application of the source transition',()=>{
   const bad=structuredClone(v13.pending);bad.wheels[1].s.push(null as never);expect(()=>decodeSave(bad)).toThrow('wheel frame')
-  expect(()=>decodeSave({...encodeSave(freshState()),version:16})).toThrow('newer')
+  expect(()=>decodeSave({...encodeSave(freshState()),version:20})).toThrow('newer')
   expect(()=>decodeSave({...v13.fresh,version:6,encoding:2})).toThrow('newer')
   const futurePrice=encodeSave(freshState());Object.assign(futurePrice.wheels[0],{p:6});expect(()=>decodeSave(futurePrice)).toThrow('newer')
   const once=decodeSave(v13.fresh);expect(decodeSave(encodeSave(once)).revision).toBe(once.revision)
@@ -99,14 +99,14 @@ async function record(f:IDBFactory,key:string,value?:unknown){const db=await new
 describe('atomic combo baseline transition',()=>{
  it('archives both originals and migrates each once without settling an accepted reward early',async()=>{
   const f=new IDBFactory(),r=new SaveRepository(f,'combo-transition');await r.open();await record(f,'current',v13.pending);await record(f,'backup',v13.fresh)
-  try{const loaded=await r.load();expect(loaded.kind).toBe('ready');if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing migration');const state=loaded.state;expect(state.pending!.pies.value).toBe('262.44');expect(state.settled).toBe(v13.pending.settled);expect(await record(f,'pre-combo-update-v14')).toEqual({current:v13.pending,backup:v13.fresh});expect((await record(f,'current') as {version:number}).version).toBe(15);expect((await r.load())).toEqual(loaded);const done=settleSpin(state,3000);await r.save(done,state.revision);expect((await r.load())).toEqual({kind:'ready',state:{...done,last:null}})}finally{r.close()}
+  try{const loaded=await r.load();expect(loaded.kind).toBe('ready');if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing migration');const state=loaded.state;expect(state.pending!.pies.value).toBe('262.44');expect(state.settled).toBe(v13.pending.settled);expect(await record(f,'pre-combo-update-v14')).toEqual({current:v13.pending,backup:v13.fresh});expect((await record(f,'current') as {version:number}).version).toBe(19);expect((await r.load())).toEqual(loaded);const done=settleSpin(state,3000);await r.save(done,state.revision);expect((await r.load())).toEqual({kind:'ready',state:{...done,last:null}})}finally{r.close()}
  })
  it('rolls back the whole pair/archive on failure and protects newer recovery data',async()=>{
   const f=new IDBFactory(),r=new SaveRepository(f,'combo-transition');await r.open();await record(f,'current',v13.pending);await record(f,'backup',v13.fresh)
   const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('Combo migration fixture');return put.call(this,value,key)})
   try{await expect(r.load()).rejects.toThrow('Combo migration fixture')}finally{fault.mockRestore()}
   expect(await record(f,'current')).toEqual(v13.pending);expect(await record(f,'pre-combo-update-v14')).toBeUndefined()
-  const future={...encodeSave(freshState()),version:16};await record(f,'backup',future);expect((await r.load()).kind).toBe('blocked');expect(await record(f,'current')).toEqual(v13.pending);expect(await record(f,'backup')).toEqual(future);r.close()
+  const future={...encodeSave(freshState()),version:20};await record(f,'backup',future);expect((await r.load()).kind).toBe('blocked');expect(await record(f,'current')).toEqual(v13.pending);expect(await record(f,'backup')).toEqual(future);r.close()
  })
  it('retains the previous quality price interpretation until the next real purchase',()=>{
   let s=decodeSave(v13.priced);s=transact(s,{type:'upgrade-wheel',wheelId:'add'});expect(s.wheels[1].lastUpgradeCost).toBe('40000');expect(s.wheels[1].priceRevision).toBe('wheel-5');expect(()=>decodeSave(encodeSave(s))).not.toThrow()

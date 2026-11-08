@@ -7,10 +7,10 @@ export function findTrace(trace: Trace, predicate: (term: Trace) => boolean): Tr
   for (const child of trace.children) { const found = findTrace(child, predicate); if (found) return found }
 }
 export const categoryOf = (trace: Trace): TraceCategory => TERMS[trace.term].category
-export type TraceSelection = { scope: 'wheel'; wheelId: string; term: TraceTerm } | { scope: 'reward'; term: TraceTerm }
+export type TraceSelection = { scope: 'wheel'; wheelId: string; term: TraceTerm } | { scope: 'reward'; term: TraceTerm; source?:string }
 export function selectionFor(spin: Spin, trace: Trace): TraceSelection {
   const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
-  return landing && trace.target === 'slot' ? { scope: 'wheel', wheelId: landing.wheelId, term: trace.term } : { scope: 'reward', term: trace.term }
+  return landing && trace.target === 'slot' ? { scope: 'wheel', wheelId: landing.wheelId, term: trace.term } : { scope: 'reward', term: trace.term,source:trace.source }
 }
 export function selectedTrace(spin: Spin, selection: TraceSelection): Trace | undefined {
   const match = (trace: Trace) => trace.term === selection.term
@@ -18,7 +18,8 @@ export function selectedTrace(spin: Spin, selection: TraceSelection): Trace | un
     const landing = spin.landings.find(l => l.wheelId === selection.wheelId)
     return landing && findTrace(landing.calculation, match)
   }
-  return findTrace(spin.pies, match) ?? findTrace(spin.rotations, match)
+  const rewardMatch=(trace:Trace)=>match(trace)&&(!selection.source||trace.source===selection.source)
+  return findTrace(spin.pies, rewardMatch) ?? findTrace(spin.rotations, rewardMatch)
 }
 export function isNeutral(trace: Trace): boolean {
   return trace.unit === 'factor' ? trace.value === '1' : trace.value === '0'

@@ -1,3 +1,5 @@
+import {LAST_GUIDE_STEP} from '../content/guide'
+import {validGuiScale} from '../content/guiScale'
 import { validComboHistory } from '../game/combos'
 import { SPIN_RESULT_MODES } from '../game/spinResults'
 import { GUIDE_DESTINATIONS, isGuideDestination } from '../game/guideHints'
@@ -38,8 +40,10 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 16) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 16, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 19) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 19, 'SAVE_VERSION', 'This save version is not supported.')
+  requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
+  requireCheck(typeof raw.wheelScrapUnlocked==='boolean','SCRAP_UNLOCK','Invalid wheel-scrap unlock.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
@@ -48,7 +52,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(typeof raw.hideMaxed === 'boolean' && typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
   requireCheck(raw.spinResultsMode===undefined||SPIN_RESULT_MODES.some(mode=>mode===raw.spinResultsMode)&&raw.showWheelResults===(raw.spinResultsMode!=='never'),'SAVE_SETTINGS','Invalid spin results mode.')
   requireCheck(isNumberFormat(raw.numberFormat), 'SAVE_SETTINGS', 'Invalid number display preference.')
-  requireCheck(record(raw.guide)&&Number.isInteger(raw.guide.step)&&Number(raw.guide.step)>=0&&Number(raw.guide.step)<=10&&typeof raw.guide.welcomeDismissed==='boolean','GUIDE_STATE','Invalid guide state.')
+  requireCheck(record(raw.guide)&&Number.isInteger(raw.guide.step)&&Number(raw.guide.step)>=0&&Number(raw.guide.step)<=LAST_GUIDE_STEP&&typeof raw.guide.welcomeDismissed==='boolean','GUIDE_STATE','Invalid guide state.')
   requireCheck(raw.guide.seenTargets===undefined||Array.isArray(raw.guide.seenTargets)&&raw.guide.seenTargets.length<=GUIDE_DESTINATIONS.length&&raw.guide.seenTargets.every(isGuideDestination)&&new Set(raw.guide.seenTargets).size===raw.guide.seenTargets.length,'GUIDE_STATE','Invalid seen guide destinations.')
   const guideStep=Number(raw.guide.step)
   requireCheck(raw.guide.hideHighlights===undefined||typeof raw.guide.hideHighlights==='boolean','GUIDE_STATE','Invalid quest highlight setting.')
@@ -128,7 +132,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 10) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 12) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

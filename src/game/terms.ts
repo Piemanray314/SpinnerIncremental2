@@ -1,5 +1,14 @@
 // Stable calculation meaning. Labels are replaceable presentation copy.
 export const TERMS = {
+  'slot.trueScale':{category:'upgrades',label:'Wheel Level'},
+  'slot.otherScales':{category:'upgrades',label:'Other Slot Factors'},
+  'resource.otherScales':{category:'upgrades',label:'Other Factors'},
+  'resource.neutralFactor':{category:'literal',label:'Neutral Factor'},
+  'resource.logBase':{category:'literal',label:'Logarithm Base'},
+  'resource.logarithm':{category:'expression',label:'Logarithm of Other Factors'},
+  'resource.compression':{category:'upgrades',label:'Non-Pie Factors'},
+  'resource.trueProduction':{category:'reward',label:'Base & Wheel Level'},
+  'resource.contribution':{category:'reward',label:'Non-Pie Contribution'},
   'combo.first':{category:'global',label:'First Combo'},
   'combo.additionalCount':{category:'global',label:'Matches After First'},
   'combo.extra':{category:'global',label:'Additional Combo Growth'},

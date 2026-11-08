@@ -39,6 +39,7 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section(currencyName('scraps', undefined, 'title'), 'Scraps are the next currency you unlock, and have no features yet. Be patient, bud (or pal or friend or guy or gal or person or human or individual or entity or being or creature or life form or organism or whatever you want to call yourself).'),
   ] },
   { id: 'calculations', name: 'Nerdy nerd nerd', icon: '#739db4', sections: [
+    section('Non-Pie Resource Multipliers', 'TBA', 'slotcha'),
     section('Spin Breakdown', 'The Spin Breakdown is found at the bottom left after each spin. The main visible terms are aggregated, but clicking any text field reveals the full calculation breakdown. Terms that do not affect the current spin value are ommited.'),
     section('Criticals', 'Critical hits are a luck-based roll that happens on each wheel indepedently. When a critical lands, the critical multiplier (default ×2) is applied to the wheel’s total. Empty slots cannot proc crits. The critical multiplier procs for every multiple of 100% the critical chance is (if it is above 100%), with an additional chance for the remainder.'),
     section('Color Combos', 'Combos activate when a wheel lands on the same color consecutively. Empty landings or unequipping reset it, though reordering active wheels preserves it. I dont wanna explain it, so the formula is (1.1 + 0.1 × Strongo Combo level) × min(combo, 10 + Combo Congo level)^(1 + 0.01 × Scaling Combo level), with ×1 at zero.', 'combo'),

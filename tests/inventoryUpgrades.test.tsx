@@ -30,8 +30,8 @@ describe('Inventory upgrade quotes and effect previews', () => {
     const state = freshState(); state.guide.step = 10; state.rotations = state.lifetimeRotations = '700'
     const before = encodeSave(state)
     const html = renderToStaticMarkup(<Inventory state={state} disabled={false} action={() => {}} selection={{ kind: 'wheel', id: 'main' }} select={() => {}} />)
-    expect(text(html)).toContain('Buy 1300 rotationsLevel 0 → 1×1 → ×2 to All Eligible SlotsCapacity: 4 → 5Critical Chance: 0% → 1%')
-    expect(text(html)).toContain('Buy Max (2)700 rotationsLevel 0 → 2×1 → ×4 to All Eligible SlotsCapacity: 4 → 6Critical Chance: 0% → 2%')
+    expect(text(html)).toContain('Buy 1300 rotationsLevel 0 → 1×1 → ×2 to Pies / ×1 → ×1.5 to Non-Pie ResourcesCapacity: 4 → 5Critical Chance: 0% → 1%')
+    expect(text(html)).toContain('Buy Max (2)700 rotationsLevel 0 → 2×1 → ×4 to Pies / ×1 → ×2 to Non-Pie ResourcesCapacity: 4 → 6Critical Chance: 0% → 2%')
     expect(encodeSave(state)).toEqual(before)
     const bought = transact(state, { type: 'upgrade-wheel', wheelId: 'main', mode: 'max' })
     expect(bought.rotations).toBe('0'); expect(bought.wheels[0].level).toBe(2)
