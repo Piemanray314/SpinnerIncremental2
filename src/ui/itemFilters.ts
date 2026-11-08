@@ -19,12 +19,12 @@ export function ratingMatches(value:number,selected:number|null,condition: Ratin
 }
 
 export interface CollectionFilters {
-  sort: 'Name' | 'Value' | 'Capacity' | 'Level'; descending: boolean
+  sort: 'Name' | 'Value' | 'Capacity' | 'Level' | 'Recent'; descending: boolean; view?: 'List' | 'Grid'; buildWheelId?: string
   placement: 'All Owned' | 'Available' | 'Equipped'; type: 'All Types' | ItemType
   color: SlotColor | null; quality: number | null; purity: number | null
   condition: RatingCondition; subtype: SlotSubtype | null; revealRequest?: number
 }
-export const defaultFilters = (availableOnly=false): CollectionFilters => ({sort:'Name',descending:false,placement:availableOnly?'Available':'All Owned',type:'All Types',color:null,quality:null,purity:null,condition:'Exactly',subtype:null})
+export const defaultFilters = (availableOnly=false): CollectionFilters => ({sort:'Name',descending:false,view:'List',placement:availableOnly?'Available':'All Owned',type:'All Types',color:null,quality:null,purity:null,condition:'Exactly',subtype:null})
 export function normalizedRatingFilters(items: readonly {quality:number;purity:number}[], f:CollectionFilters):CollectionFilters {
   return {...f,quality:f.quality!==null&&ownedRatings(items,'quality').includes(f.quality)?f.quality:null,purity:f.purity!==null&&ownedRatings(items,'purity').includes(f.purity)?f.purity:null}
 }
@@ -38,4 +38,14 @@ export function matchesSlotFilters(state:GameState, slot:SlotInstance, f:Collect
 export function matchesWheelFilters(state:GameState, wheel:WheelInstance, f:CollectionFilters):boolean {
   const active=state.loadout.mainWheelId===wheel.id||state.loadout.supportWheelIds.includes(wheel.id)
   return (f.placement==='All Owned'||(f.placement==='Available'?!active:active))&&(f.type==='All Types'||wheelDefinition(wheel).type===f.type)&&matchesRatings(wheel,f)&&(f.subtype===null||wheelHasSubtype(state,wheel,f.subtype))
+}
+
+export function nextCollectionSort(filters:CollectionFilters,wheels=false):CollectionFilters {
+  const options:readonly CollectionFilters['sort'][]=wheels?['Name','Capacity','Level','Recent']:['Name','Value','Capacity','Level','Recent']
+  const sort=options[(options.indexOf(filters.sort)+1)%options.length]
+  return {...filters,sort,descending:sort==='Recent'?true:filters.descending}
+}
+export function buildSlotDefaults(filters:CollectionFilters,context?:{id:string;type:ItemType}):CollectionFilters {
+  if(!context||filters.buildWheelId===context.id)return filters
+  return {...filters,buildWheelId:context.id,type:context.type,subtype:filters.subtype&&subtypeOptions(context.type).includes(filters.subtype)?filters.subtype:null}
 }

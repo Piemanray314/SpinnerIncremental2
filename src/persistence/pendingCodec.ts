@@ -5,6 +5,7 @@ import { comboOutcome,validateComboInputs,calculateWithCombos } from '../game/co
 import { SLOT_COLORS } from '../content/slotColors'
 import { slotCalculationV2 } from '../game/calculationV2'
 import { slotCalculationV3 } from '../game/calculationV3'
+import { slotCalculationV4 } from '../game/calculationV4'
 import { validItemRating } from '../game/itemMath'
 import { calculate, criticalCalculation, leaf, slotCalculationV1 } from '../game/calculationV1'
 import { snapshotUpgrades, validateSpinSnapshot, validateSpinUpgrades } from '../game/snapshots'
@@ -57,8 +58,8 @@ export function encodeSpin(spin: Spin): StoredSpin {
 export function readSpin(raw: unknown): Spin | null {
   if (raw === null) return null
   const r = object(raw)
-  if (typeof r.v === 'number' && r.v > 10) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
-  requireCheck(r.v === 5 || r.v === 6 || r.v === 7 || (r.v === 8 || r.v === 9 || r.v === 10), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
+  if (typeof r.v === 'number' && r.v > 11) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  requireCheck(r.v === 5 || r.v === 6 || r.v === 7 || (r.v === 8 || r.v === 9 || r.v === 10 || r.v === 11), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
   validateSpinUpgrades(r.u)
   const upgrades = snapshotUpgrades(r.u)
   const j=Number(r.v)>=8?tuple(r.j,4):null
@@ -76,7 +77,7 @@ export function readSpin(raw: unknown): Spin | null {
     const wheelType = Number(r.v) >= 7 ? choice(l.y, ['Resource', 'Support', 'Modifier']) : undefined
     if (ratings) requireCheck(validItemRating(ratings[2]) && validItemRating(ratings[3]) && (slotId === null ? ratings[0] === 0 && ratings[1] === 0 : validItemRating(ratings[0]) && validItemRating(ratings[1])), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity.')
     const frozen = ratings ? { slotQuality: ratings[0], slotPurity: ratings[1], wheelQuality: ratings[2], wheelPurity: ratings[3], wheelType } : {}
-    const calculation = slotId === null ? leaf('0', 'Empty Position', wheelId, currency, currency, 'slot', 'slot.empty') : Number(r.v) >= 7 ? (Number(r.v) >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: slotId, level: slotLevel, quality: ratings![0], purity: ratings![1] }, { effect: effect!, levelRule }, wheelLevel, wheelType!, upgrades, currency) : slotCalculationV1({ id: slotId, level: slotLevel }, { effect: effect!, levelRule }, wheelLevel, upgrades, currency)
+    const calculation = slotId === null ? leaf('0', 'Empty Position', wheelId, currency, currency, 'slot', 'slot.empty') : Number(r.v) >= 7 ? (Number(r.v) >= 11 ? slotCalculationV4 : Number(r.v) >= 10 ? slotCalculationV3 : slotCalculationV2)({ id: slotId, level: slotLevel, quality: ratings![0], purity: ratings![1] }, { effect: effect!, levelRule }, wheelLevel, wheelType!, upgrades, currency) : slotCalculationV1({ id: slotId, level: slotLevel }, { effect: effect!, levelRule }, wheelLevel, upgrades, currency)
     const critical = Number(r.v)>=9?currentCritical(wheelId,wheelLevel,upgrades,number(k[1]),slotId!==null):criticalCalculation(wheelId, wheelLevel, upgrades, number(k[1]),r.v===8?COMBO_RULES_V1.baseCriticalMultiplier:undefined)
     requireCheck(critical.chance === number(k[0]) && critical.hits === number(k[2]), 'CRITICAL_RESULT', 'Accepted critical outcome disagrees with its frozen inputs.')
     const h=Number(r.v)>=8?tuple(l.h,5):null

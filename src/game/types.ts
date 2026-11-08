@@ -64,14 +64,14 @@ export interface Landing {
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
   upgrades: SpinUpgrades; landings: Landing[]; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 16; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 17; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
@@ -88,7 +88,7 @@ export type Action =
   | { type:'seen-quest'; step:number }
   | { type:'hide-quest-highlights'; enabled:boolean }
   | { type:'seen-guide'; targets:readonly GuideDestination[] }
-  | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string }
+  | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string; confirmedCount?: number }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }
   | { type: 'number-format'; mode: NumberFormat }

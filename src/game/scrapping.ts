@@ -1,12 +1,38 @@
 import { UPGRADE } from '../content/upgradeIds'
-import { activeWheels, getSlot, getWheel, slotCapacity, wheelCapacity } from './entities'
+import { activeWheels, getSlot, getWheel, slotCapacity, slotType, wheelCapacity } from './entities'
 import { amount, decimal, plus } from './numbers'
 import { NOTIFICATION_GROUPS } from './notifications'
+import { supportCapacity } from './progression'
 import { RuleRejection, assertNever } from './errors'
-import type { GameState } from './types'
-export const scrapUnlocked=(state:GameState,kind:'slot'|'wheel')=>kind==='slot'&&state.upgrades[UPGRADE.spinningForSlots]>0
-export const scrapProtected=(state:GameState,kind:'slot'|'wheel',id:string)=>kind==='slot'?getSlot(state,id).scrapProtected:getWheel(state,id).scrapProtected
+import type { GameState, ItemType } from './types'
 export type ScrapKind = 'slot' | 'wheel'
+export const scrapUnlocked=(state:GameState,kind:ScrapKind)=>kind==='slot'?state.upgrades[UPGRADE.spinningForSlots]>0:state.wheelScrapUnlocked||state.wheels.length>=4
+export function scrapProblem(state:GameState,kind:ScrapKind,id:string):string|null {
+  if(!scrapUnlocked(state,kind))return kind==='slot'?'Unlock Slotcha before scrapping slots.':'Own four wheels to unlock wheel scrapping.'
+  switch(kind){
+    case 'slot': {
+      const slot=state.slots.find(s=>s.id===id)
+      if(!slot)return 'This slot is no longer owned.'
+      if(!state.inventory.includes(id))return 'Unequip this slot before scrapping it.'
+      if(slotType(slot)==='Resource'&&state.slots.filter(s=>slotType(s)==='Resource').length<=1)return 'Keep at least one Resource slot.'
+      return null
+    }
+    case 'wheel':
+      if(!state.wheels.some(w=>w.id===id))return 'This wheel is no longer owned.'
+      return activeWheels(state).some(w=>w.id===id)?'Unequip this wheel before scrapping it.':null
+    default:return assertNever(kind,'Scrap kind')
+  }
+}
+export interface ScrapWarning { count:number; category:ItemType|'Wheel'; message:string }
+export function scrapWarning(state:GameState,kind:ScrapKind,id:string):ScrapWarning|null {
+  if(scrapProblem(state,kind,id))return null
+  if(kind==='slot'){
+    const category=slotType(getSlot(state,id)),count=state.slots.filter(s=>slotType(s)===category).length
+    return count<=4?{category,count,message:'Are you sure? You only have '+count+' '+category.toLowerCase()+' slots.'}:null
+  }
+  const count=state.wheels.length,positions=1+supportCapacity(state.upgrades)
+  return count-1<positions?{category:'Wheel',count,message:'Are you sure? You will have '+(count-1)+' wheels for '+positions+' unlocked wheel positions.'}:null
+}
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
     case 'slot': return amount(slotCapacity(getSlot(state,id)))
@@ -14,19 +40,21 @@ export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
     default: return assertNever(kind,'Scrap kind')
   }
 }
-// Called on the engine's transaction clone. Mounted slots survive wheel disposal.
-export function scrapItem(next:GameState,kind:ScrapKind,id:string):void {
-  if(!scrapUnlocked(next,kind))throw new RuleRejection(kind==='slot'?'Unlock Slotcha before scrapping slots.':'Wheel scrapping requires a future wheel-earning unlock.')
-  if(scrapProtected(next,kind,id))throw new RuleRejection('Starting and upgrade-granted items cannot be scrapped.')
+// Called on the engine's transaction clone. Confirmation is bound to the current
+// category count so a stale dialog cannot silently consume a newly scarce item.
+export function scrapItem(next:GameState,kind:ScrapKind,id:string,confirmedCount?:number):void {
+  const problem=scrapProblem(next,kind,id)
+  if(problem)throw new RuleRejection(problem)
+  const warning=scrapWarning(next,kind,id)
+  if(warning&&warning.count!==confirmedCount)throw new RuleRejection(warning.message+' Confirm before scrapping.')
   const earned=scrapValue(next,kind,id)
+  if(next.wheels.length>=4)next.wheelScrapUnlocked=true
   switch(kind){
     case 'slot':
-      if(!next.inventory.includes(id))throw new RuleRejection('Unequip this slot before scrapping it.')
       next.inventory=next.inventory.filter(value=>value!==id)
       next.slots=next.slots.filter(slot=>slot.id!==id)
       break
     case 'wheel': {
-      if(activeWheels(next).some(wheel=>wheel.id===id))throw new RuleRejection('Unequip this wheel before scrapping it.')
       const wheel=getWheel(next,id)
       next.inventory.push(...wheel.slots.filter((slot):slot is string=>slot!==null))
       next.wheels=next.wheels.filter(value=>value.id!==id)

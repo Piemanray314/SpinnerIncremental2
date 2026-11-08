@@ -555,3 +555,9 @@ button:has(>.guide-badge)>.new-badge {right:14px;}
   .inventory-screen .item-list, .build-screen .item-list {min-height:var(--minimum-two-rows,240px);flex:1 0 var(--minimum-two-rows,240px);}
 }
 .quests .quest-new {background:transparent;}
+
+.list-tools .list-sort { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.item-list.item-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(76px,1fr)); grid-auto-rows: 84px; align-content: start; gap: 10px; }
+.item-grid .item-row { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; height: 84px; width: 100%; padding: 5px; margin: 0; }
+.item-grid .item-row .item-icon { width: 64px; height: 64px; }
+.item-grid .empty-list { grid-column: 1 / -1; }
