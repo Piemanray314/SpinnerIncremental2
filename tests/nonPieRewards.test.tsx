@@ -86,20 +86,23 @@ describe('per-wheel rotation explanations',()=>{
   expect(JSON.stringify(spin)).toBe(before)
   return {html:html.slice(html.indexOf('data-testid="rotation-expression"')),spin}
  }
- it('shows each additive wheel and only its subsequent multipliers inside one logarithm',()=>{
+ it('keeps wheel contributions separate but collapses each logarithmic factor',()=>{
   const {html,spin}=render([landing('r','resource','10',2),landing('a','add','5'),landing('m','multiply','100'),landing('b','add','7'),landing('n','multiply','10')])
   // Independently: travel15 + 10*2*(1+log10(100*10)) + 5*(1+log10(100*10)) + 7*(1+log10(10)) =129.
   expect(spin.rotations.value).toBe('129')
   expect(html.match(/data-source-wheel=/g)).toHaveLength(3)
-  expect(text(html)).toContain('[r:((10×2)×(1+log10((100×10))))]')
-  expect(text(html)).toContain('[a:(5×(1+log10((100×10))))]')
-  expect(text(html)).toContain('[b:(7×(1+log10(10)))]')
+  expect(text(html)).toContain('((10×2)×4)')
+  expect(text(html)).toContain('(5×4)')
+  expect(text(html)).toContain('(7×2)')
   expect(text(html)).toContain('129rotations')
+  expect(html).not.toContain('<sub>')
+  expect(text(html)).not.toContain('r:');expect(text(html)).not.toContain('a:')
+  expect(html).toContain('Expand r: Upgrades');expect(html).toContain('Expand a: Upgrades')
  })
  it('keeps neutral sources separate with no redundant multipliers',()=>{
   const {html,spin}=render([landing('r','resource','10'),landing('a','add','5')])
   expect(spin.rotations.value).toBe('21') // six travel + ten + five
-  expect(text(html)).toContain('(6+([r:10]+[a:5]))=21rotations')
+  expect(text(html)).toContain('(6+(10+5))=21rotations')
   expect(html).not.toContain('<sub>')
   expect(html).toContain('Expand r: Base');expect(html).toContain('Expand a: Base')
  })
