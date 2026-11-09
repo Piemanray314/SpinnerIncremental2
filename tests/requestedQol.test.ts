@@ -38,8 +38,8 @@ describe('owner-requested pacing and collection changes',()=>{
  it('charges a quintillion pies for new Scrap unlocks and leaves scraps alone',()=>{
   const s=funded();s.pies=s.lifetimePies='1000000000000000001';s.upgrades[UPGRADE.spinningForSlots]=1;const bought=transact(s,{type:'buy-global',upgradeId:UPGRADE.slottingForScraps,mode:1});expect(globalCost(UPGRADE.slottingForScraps,0)).toEqual({pies:'1000000000000000000'});expect(bought.pies).toBe('1');expect(bought.scraps).toBe(s.scraps);expect(bought.upgradeSpending[UPGRADE.slottingForScraps]).toEqual({pies:'1000000000000000000'})
  })
- it('starts the minute cooldown on Claim and preserves a previously accepted zero cooldown',()=>{
-  const s=funded();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha.giftGranted=true;const rolling=acceptSlotcha(s,0,()=>.3);expect(rolling.slotcha.pending!.cooldownMs).toBe(60000);const offer=settleSlotcha(rolling,16000);expect(offer.slotcha.readyAt).toBe(0);const claimed=claimSlotcha(offer,20000);expect(claimed.slotcha.readyAt).toBe(80000);expect(()=>acceptSlotcha(claimed,79999,()=>.3)).toThrow('Wait');expect(acceptSlotcha(claimed,80000,()=>.3).slotcha.accepted).toBe(2);
+ it('preserves previously accepted minute and zero cooldowns on Claim',()=>{
+  const s=funded();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha.giftGranted=true;const rolling=acceptSlotcha(s,0,()=>.3);rolling.slotcha.pending!.cooldownMs=60000;expect(rolling.slotcha.pending!.cooldownMs).toBe(60000);const offer=settleSlotcha(rolling,16000);expect(offer.slotcha.readyAt).toBe(0);const claimed=claimSlotcha(offer,20000);expect(claimed.slotcha.readyAt).toBe(80000);expect(()=>acceptSlotcha(claimed,79999,()=>.3)).toThrow('Wait');expect(acceptSlotcha(claimed,80000,()=>.3).slotcha.accepted).toBe(2);
   const legacy=structuredClone(rolling);legacy.slotcha.pending!.cooldownMs=0;const preserved=decodeSave(encodeSave(legacy));expect(claimSlotcha(settleSlotcha(preserved,16000),20000).slotcha.readyAt).toBe(0)
  })
  it('cycles active wheel scopes and follows stable IDs through reordering and removal',()=>{

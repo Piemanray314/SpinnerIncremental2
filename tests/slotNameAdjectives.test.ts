@@ -53,10 +53,11 @@ describe('independent slot adjective rolls',()=>{
    expect(()=>decodeSave(bad)).toThrow()
   }
  })
- it('preserves old accepted names and keeps the economic roll identical',()=>{
+ it('preserves old accepted names and rewards apart from the new free cooldown',()=>{
   const s=ready(),legacy=generateMuffinSlotcha(1,0,()=>0,s.upgrades,0)
   const current=acceptSlotcha(s,0,()=>0).slotcha.pending!
-  expect({...current,version:7,adjectives:undefined}).toEqual({...legacy,adjectives:undefined})
+  expect(current.cooldownMs).toBe(0);expect(legacy.cooldownMs).toBe(60000)
+  expect({...current,version:7,adjectives:undefined}).toEqual({...legacy,cooldownMs:0,adjectives:undefined})
   s.slotcha.accepted=1;s.slotcha.freeUsed=1;s.slotcha.pending=legacy
   const reopened=decodeSave(encodeSave(s))
   expect(createRolledSlot('s99',reopened.slotcha.pending!).name).toBe('Useless Sussy Wild Pie Slot')

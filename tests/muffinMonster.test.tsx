@@ -65,13 +65,14 @@ describe('Muffin Monster',()=>{
  it('keeps Banana free rolls separate from paid progression and freezes Lemon/Fairness through rerolls',()=>{
   let s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.upgrades[UPGRADE.bananaMuffin]=2;s.upgrades[UPGRADE.lemonMuffin]=10;s.upgrades[UPGRADE.fairnessMuffin]=1;s.upgrades[UPGRADE.slottingForScraps]=1
   for(let i=0;i<3;i++){
-   expect(currentSlotchaPrice(s)).toEqual({free:true});s=acceptSlotcha(s,i*20000,random,{devLocal:true});expect(s.slotcha.pending!.version).toBe(8);expect(s.slotcha.pending!.type.entries.every(e=>e.weight===1)).toBe(true)
+   expect(currentSlotchaPrice(s)).toEqual({free:true});s=acceptSlotcha(s,i*20000,random);expect(s.slotcha.pending!.version).toBe(8);expect(s.slotcha.pending!.type.entries.every(e=>e.weight===1)).toBe(true)
    expect(()=>decodeSave(encodeSave(s))).not.toThrow();s=settleSlotcha(s,slotchaDuration(s.slotcha.pending!));s=claimSlotcha(s,i*20000+16000);expect(s.slotcha.readyAt).toBe(0)
   }
   expect(freeSlotchaRemaining(s)).toBe(0);expect(currentSlotchaPrice(s)).toEqual({rotations:'1000'})
   s=acceptSlotcha(s,70000,random);s=settleSlotcha(s,16000);s=rerollSlotcha(s,87000,random);expect(()=>decodeSave(encodeSave(s))).not.toThrow();s=settleSlotcha(s,16000);s=claimSlotcha(s,104000)
   expect(s.slotcha.readyAt).toBe(164000);expect(currentSlotchaPrice(s)).toEqual({rotations:'1100'});expect(()=>acceptSlotcha(s,104001,random)).toThrow('Wait')
-  s=acceptSlotcha(s,104001,random,{devLocal:true});expect(s.slotcha.pending!.cooldownMs).toBe(0)
+  const dev=acceptSlotcha(s,104001,random,{devLocal:true});expect(dev.slotcha.pending!.cooldownMs).toBe(0)
+  s.prestige.feeds=3;s=acceptSlotcha(s,104001,random);expect(s.slotcha.readyAt).toBe(0);expect(s.slotcha.pending!.cooldownMs).toBe(0);expect(()=>decodeSave(encodeSave(s))).not.toThrow();s=claimSlotcha(settleSlotcha(s,16000),120001);expect(s.slotcha.readyAt).toBe(0)
  })
  it('migrates schema22/rules3 preserving old IDs, paid receipts, and frozen Play15',()=>{
   const s=ready(),wire=encodeSave(s);const old={...wire,guide:{...wire.guide,step:12},version:22,rulesRevision:'rules-3',upgradeCatalog:[...V21_UPGRADE_IDS],upgrades:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgrades[id]])),upgradeSpending:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgradeSpending[id]]))}
@@ -116,7 +117,7 @@ describe('Muffin Monster',()=>{
  })
  it('shows the public Slotcha countdown on its first render, without the idle-wheel flicker',()=>{
   vi.useFakeTimers();vi.setSystemTime(1000)
-  try{const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha.readyAt=61000;const view={state:s,mode:'active' as const,busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]};const html=renderToStaticMarkup(<Slotcha view={view} elapsed={()=>0} reduced={false} rollSlot={()=>{}} />);expect(html).toContain('slotcha-countdown');expect(html).toContain('1:00');expect(html).not.toContain('slotcha-wheel-stage')}finally{vi.useRealTimers()}
+  try{const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha.freeUsed=1;s.slotcha.readyAt=61000;const view={state:s,mode:'active' as const,busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]};const html=renderToStaticMarkup(<Slotcha view={view} elapsed={()=>0} reduced={false} rollSlot={()=>{}} />);expect(html).toContain('slotcha-countdown');expect(html).toContain('1:00');expect(html).not.toContain('slotcha-wheel-stage')}finally{vi.useRealTimers()}
  })
  it('locks feeding animation settings until the first feed and follows the slower presentation boundaries',()=>{
   expect(()=>transact(ready(),{type:'feed-animation',enabled:false})).toThrow('first feed')

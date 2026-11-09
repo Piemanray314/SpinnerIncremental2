@@ -28,3 +28,5 @@ export const currentSlotchaPayment=(id:number)=>slotchaPrice(id-1).rotations??'0
 
 export const freeSlotchaRemaining=(state:GameState)=>Math.max(0,1+state.upgrades[UPGRADE.bananaMuffin]-state.slotcha.freeUsed)
 export const currentSlotchaPrice=(state:GameState)=>slotchaPrice(freeSlotchaRemaining(state)>0?0:state.slotcha.paidAttempts+1,state.upgrades[UPGRADE.bargain])
+
+export const slotchaHasCooldown=(state:GameState)=>state.prestige.feeds<3&&freeSlotchaRemaining(state)===0

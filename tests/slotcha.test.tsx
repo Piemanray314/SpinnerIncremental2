@@ -51,7 +51,7 @@ describe('weighted acquisition, independent tables and exact geometry',()=>{
   })
 })
 describe('durable four-stage acquisition and playable rolled bases',()=>{
-  it('takes 16 seconds including holds, is explicitly free with a one-minute cooldown after Claim, and claims once without earnings',()=>{
+  it('takes 16 seconds including holds, is explicitly free without a cooldown after Claim, and claims once without earnings',()=>{
     const s=unlocked(), random=vi.fn(samples([.5,.99,0,.35])), next=acceptSlotcha(s,1000,random)
     expect(random).toHaveBeenCalledTimes(10);expect(s.slots).toHaveLength(5)
     expect(settleAndClaim(next,15999)).toBe(next)
@@ -59,7 +59,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
     expect(slot).toMatchObject({id:'s6',definitionId:'rotation',baseValue:'0.4',quality:5,purity:1,tier:1,level:1})
     expect(done.inventory).toContain(slot.id);expect(done.notifications.inventorySlots).toContain(slot.id);expect(done.notifications.buildSlots).toContain(slot.id)
     expect([done.pies,done.rotations,done.lifetimePies,done.lifetimeRotations]).toEqual(['0','0','0','0'])
-    expect(done.slotcha).toMatchObject({accepted:1,settled:1,pending:null,readyAt:77000,lastSlotId:'s6'})
+    expect(done.slotcha).toMatchObject({accepted:1,settled:1,pending:null,readyAt:0,lastSlotId:'s6'})
     expect(settleAndClaim(done,16000)).toBe(done);expect(()=>acceptSlotcha(done,done.slotcha.readyAt,()=>0)).toThrow('cannot afford');done.rotations=done.lifetimeRotations='1000';expect(acceptSlotcha(done,done.slotcha.readyAt,()=>0).slotcha.accepted).toBe(2)
     expect(()=>acceptSlotcha(next,2000,()=>0)).toThrow(/already/)
   })
@@ -134,7 +134,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
   it('checks the unlock, finite time, cooldown, and reserved inventory room without consuming randomness',()=>{
     expect(()=>acceptSlotcha(freshState(),0,()=>0)).toThrow(/Unlock/)
     expect(()=>acceptSlotcha(unlocked(),NaN,()=>0)).toThrow()
-    const s=unlocked();s.slotcha.readyAt=60000
+    const s=unlocked();s.slotcha.freeUsed=1;s.slotcha.readyAt=60000
     expect(()=>acceptSlotcha(s,59999,()=>{throw Error('Must not roll')})).toThrow(/Wait/)
   })
 })

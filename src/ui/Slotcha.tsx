@@ -1,6 +1,6 @@
 import {screenUnlocked} from '../game/guide'
 import {devLocal} from '../runtime/environment'
-import {currentSlotchaPrice,freeSlotchaRemaining} from '../game/slotchaPricing'
+import {currentSlotchaPrice,freeSlotchaRemaining,slotchaHasCooldown} from '../game/slotchaPricing'
 import {currentSlotchaTypes} from '../game/slotchaRules'
 import {UPGRADE} from '../content/upgradeIds'
 import { GuideBadge } from './GuideBadge'
@@ -51,7 +51,7 @@ function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action }
   const labels=draw.entries.map(e=>stage===0 || !pending && !offer ? SLOTCHA_NAMES[e.value as keyof typeof SLOTCHA_NAMES] : formatNumber(e.value,EFFECT_FORMAT))
   const values = pending ? [SLOTCHA_NAMES[rolledValue(pending.type)],formatNumber(rolledValue(pending.quality)),formatNumber(rolledValue(pending.purity)),formatNumber(rolledValue(pending.base),EFFECT_FORMAT)] : last && lastKind ? [SLOTCHA_NAMES[lastKind],formatNumber(last.quality),formatNumber(last.purity),formatNumber(last.baseValue,EFFECT_FORMAT)] : ['—','—','—','—']
   const price=currentSlotchaPrice(state),affordable=canAfford(state,priceCosts(price))
-  const remaining=devLocal?0:clock.remaining, full=state.slots.length>=256
+  const remaining=devLocal||!slotchaHasCooldown(state)?0:clock.remaining, full=state.slots.length>=256
   const rerollPrice=(offer?.version===4||offer?.version===5||offer?.version===6||(offer?.version===7||offer?.version===8))?slotchaRerollPrice(offer.attempt):null
   const disabled=view.mode!=='active'||!!state.prestige.animation||!state.upgrades[UPGRADE.spinningForSlots]
   return <>{!state.upgrades[UPGRADE.spinningForSlots]&&<p>Unlock Spinning for Slots to purchase slots in this feed.</p>}<div className="slotcha-layout">

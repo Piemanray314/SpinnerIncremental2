@@ -1,5 +1,5 @@
 import {muffinSlotchaTypes,muffinSlotchaBases} from './slotchaRules'
-import {currentSlotchaPrice,freeSlotchaRemaining} from './slotchaPricing'
+import {currentSlotchaPrice,freeSlotchaRemaining,slotchaHasCooldown} from './slotchaPricing'
 import {slotchaInputs,slotchaRatings,slotchaTypes} from './slotchaRules'
 import {nextRevision} from './revision'
 import { slotchaPrice, acceptedSlotchaPayment } from './slotchaPricing'
@@ -35,14 +35,15 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
   if (state.slotcha.pending) throw new RuleRejection('A slot roll is already running.')
   if (state.slotcha.offer) throw new RuleRejection('Claim or reroll your current slot first.')
   if (!Number.isFinite(now) || now < 0 || state.slotcha.accepted >= Number.MAX_SAFE_INTEGER - 1) throw new CalculationError('SLOTCHA_INPUT', 'Cannot start this slot roll safely.')
-  if (!options.devLocal && now < state.slotcha.readyAt) throw new RuleRejection('Wait for the next slot roll.')
+  const cooldown=!options.devLocal&&slotchaHasCooldown(state)
+  if (cooldown && now < state.slotcha.readyAt) throw new RuleRejection('Wait for the next slot roll.')
   if (state.slots.length >= 256 || state.nextSlot >= 999999) throw new RuleRejection('The prototype inventory limit has been reached.')
   const free=freeSlotchaRemaining(state)>0,price=currentSlotchaPrice(state)
   validatePrice(price)
   const costs = priceCosts(price)
   if (!canAfford(state, costs)) throw new RuleRejection('You cannot afford this slot roll.')
   // Quote and frozen result commit together; the first roll is explicitly Free; subsequent prices are paid once.
-  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha,readyAt:options.devLocal?0:state.slotcha.readyAt,freeUsed:state.slotcha.freeUsed+Number(free),paidAttempts:state.slotcha.paidAttempts+Number(!free), accepted: state.slotcha.accepted + 1, pending:generateNamedSlotcha(state.slotcha.accepted+1,now,random,state.upgrades,free?0:state.slotcha.paidAttempts+1,options.devLocal?0:SLOTCHA.cooldownMs) } }
+  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha,readyAt:cooldown?state.slotcha.readyAt:0,freeUsed:state.slotcha.freeUsed+Number(free),paidAttempts:state.slotcha.paidAttempts+Number(!free), accepted: state.slotcha.accepted + 1, pending:generateNamedSlotcha(state.slotcha.accepted+1,now,random,state.upgrades,free?0:state.slotcha.paidAttempts+1,cooldown?SLOTCHA.cooldownMs:0) } }
 }
 export function settleSlotcha(state: GameState, elapsed: number): GameState {
   const roll = state.slotcha.pending

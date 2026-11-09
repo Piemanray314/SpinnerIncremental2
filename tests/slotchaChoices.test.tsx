@@ -34,7 +34,7 @@ describe('Slotcha gifts and claim boundary',()=>{
  it('saves a completed unclaimed result without owning it, then claims exactly once',()=>{
   const s=ready();expect(s.slots).toHaveLength(9);expect(s.slotcha).toMatchObject({accepted:1,settled:0,pending:null,offer:{version:8,attempt:0,paidScraps:'0'},lastSlotId:null,readyAt:0})
   const decoded=decodeSave(encodeSave(s));expect(decoded).toEqual(s);expect(()=>acceptSlotcha(s,20000,()=>0)).toThrow('Claim or reroll')
-  const done=claimSlotcha(decoded,20000);expect(done.slots).toHaveLength(10);expect(done.slotcha).toMatchObject({settled:1,offer:null,lastSlotId:'s10',readyAt:80000});expect(()=>claimSlotcha(done,20001)).toThrow();expect(done.lifetimeScraps).toBe('100')
+  const done=claimSlotcha(decoded,20000);expect(done.slots).toHaveLength(10);expect(done.slotcha).toMatchObject({settled:1,offer:null,lastSlotId:'s10',readyAt:0});expect(()=>claimSlotcha(done,20001)).toThrow();expect(done.lifetimeScraps).toBe('100')
  })
  it('charges 1,2,4,8,16 Scraps once, replaces the offer and never advances the normal purchase count',()=>{
   let s=ready();const original=s.slotcha.offer
