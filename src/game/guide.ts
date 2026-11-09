@@ -8,7 +8,7 @@ import { decimal } from './numbers'
 export const freshGuide=()=>({step:0,welcomeDismissed:false})
 export function advanceGuide(state:GameState):GameState {
  let step=state.guide.step
- const conditions=[state.settled>0,decimal(state.pies).gte(5),state.upgrades[UPGRADE.tastyPies]>0,decimal(state.pies).gte(25),state.slots.some(s=>s.level>1),decimal(state.pies).gte(100),state.upgrades[UPGRADE.multipliers]>0,state.loadout.supportWheelIds.includes(secondSupportId),decimal(state.pies).gte(10000),state.upgrades[UPGRADE.spinningForSlots]>0,state.upgrades[UPGRADE.comboGamer]>0,equippedWheelsFilled(state)&&state.upgrades[UPGRADE.infiniteEnergyGlitch]>0,decimal(state.lifetimePies).gte('1e9'),state.prestige.feeds>=1,muffinIds().some(id=>state.upgrades[id]>0),decimal(state.lifetimeMuffins).gte(100),decimal(state.lifetimeMuffins).gte('1e6')]
+ const conditions=[state.settled>0,decimal(state.pies).gte(5),state.upgrades[UPGRADE.tastyPies]>0,decimal(state.pies).gte(25),state.slots.some(s=>s.level>1),decimal(state.pies).gte(100),state.upgrades[UPGRADE.multipliers]>0,state.loadout.supportWheelIds.includes(secondSupportId),decimal(state.pies).gte(10000),state.upgrades[UPGRADE.spinningForSlots]>0,state.upgrades[UPGRADE.comboGamer]>0,(equippedWheelsFilled(state)&&state.upgrades[UPGRADE.infiniteEnergyGlitch]>0)||state.slotcha.settled>=22,decimal(state.lifetimePies).gte('1e9'),state.prestige.feeds>=1,muffinIds().some(id=>state.upgrades[id]>0),decimal(state.lifetimeMuffins).gte(100),decimal(state.lifetimeMuffins).gte('1e6')]
  while(step<conditions.length&&conditions[step])step++
  return step===state.guide.step?state:{...state,guide:{...state.guide,step}}
 }

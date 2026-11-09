@@ -1,3 +1,4 @@
+import {advanceGuide} from './guide'
 import {nextRevision} from './revision'
 import { UPGRADE } from '../content/upgradeIds'
 import { canAfford } from './costs'
@@ -32,5 +33,5 @@ export function claimSlotcha(state:GameState,now:number):GameState {
   next.slots.push(slot);next.inventory.push(slot.id);notifyOwned(next,[slot.id],[])
   next.slotcha={...next.slotcha,offer:null,settled:offer.id,lastSlotId:slot.id,readyAt:offer.cooldownMs?now+offer.cooldownMs:0}
   next.revision=nextRevision(next.revision)
-  return next
+  return advanceGuide(next)
 }

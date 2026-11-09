@@ -1,3 +1,5 @@
+import {acceptSlotcha,settleSlotcha} from '../src/game/slotcha'
+import {claimSlotcha} from '../src/game/slotchaChoice'
 import {sourceRecords} from './fixtures/sourceRecords'
 import {describe,it,expect,vi} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
@@ -21,7 +23,7 @@ describe('post-Slotcha quest sequence',()=>{
  it('replaces the old terminal copy and renders each named quest',()=>{
   const s=ready();expect(s.guide.step).toBe(10);expect(GUIDE_TITLES[10]).toBe('Combo Game?');expect(GUIDE_MESSAGES[10]).toContain('small gift of 4 slots');expect(s.slotcha.giftGranted).toBe(true)
   for(const step of [10,11,12]){s.guide.step=step;const html=renderToStaticMarkup(<Quests state={s} action={()=>{}} />);expect(html).toContain(GUIDE_TITLES[step]);expect(html).not.toContain("Let's go gambling")}
-  expect(GUIDE_MESSAGES[11]).toContain('fingies');expect(GUIDE_MESSAGES[17]).toBe("Yeah, you're on your own now.")
+  expect(GUIDE_MESSAGES[11]).toContain("If you're really unlucky, this quest also finishes at 22 slots rolled.");expect(GUIDE_MESSAGES[17]).toBe("Yeah, you're on your own now.")
  })
  it('waits for Combo Gamer, then both complete equipped wheels and the automation purchase',()=>{
   let s=ready();expect(advanceGuide(s).guide.step).toBe(10)
@@ -30,6 +32,14 @@ describe('post-Slotcha quest sequence',()=>{
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.infiniteEnergyGlitch,mode:1});expect(s.guide.step).toBe(12);expect(s.automatic).toBe(false)
   s=transact(s,{type:'remove-slot',wheelId:'main',position:0});expect(s.guide.step).toBe(12)
   expect(GUIDE_DESTINATIONS.filter(t=>guideHint(s,t))).toEqual(['screen:Play'])
+ })
+ it('finishes on the 22nd claimed roll without full wheels or automation, including after reload',()=>{
+  let s=transact(ready(),{type:'buy-global',upgradeId:UPGRADE.comboGamer,mode:1});s.rotations=s.lifetimeRotations='1000000000000'
+  s.slotcha={...s.slotcha,accepted:21,settled:21,freeUsed:1,paidAttempts:20,lastSlotId:s.inventory[0]}
+  expect(equippedWheelsFilled(s)).toBe(false);expect(s.upgrades[UPGRADE.infiniteEnergyGlitch]).toBe(0);expect(advanceGuide(s).guide.step).toBe(11)
+  s=acceptSlotcha(s,1000,()=>.3);expect(advanceGuide(s).guide.step).toBe(11)
+  s=settleSlotcha(decodeSave(encodeSave(s)),16000);expect(s.guide.step).toBe(11)
+  s=claimSlotcha(s,17000);expect(s.guide.step).toBe(12);expect(s.slotcha.settled).toBe(22);expect(decodeSave(encodeSave(s)).guide.step).toBe(12)
  })
  it('does not finish with automation alone, and ignores inactive wheels and unused wheel mounts',()=>{
   let s=transact(ready(),{type:'buy-global',upgradeId:UPGRADE.comboGamer,mode:1});s=transact(s,{type:'buy-global',upgradeId:UPGRADE.infiniteEnergyGlitch,mode:1});expect(s.guide.step).toBe(11)

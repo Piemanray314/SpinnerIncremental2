@@ -12,7 +12,7 @@ export const GUIDE_MESSAGES:readonly string[] = Object.freeze([
  'You got the basics! Good job. You have one main wheel, but other support wheels can modify your main wheel. The order matters! Eventually, you\'ll be able to customize slots and wheels much more! But we\'re not there yet. Let\'s try to unlock Slotcha, which allows you to make slots!',
  '10000 pies!! That\'s like... four entire zeroes !! Anyway, let\'s buy Slotcha now.',
  'Congrats on getting some new slots! I gave you a small gift of 4 slots as well. Hope you enjoy it! Now, let\'s unlock combos.',
- 'Woah. Surely we\'re end game now, right? Let\'s finish up these wheels though and make sure there are no empty slots! Get automation while you\'re at it too. I\'m sure your fingies are tired by now.',
+ 'Woah. Surely we\'re end game now, right? Let\'s finish up these wheels though and make sure there are no empty slots! Get automation while you\'re at it too. I\'m sure your fingies are tired by now. If you\'re really unlucky, this quest also finishes at 22 slots rolled.',
  "How does it feel to have so many pies? What will you ever do with them? Yeah, you're right. We need MORE. Let's get to a BILLION!!",
  "You've unlocked... the Muffin Monster?? Yikes... I think it wants you...",
  "Congrats on feeding yourself, I guess. With your earnt muffins, navigate to the muffin upgrades and let's make this wheel produce some more pies!!",
