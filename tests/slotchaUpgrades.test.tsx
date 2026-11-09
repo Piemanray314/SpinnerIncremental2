@@ -30,14 +30,14 @@ describe('Slotcha upgrades and Scrap income',()=>{
  it('registers stable category IDs and exact explicitly paid prices',()=>{
   expect(()=>validateCatalog()).not.toThrow();expect(new Set(UPGRADE_IDS).size).toBe(UPGRADE_IDS.length)
   expect(UPGRADE.highQuality).toBe('002000');expect(UPGRADE.slottingForScraps).toBe('000005')
-  expect([0,1,2].map(x=>globalCost(UPGRADE.highQuality,x))).toEqual([{scraps:'2'},{scraps:'3'},{scraps:'4'}])
-  expect([0,1,2].map(x=>globalCost(UPGRADE.qualityCheck,x))).toEqual([{scraps:'5'},{scraps:'8'},{scraps:'12'}])
+  expect([0,1,2].map(x=>globalCost(UPGRADE.highQuality,x))).toEqual([{scraps:'2'},{scraps:'3'},{scraps:'10'}])
+  expect([0,1,2].map(x=>globalCost(UPGRADE.qualityCheck,x))).toEqual([{scraps:'5'},{scraps:'7'},{scraps:'50'}])
   expect(globalCost(UPGRADE.pristine,0)).toEqual({scraps:'2'});expect(globalCost(UPGRADE.cleansing,0)).toEqual({scraps:'5'})
   expect(globalCost(UPGRADE.rngManipulation,0)).toEqual({scraps:'1'});expect(globalCost(UPGRADE.bargain,1)).toEqual({pies:'100000000'})
  })
  it('caps minimum purchases atomically and records actual bulk spending',()=>{
   const s=ready(),bought=transact(s,{type:'buy-global',upgradeId:UPGRADE.qualityCheck,mode:'max'})
-  expect(bought.upgrades[UPGRADE.qualityCheck]).toBe(4);expect(bought.upgradeSpending[UPGRADE.qualityCheck]).toEqual({scraps:'45'})
+  expect(bought.upgrades[UPGRADE.qualityCheck]).toBe(4);expect(bought.upgradeSpending[UPGRADE.qualityCheck]).toEqual({scraps:'1215'})
   const before=structuredClone(bought);expect(()=>transact(bought,{type:'buy-global',upgradeId:UPGRADE.qualityCheck,mode:1})).toThrow('cap');expect(bought).toEqual(before)
   const raised=transact(bought,{type:'buy-global',upgradeId:UPGRADE.highQuality,mode:1}),next=transact(raised,{type:'buy-global',upgradeId:UPGRADE.qualityCheck,mode:1})
   expect(slotchaInputs(next.upgrades)).toMatchObject({qualityMaximum:6,qualityMinimum:6});expect(slotchaRatings(slotchaInputs(next.upgrades),'quality')).toEqual([{value:6,weight:1}])
@@ -49,9 +49,9 @@ describe('Slotcha upgrades and Scrap income',()=>{
   s.upgrades[UPGRADE.rngManipulation]=100;p=slotchaInputs(s.upgrades);quality=slotchaRatings(p,'quality');expect(ratingRatio(100)).toBe(.5);expect(quality.map(e=>e.weight)).toEqual([.0625,.125,.25,.5,1]);expect(ratingRatio(50)).toBe(1.25)
  })
  it('unlocks exact Scrap tables, keeps four gift types, and renders gated TBA glossary additions',()=>{
-  const s=ready();expect(slotchaTypes(slotchaInputs(s.upgrades))).toHaveLength(4)
+  const s=ready();s.pies=s.lifetimePies='1e+30';expect(slotchaTypes(slotchaInputs(s.upgrades))).toHaveLength(4)
   const bought=transact(s,{type:'buy-global',upgradeId:UPGRADE.slottingForScraps,mode:1})
-  expect(bought.upgradeSpending[UPGRADE.slottingForScraps]).toEqual({scraps:'10'})
+  expect(bought.upgradeSpending[UPGRADE.slottingForScraps]).toEqual({pies:'1000000000000000000'})
   expect(slotchaTypes(slotchaInputs(bought.upgrades)).map(e=>[e.value,e.weight])).toEqual([['pies',4],['rotations',2],['addition',2],['multiplier',2],['scraps',1]])
   expect(SLOTCHA_BASES.scraps).toEqual([{value:'0.015',weight:1},{value:'0.02',weight:1},{value:'0.025',weight:1}])
   const html=renderToStaticMarkup(<Shop state={s} disabled={false} action={()=>{}} openInventory={()=>{}}/>);expect(html).toContain('Slotcha')
@@ -59,13 +59,13 @@ describe('Slotcha upgrades and Scrap income',()=>{
  })
  it('freezes discounted receipts and accepted tables through upgrades and rerolls',()=>{
   const s=ready();s.upgrades[UPGRADE.slottingForScraps]=1;s.upgrades[UPGRADE.highQuality]=15;s.upgrades[UPGRADE.pristine]=15;s.upgrades[UPGRADE.rngManipulation]=100;s.upgrades[UPGRADE.bargain]=3
-  s.slotcha.accepted=s.slotcha.settled=2;s.slotcha.lastSlotId='s5'
-  const accepted=acceptSlotcha(s,1000,()=>.99);expect(accepted.slotcha.pending).toMatchObject({version:6,paidRotations:'275',rules:{bargainLevel:3}})
+  s.slotcha.accepted=s.slotcha.settled=2;s.slotcha.freeUsed=1;s.slotcha.paidAttempts=1;s.slotcha.lastSlotId='s5'
+  const accepted=acceptSlotcha(s,1000,()=>.99);expect(accepted.slotcha.pending).toMatchObject({version:8,paidRotations:'275',rules:{bargainLevel:3}})
   const roll=accepted.slotcha.pending!;expect(rolledValue(roll.type)).toBe('scraps');expect(rolledValue(roll.quality)).toBe(20)
   const wire=encodeSave(accepted);expect(decodeSave(wire).slotcha.pending).toEqual(roll)
   const bad=structuredClone(wire);bad.slotcha.pending!.quality.e[0][1]*=2;expect(()=>decodeSave(bad)).toThrow()
   const offer=settleSlotcha(accepted,16000);offer.upgrades[UPGRADE.bargain]=7
-  const rerolled=rerollSlotcha(offer,20000,()=>.99);expect(rerolled.slotcha.pending).toMatchObject({version:6,paidRotations:'275',paidScraps:'1',rules:{bargainLevel:3}})
+  const rerolled=rerollSlotcha(offer,20000,()=>.99);expect(rerolled.slotcha.pending).toMatchObject({version:8,paidRotations:'275',paidScraps:'1',rules:{bargainLevel:3}})
   const claimed=claimSlotcha(settleSlotcha(decodeSave(encodeSave(rerolled)),16000),40000);expect(claimed.slots.at(-1)?.definitionId).toBe('scrap');expect(claimed.slotcha.settled).toBe(3)
   expect(slotchaPrice(1,999999)).toEqual({rotations:'1'});expect(slotchaPrice(0,99)).toEqual({free:true})
  })
@@ -74,15 +74,15 @@ describe('Slotcha upgrades and Scrap income',()=>{
   expect(slotCapacity(slot)).toBe(1)
   let draw=0;const accepted=acceptSpin(s,1000,()=>draw++%2?.99:0),spin=accepted.pending!
   // Intrinsic=.02 +(.02/100)*1=.0202; wheel true2; Boom1.2 => .04848. Travel never gives Scraps.
-  expect(spin.calculationVersion).toBe(15);expect(spin.scraps?.value).toBe('0.04848');expect(spin.scraps?.unit).toBe('scraps');expect(spin.rotations.value).toBe('3.125')
+  expect(spin.calculationVersion).toBe(18);expect(spin.scraps?.value).toBe('0.04848');expect(spin.scraps?.unit).toBe('scraps');expect(spin.rotations.value).toBe('3.125')
   const restored=decodeSave(encodeSave(accepted));expect(restored.pending).toEqual(spin)
   const done=settleSpin(restored,4000);expect(done.scraps).toBe('10000000000.04848');expect(done.lifetimeScraps).toBe('10000000000.04848');expect(settleSpin(done,999999)).toBe(done)
  })
  it('preserves schema19 progress and old unclaimed receipts while adding zero-level new records',()=>{
   const s=ready();const old={...generateSlotcha(4,1000,()=>.3),version:5 as const,attempt:0,paidScraps:'0',paidRotations:'1304'}
-  s.slotcha={...s.slotcha,accepted:4,settled:3,lastSlotId:'s5',offer:old};const wire=encodeSave(s)
+  s.slotcha={...s.slotcha,freeUsed:1,paidAttempts:3,accepted:4,settled:3,lastSlotId:'s5',offer:old};const wire=encodeSave(s)
   Object.assign(wire,{version:19});for(const id of UPGRADE_IDS)if(!V15_UPGRADE_IDS.some(v=>v===id)){delete (wire.upgrades as Record<string,unknown>)[id];delete (wire.upgradeSpending as Record<string,unknown>)[id]}
-  const loaded=decodeSave(wire);expect(loaded.version).toBe(20);expect(loaded.revision).toBe(s.revision+1);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
+  const loaded=decodeSave(wire);expect(loaded.version).toBe(24);expect(loaded.revision).toBe(s.revision+5);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
   const rerolled=rerollSlotcha(loaded,20000,()=>.3);expect(rerolled.slotcha.pending).toMatchObject({version:5,paidRotations:'1304'})
   expect(decodeSave(encodeSave(rerolled)).slotcha.pending).toEqual(rerolled.slotcha.pending)
  })
@@ -95,11 +95,11 @@ it('archives both source19 checkpoints atomically, refuses newer backups, and re
  const read=(key:string)=>new Promise<unknown>(resolve=>{const r=db.transaction('saves').objectStore('saves').get(key);r.onsuccess=()=>resolve(r.result)})
  const raw={...sourceRecords(encodeSave(ready())),version:19}
  try{
-  await write('current',raw);await write('backup',{...raw,version:21});expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'});expect(await read('current')).toEqual(raw)
+  await write('current',raw);await write('backup',{...raw,version:25});expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'});expect(await read('current')).toEqual(raw)
   await write('backup',raw);const put=IDBObjectStore.prototype.put,spy=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('fixture disk failure');return put.call(this,value,key)})
   try{await expect(repo.load()).rejects.toThrow('fixture disk failure')}finally{spy.mockRestore()}
   expect(await read('current')).toEqual(raw);expect(await read('backup')).toEqual(raw);expect(await read('pre-slotcha-upgrades-v20')).toBeUndefined()
-  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:20,revision:raw.revision+1}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
+  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:24,revision:raw.revision+5}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
  }finally{db.close();repo.close()}
 })
 
@@ -118,8 +118,8 @@ it('keeps Scrap support order, logged multipliers, true wheel scaling and travel
 })
 it('preserves an accepted Play14 through schema19 migration and settles its original payout once',()=>{
  const s=ready(),accepted=acceptSpin(s,1000,()=>.3),spin=accepted.pending!
- spin.calculationVersion=14;delete spin.scraps;Object.assign(spin,interpretation(14).rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations))
+ spin.calculationVersion=14;delete spin.feeds;delete spin.muffins;delete spin.scraps;Object.assign(spin,interpretation(14).rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations))
  const expected=structuredClone(spin),raw={...sourceRecords(encodeSave(accepted)),version:19},loaded=decodeSave(raw)
- expect(loaded.pending).toEqual(expected);expect(loaded.version).toBe(20)
+ expect(loaded.pending).toEqual(expected);expect(loaded.version).toBe(24)
  const done=settleSpin(loaded,4000);expect(done.pies).toBe(amount(decimal(s.pies).plus(expected.pies.value)));expect(done.scraps).toBe(s.scraps);expect(settleSpin(done,999999)).toBe(done)
 })

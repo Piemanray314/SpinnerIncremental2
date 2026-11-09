@@ -10,6 +10,7 @@ export function cloudDatabase() {
   sqlite.exec(readFileSync(new URL('../../migrations/0003_leaderboard_stats.sql', import.meta.url), 'utf8'))
   sqlite.exec(readFileSync(new URL('../../migrations/0004_progress_reset.sql', import.meta.url), 'utf8'))
   sqlite.exec(readFileSync(new URL('../../migrations/0005_reset_retention.sql', import.meta.url), 'utf8'))
+  sqlite.exec(readFileSync(new URL('../../migrations/0006_leaderboard_feeds_muffins.sql', import.meta.url), 'utf8'))
   const batchExecutors = new WeakMap<Statement, () => unknown>()
   function prepare(sql: string): Statement {
     let bindings: (string | number | null)[] = []

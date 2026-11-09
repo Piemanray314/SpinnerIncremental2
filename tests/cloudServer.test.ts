@@ -223,3 +223,32 @@ describe('approved cloud development reset boundary',()=>{
 })
 
 it('rejects future cloud clocks before mutations and accepts old/legacy reports with server receipt times',async()=>{const f=await fixture();try{const input={...f.op(),snapshot:encodeSave(freshState())};expect((await f.call('save',{...input,reportedAt:310001})).status).toBe(422);expect(f.row().payload).toBeNull();expect((await f.call('save',{...input,reportedAt:0})).status).toBe(200);expect(f.row().saved_at).toBe(10000);f.advance(-9000);expect((await f.call('save',{...input,reportedAt:1})).status).toBe(200)}finally{f.close()}})
+
+describe('cloud upgrade catalog compatibility',()=>{
+ it('uses the same manifest reconciliation for save/load and preserves purchased levels and actual payments',async()=>{
+  const f=await fixture();try{
+   const s=freshState();s.guide.step=12;s.pies=s.lifetimePies='1000';const bought=transact(s,{type:'buy-global',upgradeId:UPGRADE.tastyPies,mode:1}),wire=encodeSave(bought)
+   wire.upgradeCatalog=wire.upgradeCatalog.filter(id=>id!==UPGRADE.autospinInterval)
+   delete(wire.upgrades as Partial<typeof wire.upgrades>)[UPGRADE.autospinInterval];delete(wire.upgradeSpending as Partial<typeof wire.upgradeSpending>)[UPGRADE.autospinInterval]
+   expect((await f.call('save',{...f.op(),snapshot:wire})).status).toBe(200)
+   const stored=JSON.parse(String(f.row().payload));expect(stored.upgradeCatalog).toContain(UPGRADE.autospinInterval)
+   expect(decodeSave(stored).upgrades[UPGRADE.tastyPies]).toBe(1);expect(decodeSave(stored).upgradeSpending[UPGRADE.tastyPies]).toEqual({pies:'5'})
+   f.advance(CLOUD_COOLDOWN_MS);const loaded=await f.call('load',f.op(1));expect(loaded.status).toBe(200)
+   const result=decodeSave((await loaded.json() as CloudReceipt).snapshot);expect(result.upgrades[UPGRADE.tastyPies]).toBe(1);expect(result.upgrades[UPGRADE.autospinInterval]).toBe(0)
+  }finally{f.close()}
+ })
+ it('rejects missing listed upgrade records without overwriting an existing cloud snapshot',async()=>{
+  const f=await fixture();try{
+   const wire=encodeSave(freshState()),original=JSON.stringify(wire);f.sqlite.prepare('UPDATE cloud_profiles SET payload=? WHERE discord_id=?').run(original,user)
+   delete(wire.upgrades as Partial<typeof wire.upgrades>)[UPGRADE.autospinInterval]
+   expect((await f.call('save',{...f.op(),snapshot:wire})).status).toBe(422);expect(f.row().payload).toBe(original);expect(f.row().cloud_revision).toBe(0)
+  }finally{f.close()}
+ })
+ it('leaves stored unknown-ID snapshots and cooldowns untouched when an older catalog cannot load them',async()=>{
+  const f=await fixture();try{
+   const wire=encodeSave(freshState());wire.upgradeCatalog.push('001999' as typeof UPGRADE.autospinInterval);Object.assign(wire.upgrades,{'001999':2});Object.assign(wire.upgradeSpending,{'001999':{p:['5',0]}})
+   const original=JSON.stringify(wire);f.sqlite.prepare('UPDATE cloud_profiles SET payload=? WHERE discord_id=?').run(original,user)
+   expect((await f.call('load',f.op())).status).toBe(409);expect(f.row().payload).toBe(original);expect(f.row().next_allowed_at).toBe(0)
+  }finally{f.close()}
+ })
+})

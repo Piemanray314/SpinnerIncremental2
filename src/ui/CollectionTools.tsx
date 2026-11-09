@@ -1,7 +1,7 @@
 import type { ReactNode, Dispatch, SetStateAction } from 'react'
 import type { ItemType } from '../game/types'
 import type { CollectionFilters } from './itemFilters'
-import { nextCollectionSort } from './itemFilters'
+import { nextCollectionSort, nextPlacement, placementLabel } from './itemFilters'
 import { ItemAttributeFilters, SubtypeFilter } from './ItemAttributeFilters'
 const types: ('All Types' | ItemType)[] = ['All Types', 'Resource', 'Support', 'Modifier']
 export function CollectionTools({
@@ -10,12 +10,14 @@ export function CollectionTools({
   qualities,
   purities,
   wheels = false,
+  activeWheelIds = [],
   children,
 }: {
   filters: CollectionFilters
   setFilters: Dispatch<SetStateAction<CollectionFilters>>
   qualities: readonly number[]
   purities: readonly number[]
+  activeWheelIds?: readonly string[]
   wheels?: boolean
   children?: ReactNode
 }) {
@@ -58,15 +60,11 @@ export function CollectionTools({
         <button
           onClick={() =>
             change('placement')(
-              placement === 'All Owned'
-                ? 'Available'
-                : placement === 'Available'
-                  ? 'Equipped'
-                  : 'All Owned',
+              nextPlacement(placement,activeWheelIds),
             )
           }
         >
-          ▽ {placement}
+          ▽ {placementLabel(placement,activeWheelIds)}
         </button>
         <button
           onClick={() =>

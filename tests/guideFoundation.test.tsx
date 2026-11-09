@@ -61,7 +61,7 @@ describe('approved opening guide',()=>{
   const html=renderToStaticMarkup(<Shop state={s} disabled={false} action={()=>{}} openInventory={()=>{}} />)
   expect(html).toContain('Tasty Pies');expect(html).not.toContain('Scrumptious Pies');expect(html).not.toContain('>Wheels</button>')
   expect(upgradeVisible(s,{...UPGRADES[0],visibility:undefined})).toBe(true)
-  expect(()=>validateCatalog({...CATALOG,upgrades:UPGRADES.map(u=>({...u,visibility:{minGuideStep:13}}))})).toThrow('visibility')
+  expect(()=>validateCatalog({...CATALOG,upgrades:UPGRADES.map(u=>({...u,visibility:{minGuideStep:18}}))})).toThrow('visibility')
   const tabs=renderToStaticMarkup(<ItemTabs state={s} context="Inventory" kind="slot" select={()=>{}} />);expect(tabs).not.toContain('Wheels')
   expect(()=>transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1})).toThrow('not unlocked')
  })
@@ -99,16 +99,16 @@ describe('first-free and current Slotcha pricing',()=>{
  it('quotes Free, 1000, 1100, 1304, 1620 and debits each accepted roll exactly once',()=>{
   let s=funded();s.upgrades[UPGRADE.spinningForSlots]=1
   expect([0,1,2,3,4].map(n=>slotchaPrice(n))).toEqual([{free:true},{rotations:'1000'},{rotations:'1100'},{rotations:'1304'},{rotations:'1620'}])
-  for(const paid of ['0','1000','1100','1304']){const before=Number(s.rotations),accepted=acceptSlotcha(s,1000,()=>.3);expect(Number(accepted.rotations)).toBe(before-Number(paid));expect(accepted.slotcha.pending).toMatchObject({version:6,paidRotations:paid});expect(()=>acceptSlotcha(accepted,1000,()=>.3)).toThrow('already running');s=settleAndClaim(decodeSave(encodeSave(accepted)),16000)}
+  for(const paid of ['0','1000','1100','1304']){const before=Number(s.rotations),accepted=acceptSlotcha(s,Math.max(1000,s.slotcha.readyAt),()=>.3);expect(Number(accepted.rotations)).toBe(before-Number(paid));expect(accepted.slotcha.pending).toMatchObject({version:8,paidRotations:paid});expect(()=>acceptSlotcha(accepted,1000,()=>.3)).toThrow('already running');s=settleAndClaim(decodeSave(encodeSave(accepted)),16000)}
   expect(s.slotcha.accepted).toBe(4);expect(s.slotcha.settled).toBe(4);expect(s.lifetimeRotations).toBe('100000')
  })
  it('rejects unaffordable rolls before randomness and protects invalid/future accepted receipts',()=>{
   let s=funded();s.upgrades[UPGRADE.spinningForSlots]=1;s=settleAndClaim(acceptSlotcha(s,0,()=>.3),16000);s.rotations='999'
-  const random=vi.fn(()=>.3);expect(()=>acceptSlotcha(s,0,random)).toThrow('cannot afford');expect(random).not.toHaveBeenCalled()
-  s.rotations='1000';const wire=encodeSave(acceptSlotcha(s,0,()=>.3));expect(wire.slotcha.pending).toMatchObject({v:6,z:['1',3]})
+  const random=vi.fn(()=>.3);expect(()=>acceptSlotcha(s,s.slotcha.readyAt,random)).toThrow('cannot afford');expect(random).not.toHaveBeenCalled()
+  s.rotations='1000';const wire=encodeSave(acceptSlotcha(s,s.slotcha.readyAt,()=>.3));expect(wire.slotcha.pending).toMatchObject({v:8,z:['1',3]})
   const bad=structuredClone(wire);bad.slotcha.pending!.z=['1.1',3];expect(()=>decodeSave(bad)).toThrow('payment')
   for(const h of [undefined,0,999]){const invalid=structuredClone(wire);invalid.slotcha.pending!.h=h;expect(()=>decodeSave(invalid)).toThrow('landing hold')}
-  Object.assign(wire.slotcha.pending!,{v:7});expect(()=>decodeSave(wire)).toThrow('newer version')
+  Object.assign(wire.slotcha.pending!,{v:9});expect(()=>decodeSave(wire)).toThrow('newer version')
  })
 })
 
@@ -119,7 +119,7 @@ describe('explicit fresh baseline reset',()=>{
   try{expect(await repo.load()).toEqual({kind:'ready',state:freshState(5000)});expect(await record(f,'pre-guide-reset-v13')).toEqual({current:old,backup:old});const once=await record(f,'current');await repo.load();expect(await record(f,'current')).toEqual(once)}finally{repo.close()}
  })
  it('does not overwrite current/newer backups or future interpretations during reset',async()=>{
-  for(const backup of [encodeSave(freshState()),{...encodeSave(freshState()),version:14},{...old,encoding:2},{...old,version:6,pending:{calculationVersion:99}},{...old,slotcha:{...old.slotcha,pending:{v:5}}}]){const f=new IDBFactory(),repo=new SaveRepository(f,'guide-reset');await repo.open();await record(f,'current',old);await record(f,'backup',backup);try{expect((await repo.load()).kind).toBe('blocked');expect(await record(f,'current')).toEqual(old);expect(await record(f,'backup')).toEqual(backup)}finally{repo.close()}}
+  for(const backup of [encodeSave(freshState()),{...encodeSave(freshState()),version:14},{...old,encoding:2},{...old,version:8,pending:{calculationVersion:99}},{...old,slotcha:{...old.slotcha,pending:{v:5}}}]){const f=new IDBFactory(),repo=new SaveRepository(f,'guide-reset');await repo.open();await record(f,'current',old);await record(f,'backup',backup);try{expect((await repo.load()).kind).toBe('blocked');expect(await record(f,'current')).toEqual(old);expect(await record(f,'backup')).toEqual(backup)}finally{repo.close()}}
  })
  it('rolls back both checkpoint replacements and archive on failure',async()=>{
   const f=new IDBFactory(),repo=new SaveRepository(f,'guide-reset');await repo.open();await record(f,'current',old);await record(f,'backup',old)

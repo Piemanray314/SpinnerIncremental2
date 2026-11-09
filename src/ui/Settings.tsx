@@ -16,15 +16,15 @@ export function Settings({ state, disabled, action }: { state: GameState; disabl
     <article className="item-detail settings-card" aria-label="General Settings">
       <h2>General Settings</h2>
       <GuiScaleSettings key={state.guiScale} value={state.guiScale} disabled={disabled} confirm={percent=>action({type:'gui-scale',percent})} />
+      <div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={disabled} onClick={() => action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div>
       <label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={disabled} onChange={e => action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label>
       <p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p>
       <label className="checkbox"><input type="checkbox" checked={state.showWheelResults} disabled={disabled} onChange={e => {if(!e.target.checked&&mode!=='never')enabledMode.current=mode;action({ type: 'spin-results', mode:e.target.checked?enabledMode.current:'never' })}} /> Show Results on Wheels</label>
       <label className="checkbox"><input type="checkbox" checked={state.showNotifications} disabled={disabled} onChange={e => action({ type: 'notifications', enabled: e.target.checked })} /> Show New Item Notifications</label>
       <label className="checkbox"><input type="checkbox" checked={state.guide.hideHighlights??false} disabled={disabled} onChange={e=>action({type:"hide-quest-highlights",enabled:e.target.checked})} /> Hide Quest Highlights</label>
-      <div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={disabled} onClick={() => action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div>
+      {state.prestige.feeds>=1&&<label className="checkbox"><input type="checkbox" checked={!state.prestige.hideAnimation} disabled={disabled} onChange={e=>action({type:'feed-animation',enabled:e.target.checked})} /> Show Feeding Animation</label>}
       <h2>Local Progress</h2>
       <p>Progress saves automatically in this browser. Use the same address and port to return to this save.</p>
-      <p>Refreshing during an accepted spin resumes its chosen outcome once. Other tabs need to take control before playing.</p>
       <ResetProgress disabled={disabled} />
     </article>
   </section>

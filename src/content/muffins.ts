@@ -1,0 +1,19 @@
+import {UPGRADE} from './upgradeIds'
+export const MUFFIN_FLAVORS = [
+ {id:UPGRADE.regularMuffin,name:'Regular Muffin',description:"Can't go wrong with a plain muffin. Boost pie production by a bonus of 2n(n + 2), where n is this flavor's level.",maxLevel:1000},
+ {id:UPGRADE.chocolateMuffin,name:'Chocolate Chip Muffin',description:'Yes! The go-to muffin! Rotations earned from wheel spins is multiplied by an additive 2x per level.',maxLevel:1000},
+ {id:UPGRADE.appleMuffin,name:'Apple Cinnamon Muffin',description:'Picked from apple trees! Start with an extra scrap per feed.',maxLevel:1000},
+ {id:UPGRADE.blueberryMuffin,name:'Blueberry Muffin',description:'My muffin has polka dots. Earn an extra scrap when scrapping per level.',maxLevel:1000},
+ {id:UPGRADE.bananaMuffin,name:'Banana Muffin',description:"Wait, isn't this just banana bread? Increase the number of free Slotchas per feed by 1.",maxLevel:20},
+ {id:UPGRADE.raisinMuffin,name:'Raisin Muffin',description:'Exponential Growth! Increase the final exponent on earned pies by 0.001.',maxLevel:1000},
+ {id:UPGRADE.lemonMuffin,name:'Lemon Muffin',description:'UNACEPPTABLE!! Boost the base values earned in Slotcha!',maxLevel:1000},
+ {id:UPGRADE.fairnessMuffin,name:'Fairness Muffin',description:"What? That's not a flavor, right? All slot type weights are now equal in Slotcha.",maxLevel:1},
+] as const
+export const FEED_MILESTONES = [
+ [1,'Unlocks the muffin upgrades'],[2,'Wheel automation unlock is kept through feeds. This does not include the automation interval.'],
+ [3,'Start feeds with a million pies and 10000 rotations'],[4,'Start with basic supports unlocked and auto-equipped'],
+ [6,'Start with all upgrades costing a billion or fewer pies, and 10000 or fewer rotations bought'],[8,'Unlock the wheelcha'],
+ [10,'Unlock automation'],[20,'Unlock auto-equip'],[50,'Unlock tier-breakers'],[100,'Unlock modifiers'],[250,'Unlock dimensions'],
+ [1000,'Unlock passive muffin generation: one hundredth of the muffins available from feeding every minute'],
+] as const
+export const FEED_ANIMATION_MS=14000

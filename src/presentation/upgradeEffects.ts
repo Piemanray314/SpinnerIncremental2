@@ -1,3 +1,5 @@
+import {regularMuffinFactor} from '../game/muffinBonuses'
+import {autoSpinIntervalMs} from '../game/automation'
 import {UPGRADE} from '../content/upgradeIds'
 import type {GameState,UpgradeId} from '../game/types'
 import {decimal,amount} from '../game/numbers'
@@ -8,7 +10,18 @@ import type {FormatOptions} from './numbers'
 import {formatCurrency} from './currencies'
 export function upgradeCurrentEffect(state:GameState,id:UpgradeId,options:FormatOptions={}):string {
  const level=state.upgrades[id]
+ if(id.startsWith('003')&&id!==UPGRADE.regularMuffin)options={...options,display:'exact'}
  switch(id){
+  case UPGRADE.regularMuffin:return '×'+formatNumber(regularMuffinFactor(level),options)+' Pie Production'
+  case UPGRADE.chocolateMuffin:return '×'+formatNumber(1+2*level,options)+' Physical Rotations'
+  case UPGRADE.appleMuffin:return formatNumber(level,options)+' Starting Scraps'
+  case UPGRADE.blueberryMuffin:return '+'+formatNumber(level,options)+' Scraps per Item'
+  case UPGRADE.bananaMuffin:return formatNumber(1+level,options)+' Free Slotchas per Feed'
+  case UPGRADE.raisinMuffin:return '^'+formatNumber(amount(decimal(1).plus(decimal(level).times('.001'))),options)+' Final Earned Pies'
+  case UPGRADE.lemonMuffin:return '+'+formatNumber(amount(decimal(level).times('.1')),options)+' Pies / +'+formatNumber(amount(decimal(level).times('.01')),options)+' Rotations & Multiplier / +'+formatNumber(amount(decimal(level).times('.05')),options)+' Addition / +'+formatNumber(amount(decimal(level).times('.001')),options)+' Scrap Base'
+  case UPGRADE.fairnessMuffin:return level?'Equal Type Weights':'Original Type Weights'
+
+  case UPGRADE.autospinInterval:return formatDuration(autoSpinIntervalMs(state))+' Between Spins'
   case UPGRADE.highQuality:return formatNumber(5+level,options)+' Maximum Quality'
   case UPGRADE.qualityCheck:return formatNumber(1+level,options)+' Minimum Quality'
   case UPGRADE.pristine:return formatNumber(5+level,options)+' Maximum Purity'

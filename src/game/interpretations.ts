@@ -1,3 +1,6 @@
+import {calculateQuadraticMuffinRewards} from './quadraticMuffinRewards'
+import {calculateFeedRewards} from './feedRewards'
+import {calculateMuffinRewards} from './muffinRewards'
 import {slotCalculationV8} from './calculationV8'
 import {calculateResourceRewards as resourcesV3} from './resourceRewardsV3'
 import {slotCalculationV7} from './calculationV7'
@@ -31,6 +34,7 @@ type Interpretation = {
     combo: ComboInputs | undefined,
     upgrades: SpinUpgrades,
     rotations?: boolean,
+    muffins?:[number,number,number],feeds?:number,
   ) => Pick<Spin, 'pies' | 'rotations' | 'globalMultiplier'> & Pick<Spin,'scraps'>
 }
 const legacy: Interpretation = {
@@ -64,6 +68,9 @@ const interpretations: Readonly<Record<Spin['calculationVersion'], Interpretatio
     11: { ...play9, slot: slotCalculationV4 },
     12: { ...play9, slot: slotCalculationV5, rewards: (l, c, u, r) => resourcesV1(l, c!, u, r) },
     14: { ...play9, slot: slotCalculationV7, rewards: (l,c,u,r)=>resourcesV3(l,c!,u,r) },
+    18:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m,f)=>calculateQuadraticMuffinRewards(l,c!,u,r,m,f)},
+    17:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m,f)=>calculateFeedRewards(l,c!,u,r,m,f)},
+    16:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m)=>calculateMuffinRewards(l,c!,u,r,m)},
     15: { ...play9, slot: slotCalculationV8, rewards: (l,c,u,r)=>calculateResourceRewards(l,c!,u,r) },
     13: {
       ...play9,

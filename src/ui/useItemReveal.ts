@@ -1,5 +1,5 @@
 import {collectionObserver} from './collectionObserver'
-import { fitListPreviews } from './fitListPreviews'
+import { fitListTitles } from './fitListTitles'
 import { reserveMobileRows } from './reserveMobileRows'
 import { useEffect, useRef } from 'react'
 
@@ -9,8 +9,8 @@ export function useItemReveal(id?: string) {
   useEffect(() => {
     if (!list.current) return
     const observer=collectionObserver(list.current)
-    const stopPreviews=fitListPreviews(list.current,observer.watch),stopMobile=reserveMobileRows(list.current,observer.watch)
-    return ()=>{observer.stop();stopPreviews();stopMobile()}
+    const stopTitles=fitListTitles(list.current,observer.watch),stopMobile=reserveMobileRows(list.current,observer.watch)
+    return ()=>{observer.stop();stopTitles();stopMobile()}
   }, [])
   useEffect(() => {
     if (id) list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })

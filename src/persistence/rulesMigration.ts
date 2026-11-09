@@ -13,6 +13,7 @@ export function migrationPath(from: string, policy: RulesPolicy): readonly Price
   const sources = new Set<string>(), targets = new Set<string>()
   for (const step of policy.migrations) {
     requireCheck(validId(step.from) && validId(step.to) && step.from !== step.to && !sources.has(step.from) && !targets.has(step.to), 'MIGRATION_POLICY', 'Rules migrations must form an explicit unambiguous chain.')
+    requireCheck(!step.retainUpgrades || new Set(step.retainUpgrades).size===step.retainUpgrades.length && step.retainUpgrades.every(id=>UPGRADES.some(u=>u.id===id)&&!step.refundUpgrades.includes(id)), 'MIGRATION_RETENTION', 'Invalid retained upgrade policy.')
     sources.add(step.from); targets.add(step.to)
     requireCheck(new Set(step.refundUpgrades).size === step.refundUpgrades.length && step.refundUpgrades.every(id => UPGRADES.some(u => u.id === id && u.refundReset === 'level-only') && !UPGRADES.some(u => u.requires === id)), 'MIGRATION_RETENTION', 'A price reset needs owner-defined grant, prerequisite, unlock, or capacity retention rules. Original progress was preserved.')
   }

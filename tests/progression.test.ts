@@ -152,7 +152,9 @@ describe('slot-only prestige boundaries', () => {
   })
   it('keeps wheel levels uncapped and uses their original formula beyond 100', () => {
     const s = funded('0', '1e+10000')
-    const next = transact(s, { type: 'upgrade-wheel', wheelId: 'main', mode: 'max' })
+    const first = transact(s, { type: 'upgrade-wheel', wheelId: 'main', mode: 'max' })
+    expect(first.wheels[0].level).toBe(100)
+    const next = transact(first, { type: 'upgrade-wheel', wheelId: 'main', mode: 'max' })
     expect(next.wheels[0].level).toBeGreaterThan(100)
     expect(decimal(next.rotations).gte(0)).toBe(true)
     expect(amount(next.lifetimeRotations)).toBe(s.lifetimeRotations)

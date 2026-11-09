@@ -80,8 +80,8 @@ describe('preserving collection unlock migration',()=>{
    const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,v,k){if(k==='backup')throw Error('migration fixture');return put.call(this,v,k)})
    try{await expect(x.repo.load()).rejects.toThrow('migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(wire);expect(await x.read('pre-collection-qol-v17')).toBeUndefined()
-   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:20,wheelScrapUnlocked:true,revision:wire.revision+4}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
-   const newer={...wire,version:21};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
+   const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:24,wheelScrapUnlocked:true,revision:wire.revision+8}});expect(await x.read('pre-collection-qol-v17')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(loaded)
+   const newer={...wire,version:25};await x.write('backup',newer);expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('backup')).toEqual(newer)
   }finally{x.repo.close();x.db.close()}
  })
 })

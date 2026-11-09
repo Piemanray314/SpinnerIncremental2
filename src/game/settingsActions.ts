@@ -1,3 +1,4 @@
+import {decimal,isAmount} from './numbers'
 import { nextRevision } from './revision'
 import { validGuiScale } from '../content/guiScale'
 import { UPGRADE } from '../content/upgradeIds'
@@ -12,6 +13,7 @@ import type { Action, GameState } from './types'
 // These actions have no economic side effects. The controller still owns one
 // durable revision/commit boundary for every action.
 const SETTINGS_ACTIONS = [
+  'feed-animation','finish-feed-animation','automation',
   'spin-results',
   'hide-quest-highlights',
   'seen-quest',
@@ -38,6 +40,26 @@ type SettingsAction = Extract<
 export const isSettingsAction = (action: Action): action is SettingsAction =>
   (SETTINGS_ACTIONS as readonly string[]).includes(action.type)
 export function settingsAction(state: GameState, action: SettingsAction): GameState {
+  if(action.type==='feed-animation'){
+    if(state.prestige.feeds<1)throw new RuleRejection('Complete your first feed first.')
+    return {...state,revision:nextRevision(state.revision),prestige:{...state.prestige,hideAnimation:!action.enabled}}
+  }
+  if(action.type==='finish-feed-animation')return !state.prestige.animation||state.prestige.animation.id!==action.id?state:{...state,revision:nextRevision(state.revision),prestige:{...state.prestige,animation:null}}
+  if(action.type==='automation'){
+    if(state.prestige.feeds<10)throw new RuleRejection('Unlock automation first.')
+    const next=structuredClone(state),a=next.prestige.automation
+    if(action.key==='feedAt'){
+      if(typeof action.value!=='string'||!isAmount(action.value)||decimal(action.value).lt(1))throw new RuleRejection('Enter at least 1 muffin.')
+      a.feedAt=action.value
+    }else{
+      if(typeof action.value!=='boolean')throw new RuleRejection('Choose enabled or disabled.')
+      if(action.key==='levels'||action.key==='prestige'){
+        if(!Number.isInteger(action.index)||action.index!<0||action.index!>6)throw new RuleRejection('Choose an active wheel position.')
+        a[action.key][action.index!]=action.value
+      }else a[action.key]=action.value
+    }
+    next.revision=nextRevision(state.revision);return next
+  }
   if (action.type === 'spin-results') {
     if (!SPIN_RESULT_MODES.includes(action.mode))
       throw new RuleRejection('Choose a supported spin results mode.')

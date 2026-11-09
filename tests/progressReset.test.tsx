@@ -67,7 +67,7 @@ describe('server-verified irreversible progress reset',()=>{
     const f=await serverFixture();try{
       const c=await f.challenge(),player=f.sqlite.prepare('SELECT * FROM player_profiles WHERE discord_id=?').get(user)!
       f.sqlite.prepare('UPDATE player_profiles SET name=?,name_key=?,name_changed_at=? WHERE discord_id=?').run('Named Player','named player',123,user)
-      f.sqlite.prepare('INSERT INTO leaderboard_stats VALUES(?,?,?,?,?,?,?,?)').run(player.player_id,'9',100,'3',5,'1',2,100)
+      f.sqlite.prepare('INSERT INTO leaderboard_stats(player_id,pies_m,pies_e,rotations_m,rotations_e,scraps_m,scraps_e,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(player.player_id,'9',100,'3',5,'1',2,100)
       const mirror={...f.env,SPINNER_DB:{prepare:f.db.prepare,batch:f.db.batch}}
       expect((await leaderboardSnapshot(mirror,10000)).boards.pies).toHaveLength(1)
       const otherBefore=f.sqlite.prepare('SELECT * FROM cloud_profiles WHERE discord_id=?').get(other)

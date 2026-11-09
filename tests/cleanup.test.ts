@@ -119,13 +119,13 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
     const held = new Promise<void>(resolve => { finishSave = resolve }), persist = repo.save.bind(repo)
     let finishing: Promise<void> | undefined
     try {
-      advance(1000); await game.tick()
+      advance(10000); await game.tick()
       vi.spyOn(repo, 'save').mockImplementation(async (state, revision) => { if (state.settled) await held; await persist(state, revision) })
       advance(3000); finishing = game.tick()
       expect(game.getSnapshot().busy).toBe(true)
       advance(10000); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(1)
       finishSave(); await finishing
-      advance(999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(1)
+      advance(9999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(1)
       advance(1); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(2)
     } finally { finishSave(); await finishing; await game.release(); repo.close() }
   })
@@ -138,20 +138,20 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
       await reloaded.activate(); await reloaded.tick()
       expect(reloaded.getSnapshot().state!.settled).toBe(1); expect(reloaded.getSnapshot().state!.accepted).toBe(1)
       await reloaded.tick(); expect(reloaded.getSnapshot().state!.accepted).toBe(1)
-      advance(1000); await reloaded.tick(); expect(reloaded.getSnapshot().state!.accepted).toBe(2)
+      advance(10000); await reloaded.tick(); expect(reloaded.getSnapshot().state!.accepted).toBe(2)
       await reloaded.release()
     } finally { repo.close() }
   })
-  it('starts in Manual, waits a full second, and repeats only after the prior result commits', async () => {
+  it('starts in Manual, waits the full default ten seconds, and repeats only after the prior result commits', async () => {
     const { game, repo, advance } = await setup()
     try {
       advance(10000); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(0)
       await game.action({ type: 'automatic', enabled: true })
-      advance(999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(0)
+      advance(9999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(0)
       advance(1); await Promise.all([game.tick(), game.tick(), game.spin()]); expect(game.getSnapshot().state!.accepted).toBe(1)
       advance(2999); await game.tick(); expect(game.getSnapshot().state!.settled).toBe(0)
       advance(1); await game.tick(); expect(game.getSnapshot().state!.settled).toBe(1)
-      advance(999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(1)
+      advance(9999); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(1)
       advance(1); await game.tick(); expect(game.getSnapshot().state!.accepted).toBe(2)
       await game.action({ type: 'automatic', enabled: false })
       advance(3000); await game.tick(); advance(1000000); await game.tick()
@@ -166,7 +166,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
       await game.release()
       const next = new GameController(repo, clock, () => 0.3)
       await next.activate(); await next.tick(); expect(next.getSnapshot().state!.accepted).toBe(0)
-      advance(1000); await next.tick(); expect(next.getSnapshot().state!.accepted).toBe(1)
+      advance(10000); await next.tick(); expect(next.getSnapshot().state!.accepted).toBe(1)
       await next.release(); advance(999999); await next.tick(); expect(next.getSnapshot().state!.settled).toBe(0)
     } finally { repo.close() }
   })
@@ -174,7 +174,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
     const { game, repo, advance } = await setup(transact(automaticState(), { type: 'automatic', enabled: true }))
     try {
       const save = vi.spyOn(repo, 'save').mockRejectedValue(new DOMException('Storage fixture', 'QuotaExceededError'))
-      advance(1000); await game.tick(); expect(game.getSnapshot().mode).toBe('error')
+      advance(10000); await game.tick(); expect(game.getSnapshot().mode).toBe('error')
       expect(game.getSnapshot().state!.accepted).toBe(0)
       advance(10000); await game.tick(); await game.tick(); expect(save).toHaveBeenCalledTimes(1)
     } finally { await game.release(); repo.close() }
@@ -184,7 +184,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(20); expect(s.rulesRevision).toBe('rules-2')
+    expect(s.version).toBe(24); expect(s.rulesRevision).toBe('rules-4')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -208,7 +208,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     expect(() => decodeSave(invalid)).toThrow(/previous wheel level/)
     expect(() => decodeSave({ ...old.fresh, version: 99 })).toThrow(/newer/)
     const future = encodeSave(acceptSpin(freshState(), 0, () => 0.3))
-    Object.assign(future.pending!, { v:16 })
+    Object.assign(future.pending!, {v:19})
     expect(() => decodeSave(future)).toThrow(/newer/)
   })
   it('archives/reset pre-guide current/backup atomically and retries without resetting again', async () => {
@@ -225,7 +225,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       expect((await repo.load()).kind).toBe('ready')
       expect(await read('pre-guide-reset-v13')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(20)
+      expect((await read('backup') as { version: number }).version).toBe(24)
     } finally { repo.close(); db.close() }
   })
 })

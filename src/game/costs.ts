@@ -1,3 +1,4 @@
+import {muffinIds,muffinPrice} from './muffins'
 import { UPGRADE } from '../content/upgradeIds'
 import { UPGRADES } from '../content/upgrades'
 import type { UpgradeDefinition } from '../content/upgrades'
@@ -8,9 +9,9 @@ import type { Currency } from './types'
 import { CURRENCIES } from './types'
 import type { BuyMode, Costs, Price, PurchaseQuote, UpgradeId } from './types'
 import type { SlotInstance, WheelInstance } from './types'
-import { slotPriceAt } from './itemMath'
+import { individualPrices } from './individualPrices'
+import { quoteSlotLevels } from './individualQuotes'
 import { maxSlotLevel } from './entities'
-import { currentWheelPrice } from './wheelPrices'
 import { TUNING } from '../content/tuning'
 
 export const slotPrestige = (slot: SlotInstance) => Math.floor((slot.level - 1) / TUNING.levelsPerTier)
@@ -18,7 +19,7 @@ export const canPrestigeSlot = (slot: SlotInstance) => slot.level % TUNING.level
 export const prestigeCost = (slot: SlotInstance): Costs => ({ rotations: amount(decimal(10000).pow(slotPrestige(slot) + 1)) })
 export function slotLevelQuote(state: Partial<Record<Currency, string>>, slot: SlotInstance, mode: BuyMode) {
   const blockLimit = Math.ceil(slot.level / TUNING.levelsPerTier) * TUNING.levelsPerTier
-  return quotePurchase(state, slot.level, Math.min(maxSlotLevel(slot), blockLimit), mode, level => slotCost(level, slot))
+  return quoteSlotLevels(state,slot,Math.min(maxSlotLevel(slot),blockLimit),mode)
 }
 export function slotPrestigeQuote(state: Partial<Record<Currency, string>>, slot: SlotInstance): PurchaseQuote {
   if (!canPrestigeSlot(slot)) return { count: 0, costs: {}, from: slot.level, to: slot.level, capped: true }
@@ -27,24 +28,26 @@ export function slotPrestigeQuote(state: Partial<Record<Currency, string>>, slot
 }
 
 export function slotCost(x: number, slot?: SlotInstance): Price {
-  const pies = slotPriceAt(x, slot?.baseValue ?? '1', slot?.quality ?? 1, slot?.purity ?? 1)
+  const pies = individualPrices.slot(x,slot)
   return { pies }
 }
-export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: currentWheelPrice(x, wheel) })
+export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: individualPrices.wheel(x,wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {
+  if(muffinIds().some(m=>m===id))return
   switch (id) {
-    case UPGRADE.highQuality: case UPGRADE.qualityCheck: case UPGRADE.pristine: case UPGRADE.cleansing: case UPGRADE.rngManipulation: case UPGRADE.bargain: case UPGRADE.slottingForScraps:
+    case UPGRADE.autospinInterval: case UPGRADE.highQuality: case UPGRADE.qualityCheck: case UPGRADE.pristine: case UPGRADE.cleansing: case UPGRADE.rngManipulation: case UPGRADE.bargain: case UPGRADE.slottingForScraps:
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
     case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
     case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
     case UPGRADE.spinningForSlots: case UPGRADE.infiniteEnergyGlitch: case UPGRADE.comboRotations: case UPGRADE.comboGamer: case UPGRADE.strongoCombo: case UPGRADE.comboCongo: case UPGRADE.scalingCombo: return
-    default: return assertNever(id, 'Upgrade behavior')
+    default: throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade: '+id)
   }
 }
 export function upgradeCost(definition: UpgradeDefinition, level: number): Price {
   assertUpgradeHandler(definition.id)
   requireConfiguration(Number.isSafeInteger(level) && level >= 0 && level < definition.maxLevel, 'PRICE_LEVEL', definition.id + ': no purchasable price at level ' + level)
   requireConfiguration(definition.cost && typeof definition.cost === 'object', 'PRICE_MISSING', definition.id + ': missing price configuration.')
+  if(definition.cost.kind==='formula'&&definition.cost.formula==='muffin')return muffinPrice(definition.id,level)
   let price: Price
   switch (definition.cost.kind) {
     case 'list':
@@ -55,9 +58,11 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
       const rule = definition.cost.formula
       let value: ReturnType<typeof decimal>, currency: Currency
       switch (rule) {
-        case 'rating-cap':value=decimal(2).times(decimal('1.5').pow(level)).floor();currency='scraps';break
-        case 'rating-min':value=decimal(5).times(decimal('1.6').pow(level)).floor();currency='scraps';break
+        case 'muffin':throw new ConfigurationError('PRICE_KIND','Muffin price dispatch failed.')
+        case 'rating-cap':value=decimal(2).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
+        case 'rating-min':value=decimal(5).times(Array.from({length:level},(_,i)=>i+1).reduce((a,b)=>a*b,1)).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
         case 'rng':value=decimal(level).pow(2).div(4).times(decimal('1.1').pow(level)).floor().clamp(1,Infinity);currency='scraps';break
+        case 'autospin':value=decimal('1e6').times(decimal(10).pow(level));currency='pies';break
         case 'bargain':value=decimal('1e6').times(decimal(100).pow(level));currency='pies';break
         case 'faster': value = decimal(5).pow(level); currency = 'pies'; break
         case 'lucky': value = level === 0 ? decimal(3) : decimal(10).pow(level).div(decimal(3).pow(level - 1)); currency = 'pies'; break
@@ -102,8 +107,16 @@ export function quotePurchase(state: Partial<Record<Currency, string>>, from: nu
   const limit = Math.min(maximum - from, mode === 'max' ? Number.MAX_SAFE_INTEGER : mode)
   if (limit <= 0) return { count: 0, costs: {}, from, to: from, capped: true }
   try {
+    // Prices are pure within a quote. Reuse each level's calculation across
+    // affordability probes without changing summation or price validation.
+    const prices=new Map<number,Price>()
+    const priceAt=(level:number)=>{
+      const previous=prices.get(level)
+      if(previous)return previous
+      const price=costAt(level);prices.set(level,price);return price
+    }
     const affordable = (count: number) => {
-      try { return canAfford(state, consecutiveCosts(from, count, costAt, options)) }
+      try { return canAfford(state, consecutiveCosts(from, count, priceAt, options)) }
       catch (error) { if (error instanceof NumericRangeError) return false; throw error }
     }
     let low = 0, high = 1
@@ -114,7 +127,7 @@ export function quotePurchase(state: Partial<Record<Currency, string>>, from: nu
       if (affordable(mid)) low = mid
       else high = mid
     }
-    const costs = low ? consecutiveCosts(from, low, costAt, options) : priceCosts(costAt(from))
+    const costs = low ? consecutiveCosts(from, low, priceAt, options) : priceCosts(priceAt(from))
     return { count: low, costs, from, to: from + low, capped: false, free: Object.keys(costs).length === 0 }
   } catch (error) {
     if (error instanceof ConfigurationError) return { count: 0, costs: {}, from, to: from, capped: false, unavailable: 'configuration', problem: { checkId: error.checkId, detail: error.message } }

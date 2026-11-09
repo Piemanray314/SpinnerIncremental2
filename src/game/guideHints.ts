@@ -12,13 +12,16 @@ export const V18_GUIDE_DESTINATIONS = [
  'glossary:slots','glossary:wheels','glossary:types','glossary:modifiers','glossary:currencies','glossary:calculations','glossary:slotcha','glossary:build',
 ] as const
 export const V19_GUIDE_DESTINATIONS=[...V18_GUIDE_DESTINATIONS,'screen:Leaderboards','glossary:types:support','glossary:types:multiply','glossary:calculations:combo','glossary:calculations:non-pie'] as const
-export const GUIDE_DESTINATIONS=[...V19_GUIDE_DESTINATIONS,'shop:Slotcha','glossary:slotcha:upgrades','glossary:types:scraps'] as const
+export const V22_GUIDE_DESTINATIONS=[...V19_GUIDE_DESTINATIONS,'shop:Slotcha','glossary:slotcha:upgrades','glossary:types:scraps'] as const
+export const GUIDE_DESTINATIONS=[...V22_GUIDE_DESTINATIONS,'screen:Muffin Monster','screen:Automation','screen:Wheelcha','screen:Dimensions','glossary:muffins'] as const
 export type GuideDestination = typeof GUIDE_DESTINATIONS[number]
 export type GuideTarget = GuideDestination | `upgrade:${typeof UPGRADE_IDS[number]}` | 'inventory:upgrade-slot' | 'build:choose-support' | 'build:add-support' | 'slotcha:purchase'
 export const isGuideDestination=(value:unknown):value is GuideDestination=>typeof value==='string'&&GUIDE_DESTINATIONS.some(id=>id===value)
 
 export function guideDestinationUnlocked(state:GameState,target:GuideDestination):boolean {
  switch(target){
+  case 'screen:Muffin Monster':case 'screen:Automation':case 'screen:Wheelcha':case 'screen:Dimensions':return screenUnlocked(state,target.slice(7) as 'Muffin Monster'|'Automation'|'Wheelcha'|'Dimensions')
+  case 'glossary:muffins':return screenUnlocked(state,'Glossary')&&state.prestige.feeds>=1
   case 'screen:Play':return screenUnlocked(state,'Play')
   case 'screen:Upgrades':return screenUnlocked(state,'Upgrades')
   case 'screen:Inventory':return screenUnlocked(state,'Inventory')
@@ -58,6 +61,8 @@ export function guideFocus(state:GameState,target:GuideTarget):boolean {
   const combo=UPGRADES.find(u=>u.id===UPGRADE.comboGamer)!
   return upgradeVisible(state,combo)?['screen:Upgrades','shop:Wheels','upgrade:'+UPGRADE.comboGamer].includes(target):target==='screen:Play'
  }
+ if(step===12)return target==='screen:Play'
+ if(step>=13&&step<=16)return target==='screen:Muffin Monster'
  if(step===11)return !equippedWheelsFilled(state)&&['screen:Build','Build:slot'].includes(target)||!state.upgrades[UPGRADE.infiniteEnergyGlitch]&&['screen:Upgrades','shop:Wheels','upgrade:'+UPGRADE.infiniteEnergyGlitch].includes(target)
  return false
 }

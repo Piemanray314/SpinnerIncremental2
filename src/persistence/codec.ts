@@ -1,3 +1,9 @@
+import {legacyFeedEarnings} from '../game/feedEarnings'
+import {UPGRADE} from '../content/upgradeIds'
+import {advanceGuide} from '../game/guide'
+import {encodePrestige,readPrestige} from './prestigeCodec'
+import {freshPrestige} from '../game/muffins'
+import { currentUpgradeCatalog, readUpgradeCatalog, reconcileUpgradeCatalog } from './upgradeCatalog'
 import { readSourceItems } from './sourceItems'
 import { maxPlayFormat, sourceFormat } from './sourceFormats'
 import { extendGuide } from './guideTransition'
@@ -12,7 +18,6 @@ import { reconcileCapacity } from './capacityMigration'
 import { freshSlotcha } from '../game/slotchaTypes'
 import { encodeSlotcha, readSlotcha } from './slotchaCodec'
 import type { StoredSlotcha } from './slotchaCodec'
-import { freshUpgrades } from '../content/upgrades'
 import { TUNING } from '../content/tuning'
 import { RULES_POLICY } from '../content/revisions'
 import type { RulesPolicy } from '../content/revisions'
@@ -20,6 +25,7 @@ import { NUMBER_FORMATS } from '../content/numberFormats'
 import { UPGRADE_IDS } from '../content/upgradeIds'
 import { NOTIFICATION_GROUPS } from '../game/notifications'
 import type {
+  UpgradeId,
   Notifications,
   GameState,
   Costs,
@@ -74,13 +80,14 @@ interface StoredWheel {
   u: number
 }
 // Permanent currency wire meanings; adding a currency requires an explicit mapping.
-const COST_CURRENCIES = { p: 'pies', r: 'rotations', s: 'scraps' } as const
-const CURRENCY_CODES = { pies: 'p', rotations: 'r', scraps: 's' } as const satisfies Readonly<
+const COST_CURRENCIES = { p: 'pies', r: 'rotations', s: 'scraps',m:'muffins' } as const
+const CURRENCY_CODES = { pies: 'p', rotations: 'r', scraps: 's',muffins:'m' } as const satisfies Readonly<
   Record<Currency, keyof typeof COST_CURRENCIES>
 >
 type StoredCosts = Partial<Record<keyof typeof COST_CURRENCIES, StoredAmount>>
 export type StoredState = Omit<
   GameState,
+  | 'muffins' | 'lifetimeMuffins' | 'prestige'
   | 'last'
   | 'pending'
   | 'pies'
@@ -95,7 +102,9 @@ export type StoredState = Omit<
   | 'upgradeSpending'
   | 'slotcha'
 > & {
+  muffins:StoredAmount; lifetimeMuffins:StoredAmount; prestige:ReturnType<typeof encodePrestige>
   encoding: 1
+  upgradeCatalog: UpgradeId[]
   slotcha: StoredSlotcha
   pies: StoredAmount
   rotations: StoredAmount
@@ -117,10 +126,10 @@ function encodeCosts(costs: Costs): StoredCosts {
     ]),
   )
 }
-function readCosts(raw: unknown, allowScraps: boolean): Costs {
+function readCosts(raw: unknown, allowScraps: boolean,allowMuffins=false): Costs {
   const r = object(raw)
   requireCheck(
-    Object.keys(r).every((k) => Object.hasOwn(COST_CURRENCIES, k) && (allowScraps || k !== 's')),
+    Object.keys(r).every((k) => Object.hasOwn(COST_CURRENCIES, k) && (allowScraps || k !== 's') && (allowMuffins||k!=='m')),
     'UPGRADE_SPENDING',
     'Invalid spending currency.',
   )
@@ -145,7 +154,8 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
   boundInput(input)
   const s = validateSave(input, policy.current)
   return {
-    version: 20,
+    version: 24,
+    muffins:encodeAmount(s.muffins),lifetimeMuffins:encodeAmount(s.lifetimeMuffins),prestige:encodePrestige(s.prestige),
     guiScale: s.guiScale,
     wheelScrapUnlocked: s.wheelScrapUnlocked,
     ...(s.spinResultsMode === undefined ? {} : { spinResultsMode: s.spinResultsMode }),
@@ -153,6 +163,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
     playtime: { ...s.playtime },
     slotcha: encodeSlotcha(s.slotcha),
     encoding: 1,
+    upgradeCatalog: currentUpgradeCatalog(),
     tuning: s.tuning,
     rulesRevision: s.rulesRevision,
     revision: s.revision,
@@ -245,7 +256,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       record(raw.slotcha) &&
       record(raw.slotcha.offer) &&
       typeof raw.slotcha.offer.v === 'number' &&
-      raw.slotcha.offer.v > (Number(raw.version)<=18?4:Number(raw.version)===19?5:6)
+      raw.slotcha.offer.v > (Number(raw.version)<=18?4:Number(raw.version)===19?5:Number(raw.version)<=22?6:Number(raw.version)===23?7:8)
     )
       throw new SaveProblem(
         'SAVE_NEWER',
@@ -265,7 +276,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         )
     }
     if (
-      (typeof raw.version === 'number' && raw.version > 20) ||
+      (typeof raw.version === 'number' && raw.version > 24) ||
       ((raw.version === 8 ||
         raw.version === 9 ||
         raw.version === 10 ||
@@ -277,7 +288,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         raw.version === 16 ||
         raw.version === 17 ||
         raw.version === 18 ||
-        (raw.version === 19 || raw.version === 20)) &&
+        (raw.version === 19 || raw.version === 20 || raw.version === 21 || raw.version === 22 || raw.version === 23 || raw.version === 24)) &&
         typeof raw.encoding === 'number' &&
         raw.encoding > 1)
     )
@@ -332,39 +343,29 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         'SAVE_NEWER',
         'This slot roll needs a newer version of the game. It has been left untouched.',
       )
-    const sourceIds = source.upgradeIds,
-      sourceUpgrades = object(r.upgrades)
-    requireCheck(
-      Object.keys(sourceUpgrades).length === sourceIds.length &&
-        sourceIds.every((id) => Object.hasOwn(sourceUpgrades, id)),
-      'UPGRADE_SCHEMA',
-      'Invalid source upgrade records.',
-    )
-    const normalizedUpgrades = { ...freshUpgrades(), ...sourceUpgrades }
+    const sourceIds = source.upgradeIds ?? readUpgradeCatalog(r.upgradeCatalog)
+    const catalog = reconcileUpgradeCatalog(sourceIds, r.upgrades, r.upgradeSpending, raw => readCosts(raw, !currencyUpdate,Number(r.version)>=23))
+    const normalizedUpgrades = catalog.upgrades
     validateUpgrades(normalizedUpgrades)
-    const spending = object(r.upgradeSpending)
-    requireCheck(
-      Object.keys(spending).length === sourceIds.length &&
-        sourceIds.every((id) => Object.hasOwn(spending, id)),
-      'UPGRADE_SPENDING',
-      'Missing actual spending records.',
-    )
+    // Old schema migrations already advance once; same-schema catalog additions do too.
+    const catalogStep = Number(r.version) === 24 && catalog.expanded ? 1 : 0
     const loadout = object(r.loadout)
     requireCheck(
       Number.isSafeInteger(r.revision) &&
         Number(r.revision) >= 0 &&
-        Number(r.revision) <= Number.MAX_SAFE_INTEGER - steps,
+        Number(r.revision) <= Number.MAX_SAFE_INTEGER - steps - catalogStep,
       'MIGRATION_COUNTER',
       'The save revision cannot advance safely.',
     )
     const state: GameState = {
-      version: 20,
+      version: 24,
+      muffins:Number(r.version)<23?'0':decodeAmount(r.muffins),lifetimeMuffins:Number(r.version)<23?'0':decodeAmount(r.lifetimeMuffins),prestige:Number(r.version)<23?freshPrestige():readPrestige(r.prestige,Number(r.version)<24),
       guiScale: Number(r.version) < 18 ? GUI_SCALE.default : number(r.guiScale),
       wheelScrapUnlocked: Number(r.version) < 17 ? false : boolean(r.wheelScrapUnlocked),
       ...(oldState || r.spinResultsMode === undefined
         ? {}
         : { spinResultsMode: choice(r.spinResultsMode, SPIN_RESULT_MODES) }),
-      guide: oldState ? freshGuide() : readGuide(r.guide, Number(r.version)),
+      guide: oldState ? freshGuide() : readGuide(r.guide, Number(r.version), catalog.ids),
       playtime: oldState
         ? freshPlaytime(0)
         : {
@@ -372,10 +373,10 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
             activeMs: number(object(r.playtime).activeMs),
             totalMs: number(object(r.playtime).totalMs),
           },
-      slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, Number(r.version) >= 16),
+      slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, Number(r.version) >= 16,Number(r.version)>=23,Number(r.version)>=24),
       tuning: text(r.tuning),
       rulesRevision: text(r.rulesRevision),
-      revision: number(r.revision) + steps,
+      revision: number(r.revision) + steps + catalogStep,
       pies: decodeAmount(r.pies),
       rotations: decodeAmount(r.rotations),
       lifetimePies: decodeAmount(r.lifetimePies),
@@ -389,13 +390,8 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         supportWheelIds: list(loadout.supportWheelIds, 63, text),
       },
       upgrades: normalizedUpgrades,
-      upgradeSpending: Object.fromEntries(
-        UPGRADE_IDS.map((id) => [
-          id,
-          !sourceIds.some((old) => old === id) ? {} : readCosts(spending[id], !currencyUpdate),
-        ]),
-      ) as UpgradeSpending,
-      creditedRefunds: readCosts(r.creditedRefunds, !currencyUpdate),
+      upgradeSpending: catalog.upgradeSpending,
+      creditedRefunds: readCosts(r.creditedRefunds, !currencyUpdate,Number(r.version)>=23),
       nextSlot: number(r.nextSlot),
       accepted: number(r.accepted),
       settled: number(r.settled),
@@ -413,6 +409,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         return { checkId: text(d.checkId), context: text(d.context), at: number(d.at) }
       }),
     }
+    if(Number(r.version)<24){state.prestige.earned=legacyFeedEarnings(state);if(state.prestige.feeds>0)state.upgrades[UPGRADE.spinningForSlots]=1}
     if (Number(r.version) < 17 && state.wheels.length >= 4) state.wheelScrapUnlocked = true
     let current = beforeProtection ? protectLegacyItems(state) : state
     if (beforeCombos) {
@@ -422,7 +419,13 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       current = expandLegacyFrames(current)
     }
     const validated = migrateRules(current, policy)
-    return Number(r.version) < 19 ? extendGuide(validated) : validated
+    const extended=Number(r.version)<19?extendGuide(validated):validated
+    if(Number(r.version)<23&&extended.guide.step===12){
+      const updated={...extended,guide:{...extended.guide}}
+      if(updated.guide.seenQuestStep===12)delete updated.guide.seenQuestStep
+      return advanceGuide(updated)
+    }
+    return extended
   } catch (error) {
     if (error instanceof SaveProblem) throw error
     throw new SaveProblem(

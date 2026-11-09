@@ -1,3 +1,6 @@
+import {MuffinMonster} from './ui/MuffinMonster'
+import {Automation} from './ui/Automation'
+import {FeedAnimation} from './ui/FeedAnimation'
 import {GUI_SCALE} from './content/guiScale'
 import type {CSSProperties} from 'react'
 import { UiSessionContext, useUiState, createUiSession } from './ui/uiSession'
@@ -20,7 +23,7 @@ import { UPGRADE } from './content/upgradeIds'
 import { CloudPanel } from './ui/CloudPanel'
 import { CloudAccountProvider } from './ui/CloudAccountProvider'
 import { Settings } from './ui/Settings'
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { activeWheels } from './game/entities'
 import { buildUnlocked } from './game/progression'
 import { orderedCurrencies } from './presentation/currencies'
@@ -43,14 +46,15 @@ import { screenUnread } from './game/notifications'
 import { editsDisabled } from './ui/controlState'
 import './App.css'
 
-const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha', 'Glossary', 'Stats', 'Leaderboards', 'Settings']
+const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha','Muffin Monster','Automation','Dimensions', 'Glossary', 'Stats', 'Leaderboards', 'Settings']
 const defaultGuideCategory:Partial<Record<Screen,GuideDestination>>={Upgrades:'shop:Slots',Build:'Build:slot',Glossary:'glossary:slots'}
-const icons = ['◉', '↑', '▤', '◈', '◇', '≡', '▥', '♛', '⚙']
+const icons:Record<Screen,string>={Play:'◉',Upgrades:'↑',Inventory:'▤',Build:'◈',Slotcha:'◇','Muffin Monster':'♨',Automation:'⚒',Wheelcha:'◇',Dimensions:'◉',Glossary:'≡',Stats:'▥',Leaderboards:'♛',Settings:'⚙'}
 const interactive = (target: EventTarget | null) => target instanceof Element && !!target.closest('button,a,input,select,textarea,summary,[role="button"],[role="tab"],[contenteditable="true"]')
 function GameScreen() {
   const { formatCurrency } = useFormatting()
   const view = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const [requestedScreen, setScreen] = useState<Screen>(() => ['signed-in', 'signin-failed'].includes(new URLSearchParams(location.search).get('cloud') ?? '') ? 'Settings' : 'Play')
+  const [wheelchaMode,setWheelchaMode]=useState(false)
   const [buildSelection, focusBuild] = useState<ItemSelection>(null)
   const [inventoryMemory,setInventoryMemory]=useUiState('inventory',remembered=>remembered??{kind:'slot',slotId:null,wheelId:null,slotRequest:0,wheelRequest:0})
   const memory=useContext(UiSessionContext)
@@ -72,16 +76,18 @@ function GameScreen() {
   const pointer = useRef({ x: 0, y: 0, moved: false })
   const mainRef = useRef<HTMLElement>(null)
   const state = view.state, ready = !!state
+  const slotchaName=wheelchaMode&&state&&screenUnlocked(state,'Wheelcha')?'Wheelcha':'Slotcha'
   const screen:Screen=state&&screenUnlocked(state,requestedScreen)?requestedScreen:'Play'
   const leaderboards=useLeaderboards(view.mode==='active',!!state&&screenUnlocked(state,'Leaderboards'),screen==='Leaderboards')
   const welcomeOpen=!!state&&view.mode==='active'&&!state.guide.welcomeDismissed
-  const disabled = editsDisabled(view.mode)
+  const disabled = editsDisabled(view.mode)||!!state?.prestige.animation
   const wheels = state ? activeWheels(state) : []
   const supportPositions=state?supportCapacity(state.upgrades):0
   const reduced = systemReduced || !!state?.reducedMotion
   const motionProblem = reduced || wheels.some(wheel => animationProblems[wheel.id])
   const elapsed = game.getSpinElapsed()
-  const action = game.action.bind(game)
+  const action = useCallback((a:Parameters<typeof game.action>[0])=>game.action(a),[])
+  const feed = useCallback(()=>void game.feed(),[])
   useEffect(() => { if (screen === 'Play' && ready && !welcomeOpen) mainRef.current?.focus({ preventScroll: true }) }, [screen, ready, welcomeOpen])
   useEffect(() => {
     const url = new URL(location.href)
@@ -97,14 +103,14 @@ function GameScreen() {
     else if(unseen.length)void action({type:'seen-guide',targets:unseen})
   }
   const openItem = (kind: 'slot' | 'wheel', id: string) => { setInventoryMemory(previous=>({...previous,kind,...(kind==='slot'?{slotId:id,slotRequest:previous.slotRequest+1}:{wheelId:id,wheelRequest:previous.wheelRequest+1})})); navigate('Inventory',`Inventory:${kind}`) }
-  return <div style={{'--preferred-gui-scale':(state?.guiScale??GUI_SCALE.default)/100} as CSSProperties} className={'game-layout theme-' + screen.toLowerCase()} aria-busy={view.busy}
+  return <div inert={!!state?.prestige.animation} style={{'--preferred-gui-scale':(state?.guiScale??GUI_SCALE.default)/100} as CSSProperties} className={'game-layout theme-' + screen.toLowerCase().replaceAll(' ','-')} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
     onPointerMoveCapture={e => { if (Math.hypot(e.clientX - pointer.current.x, e.clientY - pointer.current.y) > 8) pointer.current.moved = true }}
     onPointerCancelCapture={() => { pointer.current.moved = true }}
     onClick={e => { if (screen === 'Play' && !welcomeOpen && e.button === 0 && e.detail > 0 && !disabled && !interactive(e.target) && !pointer.current.moved && !window.getSelection()?.toString()) void game.spin() }}
     onKeyDown={e => { if (screen === 'Play' && !welcomeOpen && !disabled && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !interactive(e.target) && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void game.spin() } }}>
-    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item, i) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase()} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[i]}</span>{item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&<GuideBadge state={state} target={`screen:${item}`} hasItemNotice={screenUnread(state,item)} />}</button>)}</nav><Breakdown spin={state?.last ?? null} />{state&&screenUnlocked(state,'Slotcha')&&<p className="breakdown-note">Multipliers for non-pies are logged at the end of the spin breakdown.</p>}</aside>
-    <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : screen + ' screen'}>
+    <aside className="left-sidebar"><nav aria-label="Game screens">{screens.map((item) => (!state?item!=='Play':!screenUnlocked(state,item)) ? null : <button key={item} className={'nav-' + item.toLowerCase().replaceAll(' ','-')} aria-current={screen === item ? 'page' : undefined} aria-description={state && screenUnread(state, item) ? 'New Items' : undefined} onClick={() => { navigate(item) }}><span aria-hidden="true">{icons[item]}</span>{item==='Slotcha'?slotchaName:item}<NewBadge visible={!!state && screenUnread(state, item)} />{state&&<GuideBadge state={state} target={`screen:${item}`} hasItemNotice={screenUnread(state,item)} />}</button>)}</nav><Breakdown spin={state?.last ?? null} />{state&&screenUnlocked(state,'Slotcha')&&<p className="breakdown-note">Multipliers for non-pies are logged at the end of the spin breakdown.</p>}</aside>
+    <main ref={mainRef} id="main-content" tabIndex={screen === 'Play' ? 0 : -1} aria-label={screen === 'Play' ? 'Play area' : (screen==='Slotcha'?slotchaName:screen) + ' screen'}>
       {view.mode !== 'active' && view.mode !== 'loading' && <div className="attention" role="status">{view.message}{view.mode === 'standby' && <button onClick={takeControl}>Make This Tab Active</button>}{view.mode === 'error' && <button onClick={() => location.reload()}>{view.feedback?.kind === 'storage' ? 'Retry Local Save' : view.feedback?.kind === 'conflict' ? 'Reload Progress' : 'Reload Game'}</button>}{view.diagnostics.at(-1)?.checkId === 'RESET_PENDING' && <a href="/api/cloud/login">Sign In to Finish Reset</a>}</div>}
       {view.mode === 'loading' && <p className="loading-message" role="status">{view.message}</p>}
       {view.mode === 'recovery' && <article className="item-detail recovery-card"><h2>Local save needs attention</h2><p>Your existing save has been preserved. {view.canRecover ? 'Restore a valid recovery point to continue. Some recent progress may be lost.' : 'No valid recovery point was found. Progress has not been reset.'}</p>{view.canRepair && <><p>An older support layout can be repaired by adding empty positions. Items, balances and accepted outcomes stay unchanged; originals are archived first.</p><button disabled={view.busy} onClick={() => void game.repairFrames()}>Repair Support Wheel Layout</button></>}{view.canRecover && <button disabled={view.busy} onClick={() => void game.recover()}>Restore Last Good Save</button>}</article>}
@@ -115,27 +121,33 @@ function GameScreen() {
           <div className="support-row">{wheels.slice(1).map(wheel => <WheelView key={wheel.id} wheel={wheel} state={state} elapsed={elapsed} reduced={reduced} showResult={view.showResult} onAnimationProblem={onAnimationProblem} />)}{Array.from({length:Math.max(0,supportPositions-(wheels.length-1))},(_,i)=><EmptyWheel key={"empty-support-"+i} />)}</div></div>
           <div className="play-footer"><button className="spin-results-toggle" disabled={disabled} onClick={()=>void action({type:"spin-results",mode:SPIN_RESULT_MODES[(SPIN_RESULT_MODES.indexOf(resultMode(state))+1)%SPIN_RESULT_MODES.length]})}>Spin Results: {resultModeName(resultMode(state))}</button>{motionProblem && <p className="play-motion-note">Wheel animations may not show due to system reduced-motion settings or browser protections such as Brave Shields.</p>}</div>
         </section>}
-        {screen === 'Inventory' && <Inventory saving={view.busy} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
+        {screen === 'Inventory' && <Inventory saving={false} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} focusRequest={buildRequest} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => navigate('Inventory')} />}
-        {screen === 'Slotcha' && state.upgrades[UPGRADE.spinningForSlots] > 0 && <Slotcha view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={choice=>void game.chooseSlot(choice)} action={action} reduced={reduced} />}
+        {screen === 'Slotcha' && <Slotcha wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>setWheelchaMode(previous=>!previous)} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={choice=>void game.chooseSlot(choice)} action={action} reduced={reduced} />}
+        {screen==='Muffin Monster'&&<MuffinMonster state={state} disabled={disabled} action={action} feed={feed} />}
+        {screen==='Automation'&&<Automation state={state} disabled={disabled} action={action} />}
+        {screen==='Dimensions'&&<section className="screen"><div className="screen-heading"><h1>{screen}</h1></div><article className="item-detail"><p>Not yet implemented</p></article></section>}
         {screen === 'Glossary' && <Glossary state={state} action={a=>void action(a)} />}
         {screen === 'Leaderboards' && <Leaderboards data={leaderboards.data} loading={leaderboards.busy} message={leaderboards.message} refreshInSeconds={leaderboards.refreshInSeconds} refresh={leaderboards.refresh} signedIn={leaderboards.signedIn} />}
         {screen === 'Stats' && <Stats state={state} getPlaytime={game.getPlaytime} />}
         {screen === 'Settings' && <Settings state={state} disabled={view.mode !== 'active'} action={a => void action(a)} />}
-        {state.pending && (screen === 'Build' || screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Active build changes pause until this spin finishes; upgrades remain available.</p>}
+        {state.pending && (screen === 'Inventory' || screen === 'Upgrades') && <p className="busy-notice">Active build changes pause until this spin finishes; upgrades remain available.</p>}
       </>}
     </main>
     <aside className="right-sidebar" aria-label="Player statistics">{state ? <>
-      {orderedCurrencies().filter(c=>c!=='scraps'||state.upgrades[UPGRADE.spinningForSlots]>0||state.scraps!=='0').map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
+      {orderedCurrencies().filter(c=>c==='muffins'?screenUnlocked(state,'Muffin Monster'):c!=='scraps'||screenUnlocked(state,'Slotcha')||state.scraps!=='0').map(currency => <CurrencyStat key={currency} value={state[currency]} currency={currency} />)}
       <Quests state={state} action={a=>void action(a)} disabled={view.mode!=='active'} />
-    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Automatic' : 'Manual'}</button>}{state&&screenUnlocked(state,'Settings')&&<CloudPanel view={view} openSettings={() => navigate('Settings')} />}<LocalDevPanel view={view} /></aside>
+    </> : <p>Local progress is not loaded.</p>}<p className="save-caption" role="status">{view.saved ? '✓ Saved locally' : view.busy ? 'Saving…' : 'Local save paused'}</p>{view.mode === 'active' && <ActionFeedback feedback={view.feedback} dismiss={game.dismissFeedback} />}{state && state.upgrades[UPGRADE.infiniteEnergyGlitch] > 0 && <button className="automatic-toggle" aria-pressed={state.automatic} disabled={view.mode !== 'active'} onClick={() => void action({ type: 'automatic', enabled: !state.automatic })}>{state.automatic ? 'Auto Spin' : 'Manual Spin'}</button>}{state&&screenUnlocked(state,'Settings')&&<CloudPanel view={view} openSettings={() => navigate('Settings')} />}<LocalDevPanel view={view} /></aside>
+    {state?.prestige.animation&&<FeedAnimation key={state.prestige.animation.id} startedAt={state.prestige.animation.startedAt} />}
     {welcomeOpen&&<Welcome disabled={view.mode!=='active'||view.busy} close={()=>void action({type:'dismiss-welcome'})} />}
   </div>
 }
 function App() {
   const [uiMemory]=useState(createUiSession)
   const { state } = useSyncExternalStore(game.subscribe, game.getSnapshot)
-  return <UiSessionContext.Provider value={uiMemory}><CloudAccountProvider><FormatContext.Provider value={{ notation: NOTATIONS[state?.numberFormat ?? 'standard'] }}><GameScreen /></FormatContext.Provider></CloudAccountProvider></UiSessionContext.Provider>
+  const notation=NOTATIONS[state?.numberFormat??'standard']
+  const formatting=useMemo(()=>({notation}),[notation])
+  return <UiSessionContext.Provider value={uiMemory}><CloudAccountProvider><FormatContext.Provider value={formatting}><GameScreen /></FormatContext.Provider></CloudAccountProvider></UiSessionContext.Provider>
 }
 export default App

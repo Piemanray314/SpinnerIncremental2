@@ -1,8 +1,10 @@
+import {addFeedEarnings} from './feedEarnings'
+import {freshPrestige,muffinSpinInputs} from './muffins'
+import {calculateQuadraticMuffinRewards} from './quadraticMuffinRewards'
 import {ratingUpgradeLimit} from './slotchaRules'
 import { nextRevision } from './revision'
 import { settingsAction, isSettingsAction } from './settingsActions'
 import { assertPendingOwnership } from './consistency'
-import { calculateResourceRewards } from './resourceRewards'
 import { GUI_SCALE } from '../content/guiScale'
 import { grantSlotchaGift, slotchaReserved } from './slotchaGift'
 import { itemNameProblem } from './itemNames'
@@ -10,8 +12,9 @@ import { comboInputs, comboOutcome, freshCombo } from './combos'
 import { freshGuide, advanceGuide, upgradeVisible } from './guide'
 import { freshPlaytime } from './playtime'
 import { spinEditProblem } from './actionRules'
-import { scrapItem } from './scrapping'
+import { scrapItem, scrapSlots } from './scrapping'
 import { CURRENCIES } from './types'
+import {quoteWheelLevels} from './individualQuotes'
 import { freshSlotcha } from './slotchaTypes'
 import { UPGRADE } from '../content/upgradeIds'
 import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
@@ -58,7 +61,7 @@ import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trac
 import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 20,
+    version: 24,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
     guide: freshGuide(),
@@ -74,6 +77,7 @@ export function freshState(startedAt = 0): GameState {
     showNotifications: true,
     automatic: false,
     numberFormat: 'standard',
+    muffins:'0',lifetimeMuffins:'0',prestige:freshPrestige(),
     pies: '0',
     rotations: '0',
     scraps: '0',
@@ -103,6 +107,7 @@ export function freshState(startedAt = 0): GameState {
   }
 }
 export function acceptSpin(state: GameState, now: number, random: () => number): GameState {
+  if(state.prestige.animation)throw new RuleRejection('Feeding is in progress.')
   if (state.pending) throw new RuleRejection('A spin is already running.')
   if (!Number.isFinite(now) || now < 0 || state.accepted >= Number.MAX_SAFE_INTEGER - 1)
     throw new CalculationError('SPIN_INPUT', 'Cannot start this spin safely.')
@@ -165,17 +170,19 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       id: state.accepted + 1,
       startedAt: now,
       durationMs: spinDuration(state.upgrades),
-      calculationVersion: 15,
+      calculationVersion: 18,feeds:state.prestige.feeds,
+      muffins:muffinSpinInputs(state.upgrades),
       comboRotations: state.upgrades[UPGRADE.comboRotations] > 0,
       comboUpgrades: combos,
       mainCurrency,
       upgrades: snapshotUpgrades(state.upgrades),
       landings,
-      ...calculateResourceRewards(
+      ...calculateQuadraticMuffinRewards(
         landings,
         combos,
         state.upgrades,
         state.upgrades[UPGRADE.comboRotations] > 0,
+        muffinSpinInputs(state.upgrades),state.prestige.feeds,
       ),
     },
   }
@@ -192,6 +199,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     revision: nextRevision(state.revision),
     settled: spin.id,
     pending: null,
+    prestige:{...state.prestige,earned:addFeedEarnings(state.prestige.earned,{pies:spin.pies.value,rotations:spin.rotations.value,scraps:spin.scraps?.value??'0'})},
     last: spin,
     pies: plus(state.pies, spin.pies.value),
     lifetimePies: plus(state.lifetimePies, spin.pies.value),
@@ -210,6 +218,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
 }
 export function transact(state: GameState, action: Action, random?: () => number): GameState {
   if (isSettingsAction(action)) return settingsAction(state, action)
+  if(state.prestige.animation)throw new RuleRejection('Feeding is in progress.')
   const editProblem = spinEditProblem(state, action)
   if (editProblem) throw new RuleRejection(editProblem)
   if (
@@ -261,6 +270,9 @@ export function transact(state: GameState, action: Action, random?: () => number
       item.name = action.name.trim()
       break
     }
+    case 'scrap-filtered':
+      scrapSlots(next, action.ids)
+      break
     case 'scrap':
       scrapItem(next, action.kind, action.id, action.confirmedCount)
       break
@@ -283,14 +295,7 @@ export function transact(state: GameState, action: Action, random?: () => number
     case 'upgrade-wheel': {
       const wheel = getWheel(next, action.wheelId)
       wheel.level = buy(
-        quotePurchase(
-          next,
-          wheel.level,
-          Number.MAX_SAFE_INTEGER,
-          action.mode ?? 1,
-          (level) => wheelCost(level, wheel),
-          { monotone: true },
-        ),
+        quoteWheelLevels(next,wheel,action.mode??1),
       )
       wheel.lastUpgradeCost = wheelCost(wheel.level - 1, wheel).rotations!
       wheel.priceRevision = 'wheel-6'
@@ -312,7 +317,7 @@ export function transact(state: GameState, action: Action, random?: () => number
         (level) => globalCost(action.upgradeId, level),
         { monotone: definition.cost.kind === 'formula' },
       )
-      const beforePayment = { pies: next.pies, rotations: next.rotations, scraps: next.scraps }
+      const beforePayment = { pies: next.pies, rotations: next.rotations, scraps: next.scraps, muffins:next.muffins }
       next.upgrades[action.upgradeId] = buy(quote)
       next.guide.seenUpgrades = { ...next.guide.seenUpgrades, [action.upgradeId]: next.guide.step }
       recordUpgradeSpending(next, action.upgradeId, quote, beforePayment)
@@ -328,14 +333,14 @@ export function transact(state: GameState, action: Action, random?: () => number
         )
           throw new RuleRejection('The prototype owned-item limit has been reached.')
         const recipe = SUPPORT_GRANTS[definition.grant]
-        if (next.wheels.some((w) => w.id === recipe.wheelId))
+        if (next.wheels.some((w) => w.id === recipe.wheelId+(next.prestige.feeds?'-feed'+next.prestige.feeds:'')))
           throw new RuleRejection('This support wheel is already owned.')
         const slot = {
           ...createSlot('s' + next.nextSlot++, recipe.slotDefinitionId),
           scrapProtected: true,
         }
         const wheel = {
-          ...createWheel(recipe.wheelId, recipe.wheelDefinitionId),
+          ...createWheel(recipe.wheelId+(next.prestige.feeds?'-feed'+next.prestige.feeds:''), recipe.wheelDefinitionId),
           scrapProtected: true,
         }
         wheel.slots[0] = slot.id

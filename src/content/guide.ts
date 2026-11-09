@@ -13,8 +13,13 @@ export const GUIDE_MESSAGES:readonly string[] = Object.freeze([
  '10000 pies!! That\'s like... four entire zeroes !! Anyway, let\'s buy Slotcha now.',
  'Congrats on getting some new slots! I gave you a small gift of 4 slots as well. Hope you enjoy it! Now, let\'s unlock combos.',
  'Woah. Surely we\'re end game now, right? Let\'s finish up these wheels though and make sure there are no empty slots! Get automation while you\'re at it too. I\'m sure your fingies are tired by now.',
- 'Yeah, you\'re on your own now.',
+ "How does it feel to have so many pies? What will you ever do with them? Yeah, you're right. We need MORE. Let's get to a BILLION!!",
+ "You've unlocked... the Muffin Monster?? Yikes... I think it wants you...",
+ "Congrats on feeding yourself, I guess. With your earnt muffins, navigate to the muffin upgrades and let's make this wheel produce some more pies!!",
+ "Well, we'll be making pies left right and center now. But we demand more muffins! Maybe, a hundred of them?",
+ "Muffins are the new craze! We need MORE! Maybe, a million? lol",
+ "Yeah, you're on your own now.",
 ])
 
-export const GUIDE_TITLES:Readonly<Partial<Record<number,string>>>=Object.freeze({10:'Combo Game?',11:'Decked and Loaded',12:'End game!!'})
+export const GUIDE_TITLES:Readonly<Partial<Record<number,string>>>=Object.freeze({10:'Combo Game?',11:'Decked and Loaded',12:'Billionare!!',13:'HUH?!??',14:"Second time's a charm!",15:'Invest in pies!',16:'Invest in muffins!',17:'End game!!'})
 export const LAST_GUIDE_STEP=GUIDE_MESSAGES.length-1

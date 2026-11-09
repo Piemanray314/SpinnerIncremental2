@@ -5,13 +5,12 @@ import { UPGRADE } from '../content/upgradeIds'
 import { buildUnlocked, multiplicationUnlocked } from '../game/progression'
 import { slotType } from '../game/entities'
 import type { GameState } from '../game/types'
-import { ItemIcon } from './ItemIcon'
 import { currencyName } from '../presentation/currencies'
 
-type Unlock = 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha' | 'combo' | 'scraps'
+type Unlock = 'muffins' | 'support' | 'multiply' | 'modifier' | 'build' | 'slotcha' | 'combo' | 'scraps' | 'autospin'
 interface Section { title: string; text: string; requires?: Unlock }
 const section = (title: string, text: string, requires?: Unlock): Section => ({ title, text, requires })
-const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculations'|'slotcha'|'build'; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
+const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculations'|'slotcha'|'build'|'muffins'; name: string; icon: string; requires?: Unlock; sections: Section[] }[] = [
   { id: 'slots', name: 'Slots', icon: '#c3a46e', sections: [
     section('Slots', 'Slots are the fundamental building blocks of wheels. Each slot has a type, base value, quality, purity, level, and tier. They are what determine the resource and support effects of a wheel.'),
     section('Level & Tier', 'Slots begin at level 1. Each level increases the proudction of the slot. The tier determines the level cap, which is 100 × the tier.'),
@@ -20,6 +19,7 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section('Quality & Purity', 'Quality and purity are integers from 1 to 20. Higher quality increases production at the cost of more capacity and cost. Higher purity decreases cost at the cost of more capacity.'),
   ] },
   { id: 'wheels', name: 'Wheels', icon: '#a28b65', sections: [
+    section('Autospin Interval','TBA','autospin'),
     section('Wheels', 'Wheels are where you place your slots. Wheels have their own names, types, levels, mounted slots, capacities, and position. They determine the value of each spin, and the order of the wheels matter !!'),
     section('Slots & Capacity', 'Each wheel has a capacity limit based on its base value, level, quality, and purity. The sum of the mounted slots’ capacities cannot exceed the wheel’s capacity, even if it means some slots are empty.'),
     section('Levels', 'Wheels begin at Level 0 with ×1 to eligible slot effects. Every higher level buffs the wheel in various ways, and the buffs depend on the wheel. There level is uncapped.'),
@@ -57,13 +57,19 @@ const entries: { id: 'slots'|'wheels'|'types'|'modifiers'|'currencies'|'calculat
     section('Slots', 'Build a wheel by selecting a slot in your inventory, selecting a spot on the wheel, then clicking "Replace." Make sure you place the slot in the right wheel!'),
     section('Wheels', 'Wheels can be removed, replaced, or added using the wheels subtab. The main wheel cannot be removed though.'),
   ] },
+  { id:'muffins',name:'Muffin Monster',icon:'#8f363b',requires:'muffins',sections: [
+    section('Feeding','nom nom nom Muffin Monster eats you muahahahahaahuhahauhfaifhasiu. Muffins earned on feeds are dependent on pies, rotations, and scraps.'),
+    section('Muffins','The main prestige currency! Yeah that is all.')
+  ] },
 ]
 export function Glossary({ state, action }: { state: GameState; action?:(a:Action)=>void }) {
   const [selectedId, setSelected] = useState('slots')
   const slotchaUnlocked = state.upgrades[UPGRADE.spinningForSlots] > 0
   const available = (unlock?: Unlock) => {
+    if(unlock==='muffins')return state.prestige.feeds>=1
     switch (unlock) {
       case undefined: return true
+      case 'autospin':return state.upgrades[UPGRADE.infiniteEnergyGlitch]>0
       case 'scraps':return state.upgrades[UPGRADE.slottingForScraps]>0
       case 'combo':return state.upgrades[UPGRADE.comboGamer]>0
       case 'slotcha': return slotchaUnlocked
@@ -74,5 +80,5 @@ export function Glossary({ state, action }: { state: GameState; action?:(a:Actio
     }
   }
   const visible = entries.filter(e => available(e.requires)), entry = visible.find(e => e.id === selectedId) ?? visible[0]
-  return <section className="screen glossary-screen"><div className="screen-heading"><h1>Glossary</h1></div><div className="split-screen"><div className="inventory-browser"><div className="item-list" role="tablist" aria-label="Glossary Categories">{visible.map(e => <button role="tab" aria-selected={e.id === entry.id} key={e.id} className={'item-row ' + (e.id === entry.id ? 'selected' : '')} onClick={() => {setSelected(e.id);action?.({type:'seen-guide',targets:[`glossary:${e.id}`]})}}><ItemIcon color={e.icon} /><strong>{e.name}</strong><GuideBadge state={state} target={`glossary:${e.id}`} /></button>)}</div></div><article className="item-detail encyclopedia-entry" role="tabpanel"><header className="detail-heading"><h2>{entry.name}</h2></header>{entry.sections.filter(s => available(s.requires)).map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</article></div></section>
+  return <section className="screen glossary-screen"><div className="screen-heading"><h1>Glossary</h1></div><div className="split-screen"><div className="inventory-browser"><div className="item-list" role="tablist" aria-label="Glossary Categories">{visible.map(e => <button role="tab" aria-selected={e.id === entry.id} key={e.id} className={'glossary-category ' + (e.id === entry.id ? 'selected' : '')} onClick={() => {setSelected(e.id);action?.({type:'seen-guide',targets:[`glossary:${e.id}`]})}}><strong>{e.name}</strong><GuideBadge state={state} target={`glossary:${e.id}`} /></button>)}</div></div><article className="item-detail encyclopedia-entry" role="tabpanel"><header className="detail-heading"><h2>{entry.name}</h2></header>{entry.sections.filter(s => available(s.requires)).map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</article></div></section>
 }

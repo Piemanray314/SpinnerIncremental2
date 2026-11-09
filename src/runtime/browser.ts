@@ -1,3 +1,4 @@
+import {devLocal} from './environment'
 import { rememberProgressEpoch } from '../services/progressEpoch'
 import { resumeProgressReset } from './progressReset'
 import { LEADERBOARD_CACHE_KEY } from '../services/leaderboardClient'
@@ -15,7 +16,7 @@ export const game = new GameController(repository, { mono: () => performance.now
   await repository.open()
   const receipt = await resumeProgressReset(factory)
   if (receipt) { try { if(receipt.account)rememberProgressEpoch(localStorage,receipt.account.accountId,receipt.account.progressEpoch??0); localStorage.removeItem(LEADERBOARD_CACHE_KEY) } catch { /* Optional public cache. */ } }
-})
+},{devLocal})
 const runtime = new BrowserRuntime(game, {
   requestLock: navigator.locks ? (wait, signal, callback) => navigator.locks.request('spinner-incremental-save', lockRequestOptions(wait, signal), lock => callback(!!lock)) : undefined,
   channel: () => typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('spinner-incremental-control'),

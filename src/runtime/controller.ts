@@ -1,3 +1,7 @@
+import {FEED_ANIMATION_MS} from '../content/muffins'
+import {feedProgress,autoBuy} from '../game/feed'
+import {addPassiveMuffins} from '../game/muffins'
+import {autoSpinIntervalMs} from '../game/automation'
 import {nextRevision} from '../game/revision'
 import {consistencyChecks} from '../game/consistency'
 import { claimSlotcha, rerollSlotcha } from '../game/slotchaChoice'
@@ -38,6 +42,8 @@ export class GameController {
   private running = false
   private hasControl = false
   private resultDeadline = 0
+  private automationDue=0
+  private options:{devLocal?:boolean}
   private autoDue: number | null = null
   private catalogChecked = false
   private beforeLoad: () => Promise<void>
@@ -45,8 +51,8 @@ export class GameController {
   private repository: SaveRepository
   private clock: RuntimeClock
   private random: () => number
-  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog, beforeLoad: () => Promise<void> = async () => {}) {
-    this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog; this.beforeLoad = beforeLoad
+  constructor(repository: SaveRepository, clock: RuntimeClock, random: () => number, checkCatalog = validateCatalog, beforeLoad: () => Promise<void> = async () => {},options:{devLocal?:boolean}={}) {
+    this.options=options;this.repository = repository; this.clock = clock; this.random = random; this.checkCatalog = checkCatalog; this.beforeLoad = beforeLoad
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
@@ -88,11 +94,12 @@ export class GameController {
       }
       if (!this.hasControl) return
       this.resumedElapsed = state.pending ? Math.min(state.pending.durationMs, Math.max(0, this.clock.wall() - state.pending.startedAt)) : 0
+      this.automationDue=this.clock.mono()+1000
       this.timeAnchor=this.clock.mono()
       this.anchor = this.clock.mono()
       this.slotchaAnchor = this.clock.mono()
       this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
-      this.autoDue = state.automatic && !state.pending ? this.clock.mono() + 1000 : null
+      this.autoDue = state.automatic && !state.pending ? this.clock.mono() + autoSpinIntervalMs(state) : null
       this.publish({ mode: 'active', state, diagnostics:this.observations(state), busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
@@ -107,6 +114,7 @@ export class GameController {
   }
   private async commit(next: GameState, startClock = false, startSlotcha = false) {
     const sampled=this.timeAnchor+Math.max(0,Math.floor(this.clock.mono()-this.timeAnchor))
+    next=addPassiveMuffins(next,Math.max(0,sampled-this.timeAnchor))
     next=withPlaytime(next,Math.max(0,sampled-this.timeAnchor),this.clock.wall())
     await this.repository.save(next, this.view.state!.revision)
     this.timeAnchor=sampled
@@ -134,7 +142,7 @@ export class GameController {
     this.publish({ busy: true, saved: false, message: 'Saving slot roll…' })
     let phase: FailureContext = 'action'
     try {
-      const next = acceptSlotcha(this.view.state, this.clock.wall(), this.random)
+      const next = acceptSlotcha(this.view.state, this.clock.wall(), this.random,this.options)
       phase = 'storage'
       await this.commit(next, false, true)
     } catch (error) { this.handleFailure(error, phase) }
@@ -149,9 +157,34 @@ export class GameController {
       phase='storage';await this.commit(next,false,choice==='reroll')
     }catch(error){this.handleFailure(error,phase)}finally{this.running=false}
   }
+  async feed(){
+    if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
+    this.running=true;this.publish({busy:true,saved:false,message:'Saving feed…'})
+    let phase:FailureContext='action'
+    try{const next=feedProgress(this.view.state,this.clock.wall(),this.random);phase='storage';await this.commit(next);this.autoDue=null;this.publish({showResult:false})}
+    catch(e){this.handleFailure(e,phase)}finally{this.running=false}
+  }
   async tick() {
     if (this.view.showResult && this.clock.mono() >= this.resultDeadline) this.publish({ showResult: false })
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    const animation=this.view.state.prestige.animation
+    if(animation){
+      if(this.clock.wall()-animation.startedAt>=FEED_ANIMATION_MS)await this.action({type:'finish-feed-animation',id:animation.id})
+      return
+    }
+    if(this.clock.mono()>=this.automationDue){
+      this.automationDue=this.clock.mono()+1000
+      let phase:FailureContext='action'
+      try{
+        const before=this.view.state,next=autoBuy(before,this.clock.wall(),this.random,!!this.options.devLocal)
+        if(next!==before){
+          this.running=true;this.publish({busy:true,saved:false});phase='storage'
+          await this.commit(next,false,!!next.slotcha.pending&&!before.slotcha.pending)
+          if(next.prestige.feeds!==before.prestige.feeds){this.autoDue=null;this.publish({showResult:false})}
+        }
+      }catch(e){this.handleFailure(e,phase)}finally{this.running=false}
+      if(this.view.mode!=='active'||!this.hasControl)return
+    }
     if(this.clock.mono()-this.timeAnchor>=15000){
       this.running=true;this.publish({busy:true,saved:false})
       try{await this.commit({...this.view.state,revision:nextRevision(this.view.state.revision)})}catch(error){this.handleFailure(error,'storage')}finally{this.running=false}
@@ -171,7 +204,7 @@ export class GameController {
     }
     if (!this.view.state.pending) {
       if (!this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
-      this.autoDue ??= this.clock.mono() + 1000
+      this.autoDue ??= this.clock.mono() + autoSpinIntervalMs(this.view.state)
       if (this.clock.mono() >= this.autoDue) await this.spin()
       return
     }
@@ -184,7 +217,7 @@ export class GameController {
       this.publish({ busy: true, saved: false, message: 'Saving result…' })
       phase = 'storage'
       await this.commit(next)
-      this.autoDue = this.view.mode === 'active' && next.automatic ? this.clock.mono() + 1000 : null
+      this.autoDue = this.view.mode === 'active' && next.automatic ? this.clock.mono() + autoSpinIntervalMs(next) : null
       this.resultDeadline = this.clock.mono() + 4000
       this.publish({ showResult: true })
     } catch (error) { this.handleFailure(error, phase) }
@@ -192,6 +225,7 @@ export class GameController {
   }
   async action(action: Action) {
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state) return
+    const previousInterval = autoSpinIntervalMs(this.view.state)
     let next: GameState
     try { next = transact(this.view.state, action, this.random) }
     catch (error) { this.handleFailure(error, 'action'); return }
@@ -199,7 +233,8 @@ export class GameController {
     this.publish({ busy: true, saved: false, message: 'Saving change…' })
     try {
       await this.commit(next)
-      if (action.type === 'automatic') this.autoDue = next.automatic && !next.pending ? this.clock.mono() + 1000 : null
+      if(action.type==='buy-global' && action.upgradeId===UPGRADE.autospinInterval && this.autoDue!==null) this.autoDue += autoSpinIntervalMs(next)-previousInterval
+      if (action.type === 'automatic') this.autoDue = next.automatic && !next.pending ? this.clock.mono() + autoSpinIntervalMs(next) : null
     } catch (error) { this.handleFailure(error, 'storage') }
     finally { this.running = false }
   }
@@ -230,7 +265,7 @@ export class GameController {
     this.standby('Control moved to another tab. Activate this tab to continue here.')
     while(this.running)await new Promise(resolve=>setTimeout(resolve,20))
     if(count&&this.view.state&&cutoff>this.timeAnchor){
-      const next=withPlaytime({...this.view.state,revision:nextRevision(this.view.state.revision)},Math.max(0,cutoff-this.timeAnchor),wall)
+      const next=withPlaytime(addPassiveMuffins({...this.view.state,revision:nextRevision(this.view.state.revision)},Math.max(0,cutoff-this.timeAnchor)),Math.max(0,cutoff-this.timeAnchor),wall)
       this.running=true
       try{await this.repository.save(next,this.view.state.revision);this.timeAnchor=cutoff;this.publish({state:next})}
       catch(error){this.handleFailure(error,'storage')}

@@ -17,4 +17,4 @@ async function request(signal:AbortSignal,body?:unknown):Promise<LeaderboardRepl
     return {snapshot:decodeLeaderboard(raw?.snapshot),...(raw?.nextAllowedAt===undefined?{}:{nextAllowedAt:raw.nextAllowedAt})}
   }catch{throw new CloudRequestError('protocol','Leaderboards returned invalid data. Your local progress is unchanged.')}
 }
-export const leaderboardApi:LeaderboardApi={read:signal=>request(signal),submit:(accountId,totals,signal,progressEpoch=0)=>request(signal,{version:1,accountId,progressEpoch,reportedAt:Date.now(),totals:encodeLeaderboardTotals(totals)})}
+export const leaderboardApi:LeaderboardApi={read:signal=>request(signal),submit:(accountId,totals,signal,progressEpoch=0)=>request(signal,{version:2,accountId,progressEpoch,reportedAt:Date.now(),totals:encodeLeaderboardTotals(totals)})}

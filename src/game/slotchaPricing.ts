@@ -1,3 +1,5 @@
+import {UPGRADE} from '../content/upgradeIds'
+import type {GameState} from './types'
 import { amount,decimal } from './numbers'
 import type { Price } from './types'
 import { CalculationError } from './errors'
@@ -23,3 +25,6 @@ export function slotchaPrice(purchased:number,bargainLevel=0):Price{
  return {rotations:amount(x.pow(2).plus(x).times(50).plus(x.pow(4).div(4).floor()).plus(1000).div(decimal(bargainLevel).plus(1)).floor().clamp(1,Infinity))}
 }
 export const currentSlotchaPayment=(id:number)=>slotchaPrice(id-1).rotations??'0'
+
+export const freeSlotchaRemaining=(state:GameState)=>Math.max(0,1+state.upgrades[UPGRADE.bananaMuffin]-state.slotcha.freeUsed)
+export const currentSlotchaPrice=(state:GameState)=>slotchaPrice(freeSlotchaRemaining(state)>0?0:state.slotcha.paidAttempts+1,state.upgrades[UPGRADE.bargain])

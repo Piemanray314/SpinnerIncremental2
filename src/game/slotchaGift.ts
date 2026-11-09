@@ -5,7 +5,7 @@ import { createSlot } from './entities'
 import { RuleRejection } from './errors'
 import { notifyOwned } from './notifications'
 import { LEGACY_SLOTCHA_KINDS } from './slotchaTypes'
-import { generatedSlotName } from './slotNames'
+import { namedSlotName, rollSlotNameAdjectives } from './slotNames'
 import { weightedChoice, uniformSample } from './weightedWheel'
 import type { GameState } from './types'
 export const slotchaReserved = (state: GameState) => Number(!!(state.slotcha.pending || state.slotcha.offer))
@@ -19,7 +19,7 @@ export function grantSlotchaGift(draft: GameState, random: () => number): void {
     const word = Math.floor(uniformSample(random) * SLOT_COLOR_WORDS[color].length)
     const baseValue = SLOTCHA_GIFT_BASES[kind]
     return { ...createSlot('s' + draft.nextSlot++, SLOTCHA_DEFINITIONS[kind]), baseValue, color,
-      name: generatedSlotName(1, 1, baseValue, color, word, kind) }
+      name: namedSlotName(1, 1, baseValue, color, word, kind, rollSlotNameAdjectives(random)) }
   })
   draft.slots.push(...slots); draft.inventory.push(...slots.map(slot => slot.id))
   notifyOwned(draft, slots.map(slot => slot.id), [])

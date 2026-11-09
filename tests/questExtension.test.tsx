@@ -21,7 +21,7 @@ describe('post-Slotcha quest sequence',()=>{
  it('replaces the old terminal copy and renders each named quest',()=>{
   const s=ready();expect(s.guide.step).toBe(10);expect(GUIDE_TITLES[10]).toBe('Combo Game?');expect(GUIDE_MESSAGES[10]).toContain('small gift of 4 slots');expect(s.slotcha.giftGranted).toBe(true)
   for(const step of [10,11,12]){s.guide.step=step;const html=renderToStaticMarkup(<Quests state={s} action={()=>{}} />);expect(html).toContain(GUIDE_TITLES[step]);expect(html).not.toContain("Let's go gambling")}
-  expect(GUIDE_MESSAGES[11]).toContain('fingies');expect(GUIDE_MESSAGES[12]).toBe("Yeah, you're on your own now.")
+  expect(GUIDE_MESSAGES[11]).toContain('fingies');expect(GUIDE_MESSAGES[17]).toBe("Yeah, you're on your own now.")
  })
  it('waits for Combo Gamer, then both complete equipped wheels and the automation purchase',()=>{
   let s=ready();expect(advanceGuide(s).guide.step).toBe(10)
@@ -29,7 +29,7 @@ describe('post-Slotcha quest sequence',()=>{
   s=fill(s);expect(equippedWheelsFilled(s)).toBe(true);expect(advanceGuide(s).guide.step).toBe(11)
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.infiniteEnergyGlitch,mode:1});expect(s.guide.step).toBe(12);expect(s.automatic).toBe(false)
   s=transact(s,{type:'remove-slot',wheelId:'main',position:0});expect(s.guide.step).toBe(12)
-  expect(GUIDE_DESTINATIONS.every(t=>!guideHint(s,t))).toBe(true)
+  expect(GUIDE_DESTINATIONS.filter(t=>guideHint(s,t))).toEqual(['screen:Play'])
  })
  it('does not finish with automation alone, and ignores inactive wheels and unused wheel mounts',()=>{
   let s=transact(ready(),{type:'buy-global',upgradeId:UPGRADE.comboGamer,mode:1});s=transact(s,{type:'buy-global',upgradeId:UPGRADE.infiniteEnergyGlitch,mode:1});expect(s.guide.step).toBe(11)
@@ -76,14 +76,14 @@ describe('essential green and optional red notices',()=>{
 })
 describe('preserving schema18 quest transition',()=>{
  it('archives current/backup atomically, rolls back failures, retries once and settles accepted spins once',async()=>{
-  const accepted=acceptSpin(ready(),1000,()=>.3);accepted.pending!.calculationVersion=12;delete accepted.pending!.scraps;const raw={...sourceRecords(encodeSave(accepted)),version:18};raw.guide.seenQuestStep=10
+  const accepted=acceptSpin(ready(),1000,()=>.3);accepted.pending!.calculationVersion=12;delete accepted.pending!.feeds;delete accepted.pending!.muffins;delete accepted.pending!.scraps;const raw={...sourceRecords(encodeSave(accepted)),version:18};raw.guide.seenQuestStep=10
   const x=await storage();try{
    await x.put('current',raw);await x.put('backup',raw)
    const put=IDBObjectStore.prototype.put,fault=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('quest migration fixture');return put.call(this,value,key)})
    try{await expect(x.repo.load()).rejects.toThrow('quest migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(raw);expect(await x.read('pre-guide-extension-v19')).toBeUndefined()
    const result=await x.repo.load();if(result.kind!=='ready'||!result.state)throw Error('Missing state')
-   expect(result.state.version).toBe(20);expect(result.state.revision).toBe(accepted.revision+2);expect(result.state.pending).toEqual(accepted.pending);expect(result.state.guide.seenQuestStep).toBeUndefined()
+   expect(result.state.version).toBe(24);expect(result.state.revision).toBe(accepted.revision+6);expect(result.state.pending).toEqual(accepted.pending);expect(result.state.guide.seenQuestStep).toBeUndefined()
    expect(result.state.pies).toBe(accepted.pies);expect(result.state.upgradeSpending).toEqual(accepted.upgradeSpending);expect(await x.read('pre-guide-extension-v19')).toEqual({current:raw,backup:raw});expect(await x.repo.load()).toEqual(result)
    const done=settleSpin(result.state,4000);await x.repo.save(done,result.state.revision);const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing settled state');expect(settleSpin(loaded.state,99999).pies).toBe(done.pies)
    await x.put('current','broken');const recovery=await x.repo.load();expect(recovery.kind).toBe('recovery');await x.repo.recover();const restored=await x.repo.load();expect(restored.kind).toBe('ready')
@@ -94,11 +94,11 @@ describe('preserving schema18 quest transition',()=>{
   const raw={...sourceRecords(encodeSave(s)),version:18,guide:{...s.guide,step:10,seenQuestStep:10,seenUpgrades:Object.fromEntries(Object.entries(s.guide.seenUpgrades??{}).map(([id,step])=>[id,Math.min(step!,10)]))}}
   expect(decodeSave(raw).guide.step).toBe(12);expect(decodeSave(encodeSave(decodeSave(raw))).guide.step).toBe(12)
   expect(()=>decodeSave({...raw,guide:{...raw.guide,step:11}})).toThrow('guide');expect(()=>decodeSave({...raw,guide:{...raw.guide,seenTargets:['screen:Leaderboards']}})).toThrow()
-  const x=await storage();try{await x.put('current',raw);await x.put('backup',{...raw,version:21});expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('current')).toEqual(raw)}finally{x.close()}
+  const x=await storage();try{await x.put('current',raw);await x.put('backup',{...raw,version:25});expect((await x.repo.load()).kind).toBe('blocked');expect(await x.read('current')).toEqual(raw)}finally{x.close()}
  })
  it('finishes a previously confirmed reset using its original revision across the preserving update',async()=>{
   const x=await storage(),old={...sourceRecords(encodeSave(freshState(1000))),version:18},fresh={...sourceRecords(encodeSave({...freshState(2000),revision:1})),version:18}
   const receipt={version:1 as const,input:{accountId:null,id:'00000000-0000-4000-8000-000000000001',answer:'3141592653'},revision:0,fresh}
-  try{await x.put('current',old);await x.put(RESET_INTENT,receipt);const intent=await readResetIntent(x.factory,'quest-extension');expect(intent).toEqual(receipt);await finishProgressReset(x.factory,intent!,3000,'quest-extension');const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:20,pies:'0',guide:{step:0}}});expect(await x.read(RESET_INTENT)).toBeUndefined()}finally{x.close()}
+  try{await x.put('current',old);await x.put(RESET_INTENT,receipt);const intent=await readResetIntent(x.factory,'quest-extension');expect(intent).toEqual(receipt);await finishProgressReset(x.factory,intent!,3000,'quest-extension');const loaded=await x.repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:24,pies:'0',guide:{step:0}}});expect(await x.read(RESET_INTENT)).toBeUndefined()}finally{x.close()}
  })
 })

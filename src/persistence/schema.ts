@@ -1,3 +1,4 @@
+import {validatePrestige} from './prestigeCodec'
 import {assertPendingOwnership} from '../game/consistency'
 import {LAST_GUIDE_STEP} from '../content/guide'
 import {validGuiScale} from '../content/guiScale'
@@ -42,15 +43,15 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 20) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 20, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 24) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 24, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
   requireCheck(typeof raw.wheelScrapUnlocked==='boolean','SCRAP_UNLOCK','Invalid wheel-scrap unlock.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
   requireCheck(text(raw.rulesRevision) && raw.rulesRevision === expectedRules, 'CONTENT_VERSION', 'This save uses unsupported rules. It has been left untouched.')
   for (const key of ['revision', 'nextSlot', 'accepted', 'settled'] as const) requireCheck(integer(raw[key]), 'SAVE_COUNTER', 'Invalid ' + key + '.')
-  for (const key of ['pies', 'rotations', 'scraps', 'lifetimePies', 'lifetimeRotations', 'lifetimeScraps'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
+  for (const key of ['pies', 'rotations', 'scraps', 'muffins','lifetimeMuffins','lifetimePies', 'lifetimeRotations', 'lifetimeScraps'] as const) requireCheck(isAmount(raw[key]), 'NUMERIC_ENCODING', 'Invalid ' + key + '.')
   requireCheck(typeof raw.hideMaxed === 'boolean' && typeof raw.reducedMotion === 'boolean' && typeof raw.showWheelResults === 'boolean' && typeof raw.showNotifications === 'boolean' && typeof raw.automatic === 'boolean', 'SAVE_SETTINGS', 'Invalid settings.')
   requireCheck(raw.spinResultsMode===undefined||SPIN_RESULT_MODES.some(mode=>mode===raw.spinResultsMode)&&raw.showWheelResults===(raw.spinResultsMode!=='never'),'SAVE_SETTINGS','Invalid spin results mode.')
   requireCheck(isNumberFormat(raw.numberFormat), 'SAVE_SETTINGS', 'Invalid number display preference.')
@@ -61,6 +62,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(raw.guide.seenQuestStep===undefined||Number.isInteger(raw.guide.seenQuestStep)&&Number(raw.guide.seenQuestStep)>=0&&Number(raw.guide.seenQuestStep)<=Number(raw.guide.step),'GUIDE_STATE','Invalid seen quest notice.')
   requireCheck(raw.guide.seenUpgrades===undefined||record(raw.guide.seenUpgrades)&&Object.entries(raw.guide.seenUpgrades).every(([id,step])=>UPGRADE_IDS.some(known=>known===id)&&Number.isInteger(step)&&Number(step)>=0&&Number(step)<=guideStep),'GUIDE_STATE','Invalid seen upgrade notices.')
   requireCheck(record(raw.playtime)&&['startedAt','activeMs','totalMs'].every(k=>Number.isSafeInteger((raw.playtime as Record<string,unknown>)[k])&&Number((raw.playtime as Record<string,unknown>)[k])>=0)&&Number(raw.playtime.activeMs)<=Number(raw.playtime.totalMs),'PLAYTIME_STATE','Invalid playtime counters.')
+  validatePrestige(raw.prestige,raw)
   validateUpgrades(raw.upgrades)
   requireCheck(!raw.automatic || raw.upgrades[UPGRADE.infiniteEnergyGlitch] > 0, 'AUTOMATIC_UNLOCK', 'Automatic spinning is not unlocked.')
   requireCheck(record(raw.creditedRefunds) && Object.entries(raw.creditedRefunds).every(([c, v]) => CURRENCIES.some(id => id === c) && isAmount(v)), 'REFUND_ACCOUNTING', 'Invalid separately credited refunds.')
@@ -94,6 +96,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
   try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
   const state = structuredClone(raw) as unknown as GameState
+  requireCheck(state.slotcha.freeUsed<=1+state.upgrades[UPGRADE.bananaMuffin],'SLOTCHA_FREE_COUNT','Free Slotcha usage exceeds its allowance.')
   requireCheck(!state.slotcha.giftGranted || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha gift is not unlocked.')
   requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')
   requireCheck(state.slots.length + Number(!!(state.slotcha.pending || state.slotcha.offer)) <= 256 && state.nextSlot + Number(!!(state.slotcha.pending || state.slotcha.offer)) <= 999999, 'SLOT_COUNT', 'Missing reserved slot capacity.')
@@ -134,7 +137,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 15) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 18) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

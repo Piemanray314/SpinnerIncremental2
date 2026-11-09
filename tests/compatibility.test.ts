@@ -14,7 +14,7 @@ import { SaveRepository } from '../src/persistence/repository'
 import { fullBuild , payingRandom } from './fixtures/build'
 
 afterEach(() => vi.restoreAllMocks())
-const policy: RulesPolicy = { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
+const policy: RulesPolicy = { current: 'rules-5', migrations: [{ from: 'rules-4', to: 'rules-5', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
 function rich() { const state = freshState(); state.guide.step=10; state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].priceRevision='wheel-5'; state.wheels[0].lastUpgradeCost = '300'; return state }
 const buy = (s: GameState, upgradeId: UpgradeId = UPGRADE.tastyPies, mode: 1 | 'max' = 1) => transact(s, { type: 'buy-global', upgradeId, mode })
 
@@ -46,7 +46,7 @@ describe('actual paid accounting and explicit price revisions', () => {
     expect(state.pies).toBe(initial.pies) // Existing 40-digit debit arithmetic.
     expect(state.upgrades[UPGRADE.luckyWheels]).toBe(50)
     expect(state.upgradeSpending[UPGRADE.luckyWheels]).toEqual({ pies: '0' })
-    const revision: RulesPolicy = { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.luckyWheels] }] }
+    const revision: RulesPolicy = { current: 'rules-5', migrations: [{ from: 'rules-4', to: 'rules-5', refundUpgrades: [UPGRADE.luckyWheels] }] }
     const next = migrateRules(state, revision)
     expect(next.pies).toBe(initial.pies); expect(next.lifetimePies).toBe(initial.lifetimePies)
     expect(next.upgrades[UPGRADE.luckyWheels]).toBe(0)
@@ -103,24 +103,24 @@ describe('actual paid accounting and explicit price revisions', () => {
   it('handles consecutive revisions and cannot refund cleared spending a second time', () => {
     const state = buy(rich()), once = migrateRules(state, policy)
     const again = buy(once)
-    const third: RulesPolicy = { current: 'rules-4', migrations: [...policy.migrations, { from: 'rules-3', to: 'rules-4', refundUpgrades: [UPGRADE.tastyPies] }] }
+    const third: RulesPolicy = { current: 'rules-6', migrations: [...policy.migrations, { from: 'rules-5', to: 'rules-6', refundUpgrades: [UPGRADE.tastyPies] }] }
     expect(migrateRules(state, third).pies).toBe('1000')
     expect(migrateRules(again, third).pies).toBe('1000')
     expect(migrateRules(migrateRules(again, third), third).pies).toBe('1000')
   })
   it.each([UPGRADE.anotherOne, UPGRADE.multipliers, UPGRADE.additionalWheelSlot] as const)('blocks %s before altering grants, unlocks, capacity, or loadout', id => {
     const state = fullBuild(), before = structuredClone(state)
-    expect(() => migrateRules(state, { current: 'rules-3', migrations: [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [id] }] })).toThrow(/retention/)
+    expect(() => migrateRules(state, { current: 'rules-5', migrations: [{ from: 'rules-4', to: 'rules-5', refundUpgrades: [id] }] })).toThrow(/retention/)
     expect(state).toEqual(before)
   })
   it('refuses ambiguous, cyclic, duplicate, unknown, and unreachable migration data', () => {
     for (const migrations of [
-      [{ from: 'rules-2', to: 'rules-3', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.tastyPies] }],
-      [{ from: 'rules-2', to: 'rules-3', refundUpgrades: ['unknown'] }],
-      [{ from: 'rules-2', to: 'rules-2', refundUpgrades: [] }],
-      [{ from: 'rules-2', to: 'rules-4', refundUpgrades: [] }],
-      [{ from: 'rules-2', to: 'rules-4', refundUpgrades: [] }, { from: 'rules-4', to: 'rules-2', refundUpgrades: [] }],
-    ]) expect(() => migrationPath('rules-2', { current: 'rules-3', migrations } as RulesPolicy)).toThrow()
+      [{ from: 'rules-4', to: 'rules-5', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.tastyPies] }],
+      [{ from: 'rules-4', to: 'rules-5', refundUpgrades: ['unknown'] }],
+      [{ from: 'rules-4', to: 'rules-4', refundUpgrades: [] }],
+      [{ from: 'rules-4', to: 'rules-6', refundUpgrades: [] }],
+      [{ from: 'rules-4', to: 'rules-6', refundUpgrades: [] }, { from: 'rules-6', to: 'rules-4', refundUpgrades: [] }],
+    ]) expect(() => migrationPath('rules-4', { current: 'rules-5', migrations } as RulesPolicy)).toThrow()
     expect(() => migrateRules({ ...rich(), rulesRevision: 'future' }, policy)).toThrow(/unsupported rules/)
   })
 })
@@ -238,7 +238,7 @@ describe('atomic revision coordination and recovery', () => {
       const results = await Promise.all([f.updated.load(), f.updated.load()])
       for (const loaded of results) expect(loaded.kind === 'ready' && loaded.state?.pies).toBe('1000')
       const current = await f.read('current'), backup = await f.read('backup')
-      for (const wire of [current, backup]) { const state = decodeSave(wire, policy); expect(state.rulesRevision).toBe('rules-3'); expect(state.upgrades[UPGRADE.tastyPies]).toBe(0); expect(state.upgradeSpending[UPGRADE.tastyPies]).toEqual({}) }
+      for (const wire of [current, backup]) { const state = decodeSave(wire, policy); expect(state.rulesRevision).toBe('rules-5'); expect(state.upgrades[UPGRADE.tastyPies]).toBe(0); expect(state.upgradeSpending[UPGRADE.tastyPies]).toEqual({}) }
       expect((await f.updated.load()).kind).toBe('ready'); expect(await f.read('current')).toEqual(current)
       await expect(f.repo.save(buy(second), second.revision)).rejects.toThrow()
       await f.put('current', { corrupt: true })

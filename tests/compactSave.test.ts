@@ -16,10 +16,10 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 describe('permanent six-digit upgrade identities', () => {
   it('registers the owner-approved IDs without coupling them to names or list order', () => {
     expect(UPGRADE).toMatchObject({ tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations:'000004', anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002', fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006',comboGamer:'001007',strongoCombo:'001008',comboCongo:'001009',scalingCombo:'001010' })
-    expect(new Set(UPGRADE_IDS).size).toBe(23)
+    expect(new Set(UPGRADE_IDS).size).toBe(UPGRADES.length)
     for (const u of UPGRADES) {
       expect(u.id).toMatch(/^0\d{5}$/)
-      expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : u.category==='Wheels'?'01':'02')
+      expect(u.id.slice(1, 3)).toBe(u.category === 'Slots' ? '00' : u.category==='Wheels'?'01':u.category==='Slotcha'?'02':'03')
     }
     expect(() => validateCatalog({ ...CATALOG, upgrades: [...UPGRADES].reverse().map(u => ({ ...u, name: 'Replaceable Copy' })) })).not.toThrow()
     const state = freshState();state.guide.step=2; state.pies = state.lifetimePies = '5'
@@ -47,7 +47,7 @@ describe('compact schema-8 encoding 1', () => {
   it('omits completed calculations while preserving every economic and ownership field', () => {
     const pending = acceptSpin(fullBuild(), 1000, payingRandom())
     const completed = settleSpin(pending, 4000), original = structuredClone(completed), wire = encodeSave(completed)
-    expect(wire).toMatchObject({ version:20, encoding: 1 })
+    expect(wire).toMatchObject({ version:24, encoding: 1 })
     expect(wire).not.toHaveProperty('last'); expect(wire.pending).toBeNull()
     expect(decodeSave(wire)).toEqual({ ...completed, last: null })
     expect(completed).toEqual(original); expect(completed.last).not.toBeNull()
@@ -83,12 +83,12 @@ describe('compact schema-8 encoding 1', () => {
     const wire = encodeSave(state)
     expect(decodeSave(wire)).toEqual(state)
     expect(wire.slots).toHaveLength(256)
-    expect(bytes(wire)).toBeLessThan(29000)
+    expect(bytes(wire)).toBeLessThan(31000)
   })
   it('rejects unsupported envelopes and altered accepted inputs/results', () => {
     const wire = encodeSave(acceptSpin(fullBuild(), 1000, payingRandom()))
-    for (const bad of [{ ...wire, version:21 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
-    const future = structuredClone(wire); Object.assign(future.pending!, { v:16 })
+    for (const bad of [{ ...wire, version:25 }, { ...wire, encoding: 2 }]) expect(() => decodeSave(bad)).toThrow(/newer version/)
+    const future = structuredClone(wire); Object.assign(future.pending!, {v:19})
     expect(() => decodeSave(future)).toThrow(/newer version/)
     const mutations = [
       (s: typeof wire) => { s.pending!.r[0] = ['4.1', 1] },
@@ -111,7 +111,7 @@ describe('preserved verbose schema-7 transition', () => {
       const expected = v7.owned.upgradeSpending[old as keyof typeof v7.owned.upgradeSpending]
       expect(loaded.upgradeSpending[id]).toEqual(Object.fromEntries(Object.entries(expected).map(([c, a]) => [c, amount(a.mantissa + 'e' + a.exponent)])))
     }
-    expect(loaded.revision).toBe(v7.owned.revision + 11)
+    expect(loaded.revision).toBe(v7.owned.revision + 17)
     expect(loaded.wheels.map(w => w.level)).toEqual(v7.owned.wheels.map(w => w.level))
     expect(loaded.loadout).toEqual(v7.owned.loadout); expect(loaded.creditedRefunds).toEqual({})
     expect(loaded.pies).toBe(amount(v7.owned.pies.mantissa + 'e' + v7.owned.pies.exponent))
@@ -127,7 +127,7 @@ describe('preserved verbose schema-7 transition', () => {
     expect(encodeSave(oldDone)).not.toHaveProperty('last')
     expect(decodeSave(encodeSave(oldDone))).toEqual(oldDone)
   })
-  it('cuts representative three-wheel saves by over 90%, including pending spins', () => {
-    for (const old of [v7.pending, v7.completed]) expect(bytes(encodeSave(decodeSave(old)))).toBeLessThan(bytes(old) / 10)
+  it('cuts representative three-wheel saves by over 88%, including pending spins', () => {
+    for (const old of [v7.pending, v7.completed]) expect(bytes(encodeSave(decodeSave(old)))).toBeLessThan(bytes(old) * .12)
   })
 })

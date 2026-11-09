@@ -1,3 +1,4 @@
+import type {PrestigeState} from './muffins'
 import type { SpinResultMode } from './spinResults'
 import type { GuideDestination } from './guideHints'
 import type { Playtime } from './playtime'
@@ -9,7 +10,8 @@ import type { TraceTerm } from './terms'
 import type { SlotColor } from '../content/slotColors'
 
 export const SPIN_CURRENCIES = ['pies', 'rotations','scraps'] as const
-export const CURRENCIES = [...SPIN_CURRENCIES] as const
+export type SpinCurrency = typeof SPIN_CURRENCIES[number]
+export const CURRENCIES = [...SPIN_CURRENCIES,'muffins'] as const
 export type Currency = typeof CURRENCIES[number]
 export type ItemType = 'Resource' | 'Support' | 'Modifier'
 export type EffectKind = 'resource' | 'add' | 'multiply' | 'modifier'
@@ -64,14 +66,15 @@ export interface Landing {
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18; feeds?:number; muffins?:[number,number,number]; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: Currency
   upgrades: SpinUpgrades; landings: Landing[]; scraps?:Trace; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 20; guiScale:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 24; guiScale:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  muffins:Amount; lifetimeMuffins:Amount; prestige:PrestigeState;
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
@@ -80,6 +83,9 @@ export interface GameState {
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
 export type Action =
+  | {type:'feed-animation';enabled:boolean}
+  | {type:'finish-feed-animation';id:number}
+  | {type:'automation';key:'levels'|'prestige'|'slotcha'|'feed'|'feedAt';value:boolean|string;index?:number}
   | { type:'gui-scale'; percent:number }
   | { type:'claim-slotcha-gift' }
   | { type:'rename-item'; kind:'slot'|'wheel'; id:string; name:string }
@@ -89,6 +95,7 @@ export type Action =
   | { type:'seen-quest'; step:number }
   | { type:'hide-quest-highlights'; enabled:boolean }
   | { type:'seen-guide'; targets:readonly GuideDestination[] }
+  | { type: 'scrap-filtered'; ids: string[] }
   | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string; confirmedCount?: number }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }

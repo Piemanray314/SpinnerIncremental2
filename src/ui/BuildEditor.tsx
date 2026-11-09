@@ -44,7 +44,7 @@ export function BuildEditor({ state, disabled, action, openItem, selection = nul
   const openName=kind==='wheel'?state.wheels.find(w=>w.id===openId)?.name:state.slots.find(s=>s.id===openId)?.name
   const activeEdit=!!state.pending&&activeWheels(state).some(w=>w.id===wheel.id)
   const cycle = (direction: number) => { setWheelId(wheels[(wheelIndex + direction + wheels.length) % wheels.length].id); setPosition(null) }
-  return <SlotValueContext.Provider value={{mode:valueMode,wheelId:wheel.id}}><section className="screen build-screen"><div className="screen-heading"><h1>Build</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled} /></div>
+  return <SlotValueContext.Provider value={{mode:valueMode,wheelId:wheel.id}}><section className="screen build-screen"><div className="screen-heading"><h1>Build{state.pending&&<small className="build-spin-warning">Cannot be edited during a wheel spin</small>}</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled} /></div>
     <ItemTabs action={action} state={state} context="Build" kind={kind} select={setKind} />
     <div className="collection-panel"><div className="split-screen build-columns">
 

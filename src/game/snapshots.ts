@@ -66,7 +66,9 @@ export function validateSpinSnapshot(spin: Spin): void {
     }
     check(l.value === expected.value && sameTrace(l.calculation, expected), 'LANDING_VALUE', 'The slot result disagrees with its calculation.')
   }
-  const expected = policy.rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations)
+  check(spin.calculationVersion>=16?Array.isArray(spin.muffins)&&spin.muffins.length===3&&spin.muffins.every(x=>Number.isInteger(x)&&x>=0&&x<=1000):spin.muffins===undefined,'MUFFIN_INPUTS','Invalid accepted muffin levels.')
+  check(spin.calculationVersion>=17?integer(spin.feeds)&&spin.feeds!<Number.MAX_SAFE_INTEGER:spin.feeds===undefined,'FEED_INPUTS','Invalid accepted feed count.')
+  const expected = policy.rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations,spin.muffins,spin.feeds)
   check(spin.calculationVersion>=15?!!spin.scraps&&!!expected.scraps&&sameTrace(spin.scraps,expected.scraps):spin.scraps===undefined,'REWARD_SCRAPS','Scrap rewards disagree with accepted interpretation.')
   check(sameTrace(spin.pies, expected.pies) && sameTrace(spin.rotations, expected.rotations) && sameTrace(spin.globalMultiplier, expected.globalMultiplier), 'REWARD_TRACE', 'The reward disagrees with its calculation.')
 }

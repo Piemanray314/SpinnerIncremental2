@@ -5,6 +5,7 @@ import type { FormatOptions, Numeric } from './numbers'
 
 interface CurrencyDisplay { readonly id: Currency; readonly singular: string; readonly plural: string; readonly order: number }
 export const CURRENCY_DISPLAY: Readonly<Record<Currency, CurrencyDisplay>> = Object.freeze({
+  muffins:Object.freeze({id:'muffins',singular:'muffin',plural:'muffins',order:3}),
   pies: Object.freeze({ id: 'pies', singular: 'pie', plural: 'pies', order: 0 }),
   scraps: Object.freeze({ id: 'scraps', singular: 'scrap', plural: 'scraps', order: 2 }),
   rotations: Object.freeze({ id: 'rotations', singular: 'rotation', plural: 'rotations', order: 1 }),

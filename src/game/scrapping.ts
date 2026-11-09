@@ -35,8 +35,8 @@ export function scrapWarning(state:GameState,kind:ScrapKind,id:string):ScrapWarn
 }
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
-    case 'slot': return amount(slotCapacity(getSlot(state,id)))
-    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id))).div(2))
+    case 'slot': return amount(decimal(slotCapacity(getSlot(state,id))).plus(state.upgrades[UPGRADE.blueberryMuffin]))
+    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id))).div(2).plus(state.upgrades[UPGRADE.blueberryMuffin]))
     default: return assertNever(kind,'Scrap kind')
   }
 }
@@ -63,6 +63,20 @@ export function scrapItem(next:GameState,kind:ScrapKind,id:string,confirmedCount
     default:return assertNever(kind,'Scrap kind')
   }
   for(const group of NOTIFICATION_GROUPS)if(group.endsWith(kind==='slot'?'Slots':'Wheels'))next.notifications[group]=next.notifications[group].filter(value=>value!==id)
+  next.prestige.earned.scraps=plus(next.prestige.earned.scraps,earned)
   next.scraps=plus(next.scraps,earned)
   next.lifetimeScraps=plus(next.lifetimeScraps,earned)
+}
+
+// The engine owns atomicity; a stale/invalid selection rejects the entire draft.
+export function scrapSlots(next:GameState,ids:readonly string[]):void {
+  if(!Array.isArray(ids)||!ids.length||ids.length>256||new Set(ids).size!==ids.length)throw new RuleRejection('Select available slots to scrap.')
+  for(const id of ids){
+    if(!next.slots.some(slot=>slot.id===id)||!next.inventory.includes(id)||next.wheels.some(wheel=>wheel.slots.includes(id)))throw new RuleRejection('Your collection changed. Review the filtered slots again.')
+  }
+  for(const id of ids){
+    // The bulk confirmation covers scarcity warnings, but never the last Resource.
+    if(slotType(getSlot(next,id))==='Resource'&&next.slots.filter(slot=>slotType(slot)==='Resource').length===1)continue
+    scrapItem(next,'slot',id,scrapWarning(next,'slot',id)?.count)
+  }
 }

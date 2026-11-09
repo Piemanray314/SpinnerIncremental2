@@ -51,22 +51,22 @@ describe('weighted acquisition, independent tables and exact geometry',()=>{
   })
 })
 describe('durable four-stage acquisition and playable rolled bases',()=>{
-  it('takes 16 seconds including holds, is explicitly free with no test cooldown, and claims once without earnings',()=>{
+  it('takes 16 seconds including holds, is explicitly free with a one-minute cooldown after Claim, and claims once without earnings',()=>{
     const s=unlocked(), random=vi.fn(samples([.5,.99,0,.35])), next=acceptSlotcha(s,1000,random)
-    expect(random).toHaveBeenCalledTimes(6);expect(s.slots).toHaveLength(5)
+    expect(random).toHaveBeenCalledTimes(10);expect(s.slots).toHaveLength(5)
     expect(settleAndClaim(next,15999)).toBe(next)
     const done=settleAndClaim(decodeSave(encodeSave(next)),16000), slot=done.slots.at(-1)!
     expect(slot).toMatchObject({id:'s6',definitionId:'rotation',baseValue:'0.4',quality:5,purity:1,tier:1,level:1})
     expect(done.inventory).toContain(slot.id);expect(done.notifications.inventorySlots).toContain(slot.id);expect(done.notifications.buildSlots).toContain(slot.id)
     expect([done.pies,done.rotations,done.lifetimePies,done.lifetimeRotations]).toEqual(['0','0','0','0'])
-    expect(done.slotcha).toMatchObject({accepted:1,settled:1,pending:null,readyAt:0,lastSlotId:'s6'})
-    expect(settleAndClaim(done,16000)).toBe(done);expect(()=>acceptSlotcha(done,17000,()=>0)).toThrow('cannot afford');done.rotations=done.lifetimeRotations='1000';expect(acceptSlotcha(done,17000,()=>0).slotcha.accepted).toBe(2)
+    expect(done.slotcha).toMatchObject({accepted:1,settled:1,pending:null,readyAt:77000,lastSlotId:'s6'})
+    expect(settleAndClaim(done,16000)).toBe(done);expect(()=>acceptSlotcha(done,done.slotcha.readyAt,()=>0)).toThrow('cannot afford');done.rotations=done.lifetimeRotations='1000';expect(acceptSlotcha(done,done.slotcha.readyAt,()=>0).slotcha.accepted).toBe(2)
     expect(()=>acceptSlotcha(next,2000,()=>0)).toThrow(/already/)
   })
   it('rolls addition and multiplication using their own base instead of changing shared definitions',()=>{
     const add=settleAndClaim(acceptSlotcha(unlocked(),0,samples([.6,0,0,0])),16000)
     add.rotations=add.lifetimeRotations='1000'
-    const mult=settleAndClaim(acceptSlotcha(add,16000,samples([.9,0,0,.99])),16000)
+    const mult=settleAndClaim(acceptSlotcha(add,add.slotcha.readyAt,samples([.9,0,0,.99])),16000)
     expect(mult.slots.at(-2)).toMatchObject({definitionId:'add2',baseValue:'0.5'})
     expect(slotValue(mult,'s6')).toBe('0.6');expect(slotValue(mult,'s7')).toBe('2.525')
     expect(slotCapacity(mult.slots.at(-2)!)).toBe(1)
@@ -89,7 +89,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
     const s=settleAndClaim(acceptSlotcha(unlocked(),0,()=>.999999),16000)
     // Last type is multiplier. A separately rolled pie with q=p=5/base=10 costs 5.
     s.rotations=s.lifetimeRotations='1000'
-    const pies=settleAndClaim(acceptSlotcha(s,16000,samples([0,.999999,.999999,.999999])),16000)
+    const pies=settleAndClaim(acceptSlotcha(s,s.slotcha.readyAt,samples([0,.999999,.999999,.999999])),16000)
     const slot=pies.slots.at(-1)!;expect(slotCapacity(slot)).toBe(5)
     pies.upgrades[UPGRADE.anotherOne]=1
     const before=structuredClone(pies)
@@ -104,11 +104,11 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
     expect(()=>transact(pending,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1})).toThrow(/limit/)
     expect(pending).toEqual(before)
     const done=settleAndClaim(pending,16000);expect(done.slots).toHaveLength(256)
-    expect(()=>acceptSlotcha(done,16000,()=>0)).toThrow(/limit/)
+    expect(()=>acceptSlotcha(done,done.slotcha.readyAt,()=>0)).toThrow(/limit/)
   })
   it('preserves existing schema-9 bases, payments and accepted payouts without another reset',()=>{
     const old=decodeSave(v9.pending)
-    expect(old.version).toBe(20);expect(old.revision).toBe(v9.pending.revision+11)
+    expect(old.version).toBe(24);expect(old.revision).toBe(v9.pending.revision+17)
     expect(old.slots.map(s=>s.baseValue)).toEqual(['1','3','1','3','1','2','2'])
     expect(old.slotcha).toMatchObject({accepted:0,settled:0,pending:null})
     expect(old.pending?.pies.value).toBe('31.4496');expect(settleSpin(old,3000).pies).toBe('31.4496')
@@ -124,7 +124,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
       (w:typeof wire)=>{w.slotcha.pending!.purity.e[0][1]=-1},
       (w:typeof wire)=>{w.slotcha.settled=1},
     ]){const bad=structuredClone(wire);mutate(bad);expect(()=>decodeSave(bad)).toThrow()}
-    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:7})
+    const newer=structuredClone(wire);Object.assign(newer.slotcha.pending!,{v:9})
     expect(()=>decodeSave(newer)).toThrow(/newer/)
     Object.assign(newer,{upgrades:{future:1}});expect(()=>decodeSave(newer)).toThrow(/newer/)
     for (const old of [v9.fresh]) expect(()=>decodeSave({...old,encoding:2})).toThrow(/newer/)
@@ -149,7 +149,7 @@ describe('runtime and screen',()=>{
   it('serializes spam clicks, resumes without rerolling and settles once after navigation/reload',async()=>{
     const f=await fixture()
     await Promise.all(Array.from({length:30},()=>f.game.rollSlot()))
-    expect(f.random).toHaveBeenCalledTimes(6)
+    expect(f.random).toHaveBeenCalledTimes(10)
     f.advance(5999);await f.game.tick();expect(f.game.getSnapshot().state?.slots).toHaveLength(5)
     const reloaded=new GameController(f.repository,f.clock,()=>{throw Error('Must not reroll')})
     await reloaded.activate();expect(reloaded.getSlotchaElapsed()).toBe(5999)
@@ -207,7 +207,7 @@ describe('preserving Slotcha checkpoint boundary',()=>{
   it('protects an unknown newer Slotcha backup without overwriting either checkpoint',async()=>{
     const factory=new IDBFactory(),repo=new SaveRepository(factory,'slotcha-checkpoints');await repo.open()
     const current=encodeSave(unlocked()),backup=encodeSave(acceptSlotcha(unlocked(),0,()=>0))
-    Object.assign(backup.slotcha.pending!,{v:7})
+    Object.assign(backup.slotcha.pending!,{v:9})
     await dbRecord(factory,'current',current);await dbRecord(factory,'backup',backup)
     try {
       expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'})

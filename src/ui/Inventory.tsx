@@ -1,7 +1,11 @@
 import {SlotValueContext,useSlotDisplay} from './slotValueDisplay'
 import {useUiState} from './uiSession'
 import {slotTypeMark} from '../presentation/slotMarks'
-import { useState } from 'react'
+import { useState,useMemo } from 'react'
+import {createInventoryQuotes} from './inventoryQuotes'
+import { ScrapFilteredDialog } from './ScrapFilteredDialog'
+import { matchesSlotFilters,normalizedRatingFilters } from './itemFilters'
+import type { CollectionFilters } from './itemFilters'
 import { ScrapDialog } from './ScrapDialog'
 import { RenameDialog } from './RenameDialog'
 import type { ScrapKind, ScrapWarning } from '../game/scrapping'
@@ -16,7 +20,7 @@ import { UPGRADE } from '../content/upgradeIds'
 import { ClearNotifications } from './ClearNotifications'
 import { useFormatting } from './useFormatting'
 import { activeWheels, slotCapacity, slotColor, maxSlotLevel, slotDefinition, slotPlacement, usedCapacity, wheelCapacity, wheelDefinition } from '../game/entities'
-import { quotePurchase, wheelCost, slotLevelQuote, canPrestigeSlot, slotPrestigeQuote, slotPrestige } from '../game/costs'
+import { canPrestigeSlot, slotPrestige } from '../game/costs'
 import { WheelProduction } from './WheelProduction'
 import type { Action, GameState, SlotInstance } from '../game/types'
 import { ItemIcon } from './ItemIcon'
@@ -24,6 +28,7 @@ import { SlotList } from './SlotList'
 import { WheelList } from './WheelList'
 import { PurchaseButton } from './Purchase'
 import { ItemTabs } from './ItemTabs'
+const readInventoryQuotes=createInventoryQuotes()
 
 
 function InventorySlotValue({state,id}:{state:GameState;id:string}){const display=useSlotDisplay(state);return <span title={display.text(id,undefined,{display:'exact'})}>{display.text(id)}</span>}
@@ -39,6 +44,11 @@ function LevelBar({ slot }: { slot: SlotInstance }) {
 export function Inventory({ state, disabled, action, selection, select, openBuild, rememberedSelection, revealRequest=0, saving=false, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean; rememberedSelection?:InventoryMemory; revealRequest?:number; saving?:boolean }) {
   const [valueMode]=useUiState('itemValues',previous=>previous??'effective')
   const [scrapping,setScrapping]=useState<{kind:ScrapKind;id:string;warning:ScrapWarning}|null>(null)
+  const [filters,setFilters]=useState<CollectionFilters|null>(null)
+  const [bulkScrapping,setBulkScrapping]=useState<string[]|null>(null)
+  const currentFilters=filters?normalizedRatingFilters(state.slots,filters):null
+  const filteredIds=currentFilters?state.slots.filter(slot=>state.inventory.includes(slot.id)&&!state.wheels.some(w=>w.slots.includes(slot.id))&&matchesSlotFilters(state,slot,currentFilters)).map(slot=>slot.id):[]
+  const bulkChanged=!!bulkScrapping&&(bulkScrapping.length!==filteredIds.length||bulkScrapping.some((id,i)=>id!==filteredIds[i]))
   const [renaming,setRenaming]=useState<{kind:'slot'|'wheel';id:string;name:string}|null>(null)
   const { formatNumber, formatPercentage, options } = useFormatting()
   const kind = selection?.kind==='wheel'&&wheelCategoryUnlocked(state)?'wheel':'slot', slot = state.slots.find(s => s.id === selection?.id) ?? state.slots[0]
@@ -51,19 +61,19 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
   const currentWarning=scrapping?scrapWarning(state,scrapping.kind,scrapping.id):null
   const changedWarning=!!scrapping&&(currentWarning?.category!==scrapping.warning.category||currentWarning?.count!==scrapping.warning.count)
   const requestScrap=()=>{if(!selectedId||scrapReason)return;const warning=scrapWarning(state,kind,selectedId);if(warning)setScrapping({kind,id:selectedId,warning});else action({type:'scrap',kind,id:selectedId})}
+  const valueContext=useMemo(()=>({mode:valueMode}),[valueMode])
   const prestige = !!slot && canPrestigeSlot(slot)
-  const slotQuote = slot && (prestige ? slotPrestigeQuote(state, slot) : slotLevelQuote(state, slot, 1))
-  const slotMax = slot && slotLevelQuote(state, slot, 'max')
-  const wheelQuote = quotePurchase(state, wheel.level, Number.MAX_SAFE_INTEGER, 1, level => wheelCost(level, wheel), { monotone: true })
-  const wheelMax = quotePurchase(state, wheel.level, Number.MAX_SAFE_INTEGER, 'max', level => wheelCost(level, wheel), { monotone: true })
+  const quotes=kind==='slot'?(slot?readInventoryQuotes(state,slot,'slot'):null):readInventoryQuotes(state,wheel,'wheel')
+  const slotQuote=kind==='slot'?quotes?.one:null,slotMax=kind==='slot'?quotes?.max:null
+  const wheelQuote=quotes?quotes.one:{count:0,costs:{},from:0,to:0,capped:true},wheelMax=quotes?quotes.max:wheelQuote
   const slotEffect = (level:number)=><InventorySlotEffect state={state} id={slot.id} to={level}/>
   const wheelEffect = (level: number) => <><span><WheelProduction level={wheel.level} to={level} type={frame.type} /></span><span>Capacity: {formatNumber(wheelCapacity(wheel))}{level!==wheel.level&&<> → {formatNumber(wheelCapacity({...wheel,level}))}</>}</span><span>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}{level !== wheel.level && <> → {formatPercentage(level + state.upgrades[UPGRADE.luckyWheels])}</>}</span></>
-  return <SlotValueContext.Provider value={{mode:valueMode}}><section className="screen inventory-screen">
+  return <SlotValueContext.Provider value={valueContext}><section className="screen inventory-screen">
     <div className="screen-heading"><h1>Inventory</h1><ClearNotifications state={state} context="Inventory" action={action} disabled={notificationsDisabled} /></div>
     <ItemTabs action={action} state={state} context="Inventory" kind={kind} select={kind => select({ kind, id: kind === 'slot' ? rememberedSelection?.slotId??state.slots[0]?.id??'' : rememberedSelection?.wheelId??state.wheels[0].id })} />
     <div className="collection-panel"><div className="split-screen">
 
-      <div className="collection-column">{kind === 'slot' ? <SlotList revealRequest={revealRequest} revealId={selection?.kind === 'slot' ? selection.id : undefined} state={state} selectedId={slot?.id ?? null} onSelect={id => { select({ kind: 'slot', id }); if (state.notifications.inventorySlots.includes(id)) action({ type: 'seen-item', group: 'inventorySlots', id }) }} /> : <WheelList revealRequest={revealRequest} revealId={selection?.kind === 'wheel' ? selection.id : undefined} state={state} selectedId={wheel.id} onSelect={id => { select({ kind: 'wheel', id }); if (state.notifications.inventoryWheels.includes(id)) action({ type: 'seen-item', group: 'inventoryWheels', id }) }} />}
+      <div className="collection-column">{kind === 'slot' ? <SlotList onFiltersChange={setFilters} revealRequest={revealRequest} revealId={selection?.kind === 'slot' ? selection.id : undefined} state={state} selectedId={slot?.id ?? null} onSelect={id => { select({ kind: 'slot', id }); if (state.notifications.inventorySlots.includes(id)) action({ type: 'seen-item', group: 'inventorySlots', id }) }} /> : <WheelList revealRequest={revealRequest} revealId={selection?.kind === 'wheel' ? selection.id : undefined} state={state} selectedId={wheel.id} onSelect={id => { select({ kind: 'wheel', id }); if (state.notifications.inventoryWheels.includes(id)) action({ type: 'seen-item', group: 'inventoryWheels', id }) }} />}
       </div>
       <article className="item-detail inventory-detail"><div className="inventory-detail-body">
         {kind === 'slot' && slot && d ? <>
@@ -78,9 +88,10 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
           <p><WheelProduction level={wheel.level} type={frame.type} /></p><p>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}</p>
           <div className="mods-area" aria-label="Wheel Mods and Attributes" />
         </> : <p>You do not own any slots.</p>}
-      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button><button disabled={disabled||saving} onClick={()=>setRenaming({kind,id:kind==='slot'?slot.id:wheel.id,name:kind==='slot'?slot.name:wheel.name})}>Rename</button>{scrapUnlocked(state,kind)&&<button className="scrap-button" disabled={disabled || saving || !!scrapReason} title={scrapReason ?? 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={requestScrap}>Scrap</button>}</footer>}</article>
+      </div>{(kind === 'wheel' || slot) && <footer className="inventory-equip"><button disabled={!openBuild || !buildUnlocked(state)} title={!buildUnlocked(state) ? 'Unlock Build with Another one? first.' : mounted ? 'Open the equipped item in Build.' : 'Select this item in Build.'} onClick={() => openBuild?.({ kind, id: kind === 'slot' ? slot.id : wheel.id })}>{mounted ? 'Equipped' : 'Equip'}</button><button disabled={disabled||saving} onClick={()=>setRenaming({kind,id:kind==='slot'?slot.id:wheel.id,name:kind==='slot'?slot.name:wheel.name})}>Rename</button>{scrapUnlocked(state,kind)&&<div className="inventory-scrap-actions"><button className="scrap-button" disabled={disabled || saving || !!scrapReason} title={scrapReason ?? 'Gain '+formatCurrency(scrapValue(state,kind,kind==='slot'?slot.id:wheel.id),'scraps',{...options,display:'exact'})+(kind==='wheel'?'. Mounted slots return to inventory.':'.')} onClick={requestScrap}>Scrap</button>{kind==='slot'&&<button disabled={disabled||saving||!filteredIds.length} onClick={()=>setBulkScrapping(filteredIds)}>Scrap Filitered</button>}</div>}</footer>}</article>
     </div></div>
     {scrapping&&<ScrapDialog warning={scrapping.warning} problem={confirmationProblem??(changedWarning?'Your collection changed. Close this dialog and review the item again.':null)} disabled={disabled||saving} cancel={()=>setScrapping(null)} confirm={()=>{action({type:'scrap',kind:scrapping.kind,id:scrapping.id,confirmedCount:scrapping.warning.count});setScrapping(null)}} />}
+    {bulkScrapping&&<ScrapFilteredDialog disabled={disabled||saving} problem={bulkChanged?'Your collection changed. Close this dialog and review the filtered slots again.':null} cancel={()=>setBulkScrapping(null)} confirm={()=>{if(bulkChanged)return;action({type:'scrap-filtered',ids:bulkScrapping});setBulkScrapping(null)}} />}
     {renaming&&<RenameDialog name={renaming.name} kind={renaming.kind} disabled={disabled||saving} cancel={()=>setRenaming(null)} confirm={name=>{action({type:'rename-item',kind:renaming.kind,id:renaming.id,name});setRenaming(null)}} />}
   </section></SlotValueContext.Provider>
 }

@@ -26,6 +26,8 @@ export interface StoredLanding {
 }
 export interface StoredSpin {
   i: number; t: number; d: number; v: Spin['calculationVersion']; c: Spin['mainCurrency']; u: Spin['upgrades']
+  g?:number
+  f?:[number,number,number]
   z?:boolean
   j?:[boolean,number,number,number]
   l: StoredLanding[]; r: [StoredAmount, StoredAmount, StoredAmount,StoredAmount?] // Pies, rotations, global factor.
@@ -46,14 +48,14 @@ function readEffect(raw: unknown): SlotEffect | null {
   return type === 'r' ? { type: 'resource', currency: choice(target, CURRENCIES), value: decodeAmount(value) } : { type: type === 'a' ? 'add' : 'multiply', target: choice(target, ['main', ...CURRENCIES]), value: decodeAmount(value) }
 }
 export function encodeSpin(spin: Spin): StoredSpin {
-  return { i: spin.id, t: spin.startedAt, d: spin.durationMs, v: spin.calculationVersion, c: spin.mainCurrency, u: snapshotUpgrades(spin.upgrades),...(spin.calculationVersion>=9?{z:spin.comboRotations!}:{}),...(spin.calculationVersion>=8?{j:[spin.comboUpgrades!.unlocked,spin.comboUpgrades!.strongo,spin.comboUpgrades!.congo,spin.comboUpgrades!.scaling] as [boolean,number,number,number]}:{}),
+  return { ...(spin.calculationVersion>=17?{g:spin.feeds}:{}),...(spin.calculationVersion>=16?{f:spin.muffins}:{}),i: spin.id, t: spin.startedAt, d: spin.durationMs, v: spin.calculationVersion, c: spin.mainCurrency, u: snapshotUpgrades(spin.upgrades),...(spin.calculationVersion>=9?{z:spin.comboRotations!}:{}),...(spin.calculationVersion>=8?{j:[spin.comboUpgrades!.unlocked,spin.comboUpgrades!.strongo,spin.comboUpgrades!.congo,spin.comboUpgrades!.scaling] as [boolean,number,number,number]}:{}),
     l: spin.landings.map(l => ({ n: l.positionCount, ...(spin.calculationVersion>=8?{h:[l.combo!.previous.color,l.combo!.previous.count,l.slotColor!,l.combo!.color,l.combo!.count] as [Landing['slotColor'],number,Landing['slotColor'],Landing['slotColor'],number]}:{}),...(spin.calculationVersion >= 7 ? { y: l.wheelType!, q: [l.slotQuality!, l.slotPurity!, l.wheelQuality!, l.wheelPurity!] as [number, number, number, number] } : {}), w: [l.wheelId, l.wheelDefinitionId, l.wheelName, l.wheelColor, l.wheelLevel], s: [l.slotId, l.slotDefinitionId, l.slotName, l.slotLevel, l.slotTier], a: [l.from, l.travel, l.to, l.index], e: encodeEffect(l.effect), l: l.levelRule, o: l.operation, c: l.currency, b: encodeAmount(l.base), v: encodeAmount(l.value), k: [l.critical.chance, l.critical.roll, l.critical.hits] })),
     r: [encodeAmount(spin.pies.value), encodeAmount(spin.rotations.value), encodeAmount(spin.globalMultiplier.value),...(spin.calculationVersion>=15?[encodeAmount(spin.scraps!.value)]:[])] as [StoredAmount,StoredAmount,StoredAmount,StoredAmount?] }
 }
 export function readSpin(raw: unknown): Spin | null {
   if (raw === null) return null
   const r = object(raw)
-  if (typeof r.v === 'number' && r.v > 15) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof r.v === 'number' && r.v > 18) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   requireCheck(supportedInterpretation(r.v), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
   const policy=interpretation(r.v)
   validateSpinUpgrades(r.u)
@@ -85,10 +87,12 @@ export function readSpin(raw: unknown): Spin | null {
       positionCount: number(l.n), from: number(a[0]), travel: number(a[1]), to: number(a[2]), index: number(a[3]), effect, levelRule,
       operation: choice(l.o, ['none', 'resource', 'add', 'multiply']), currency, base: decodeAmount(l.b), value: decodeAmount(l.v), calculation, critical }
   })
-  const result = policy.rewards(landings,comboUpgrades,upgrades,comboRotations), totals = tuple(r.r, Number(r.v)>=15?4:3)
+  const muffins=Number(r.v)>=16?tuple(r.f,3).map(number) as [number,number,number]:undefined
+  const feeds=Number(r.v)>=17?number(r.g):undefined
+  const result = policy.rewards(landings,comboUpgrades,upgrades,comboRotations,muffins,feeds), totals = tuple(r.r, Number(r.v)>=15?4:3)
   requireCheck(result.pies.value === decodeAmount(totals[0]) && result.rotations.value === decodeAmount(totals[1]) && result.globalMultiplier.value === decodeAmount(totals[2]), 'SPIN_REWARD', 'Accepted rewards disagree with frozen calculation inputs.')
   if(Number(r.v)>=15)requireCheck(!!result.scraps&&result.scraps.value===decodeAmount(totals[3]),'SPIN_REWARD','Accepted Scrap rewards disagree with frozen inputs.')
-  const spin: Spin = { id: number(r.i), startedAt: number(r.t), durationMs: number(r.d), calculationVersion: r.v,...(Number(r.v)>=9?{comboRotations}:{}),...(comboUpgrades?{comboUpgrades}:{}), mainCurrency: choice(r.c, CURRENCIES), upgrades, landings, ...result }
+  const spin: Spin = { ...(feeds===undefined?{}:{feeds}),...(muffins?{muffins}:{}),id: number(r.i), startedAt: number(r.t), durationMs: number(r.d), calculationVersion: r.v,...(Number(r.v)>=9?{comboRotations}:{}),...(comboUpgrades?{comboUpgrades}:{}), mainCurrency: choice(r.c, CURRENCIES), upgrades, landings, ...result }
   validateSpinSnapshot(spin)
   return spin
 }

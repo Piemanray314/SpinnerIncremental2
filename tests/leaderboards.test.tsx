@@ -1,3 +1,7 @@
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import {leaderboardTotals} from '../src/services/leaderboardTotals'
+import {decodeLeaderboardTotals} from '../src/services/leaderboardCodec'
 import {afterEach,describe,it,expect,vi} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {cloudDatabase} from './fixtures/cloudDatabase'
@@ -17,8 +21,8 @@ import {screenUnlocked} from '../src/game/guide'
 import {UPGRADE} from '../src/content/upgradeIds'
 import {encodeSave} from '../src/persistence/codec'
 const origin='https://leaderboards.example.test',user='123456789012345678',other='223456789012345678',owner='323456789012345678',avatar='https://cdn.discordapp.com/embed/avatars/0.png'
-const totals=(pies='0',rotations='0',scraps='0'):LeaderboardTotals=>({pies,rotations,scraps})
-const snapshot=(now=1000):LeaderboardSnapshot=>({generatedAt:now,boards:{pies:[],rotations:[],scraps:[]}})
+const totals=(pies='0',rotations='0',scraps='0',feeds='0',muffins='0'):LeaderboardTotals=>({pies,rotations,scraps,feeds,muffins})
+const snapshot=(now=1000):LeaderboardSnapshot=>({generatedAt:now,boards:{pies:[],rotations:[],scraps:[],feeds:[],muffins:[]}})
 async function fixture(){
  const f=cloudDatabase();let now=100000
  const env:CloudEnv={SPINNER_DB:f.db,CLOUD_ORIGIN:origin,DISCORD_CLIENT_ID:'423456789012345678',DISCORD_CLIENT_SECRET:'test-only-not-a-credential',OWNER_DISCORD_ID:owner}
@@ -29,7 +33,7 @@ async function fixture(){
   const token=String(i+1).repeat(64);tokens.set(account,token);await f.db.prepare('INSERT INTO cloud_sessions VALUES(?1,?2,?3)').bind(await hash(token),account,now+86400000).run()
  }
  const call=(method='GET',body?:unknown,account:string|null=user,headers:Record<string,string>={})=>handleCloud(new Request(origin+'/api/cloud/leaderboards',{method,headers:{Origin:origin,'Content-Type':'application/json','X-Spinner-Request':'1',...(account?{Cookie:'__Host-spinner_session='+tokens.get(account)}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env,{fetch:vi.fn(),now:()=>now})
- const report=(t:LeaderboardTotals,account=user)=>call('POST',{version:1,accountId:account,totals:encodeLeaderboardTotals(t)},account)
+ const report=(t:LeaderboardTotals,account=user)=>call('POST',{version:2,accountId:account,totals:encodeLeaderboardTotals(t)},account)
  const row=(account=user)=>f.sqlite.prepare('SELECT * FROM leaderboard_stats WHERE player_id=?').get(ids.get(account)!)
  return {...f,env,ids,call,report,row,now:()=>now,advance:(ms:number)=>{now+=ms}}
 }
@@ -74,7 +78,7 @@ describe('D1 lifetime leaderboards',()=>{
   const f=await fixture();try{
    // A separate unlinked identity with stats is still not eligible for publication.
    f.sqlite.prepare('INSERT INTO player_profiles(player_id,name,name_key,avatar_url) VALUES(500,?,?,?)').run('Reserved','reserved',avatar)
-   const insert=f.sqlite.prepare('INSERT INTO leaderboard_stats VALUES(?,?,?,?,?,?,?,?)')
+   const insert=f.sqlite.prepare('INSERT INTO leaderboard_stats(player_id,pies_m,pies_e,rotations_m,rotations_e,scraps_m,scraps_e,updated_at) VALUES(?,?,?,?,?,?,?,?)')
    insert.run(500,'9',100000,'9',100000,'9',100000,f.now())
    for(let i=0;i<105;i++){
     const account=String(500000000000000000n+BigInt(i));f.sqlite.prepare('INSERT INTO cloud_profiles(discord_id,display_name) VALUES(?,?)').run(account,'Internal')
@@ -98,7 +102,7 @@ describe('D1 lifetime leaderboards',()=>{
  it('refuses malformed/versioned/noncanonical reports without changing the previous row or save metadata',async()=>{
   const f=await fixture();try{
    await f.report(totals('10'));f.advance(60000);const before=f.row()
-   for(const body of [{version:2,accountId:user,totals:encodeLeaderboardTotals(totals())},{version:1,accountId:other,totals:encodeLeaderboardTotals(totals())},{version:1,accountId:user,totals:{pies:['0',1],rotations:['0',0],scraps:['0',0]}},{version:1,accountId:user,totals:{pies:['1',0]}},{version:1,accountId:user,totals:encodeLeaderboardTotals(totals()),playerId:1}])expect((await f.call('POST',body)).status).toBeGreaterThanOrEqual(400)
+   for(const body of [{version:3,accountId:user,totals:encodeLeaderboardTotals(totals())},{version:1,accountId:other,totals:encodeLeaderboardTotals(totals())},{version:1,accountId:user,totals:{pies:['0',1],rotations:['0',0],scraps:['0',0]}},{version:1,accountId:user,totals:{pies:['1',0]}},{version:1,accountId:user,totals:encodeLeaderboardTotals(totals()),playerId:1}])expect((await f.call('POST',body)).status).toBeGreaterThanOrEqual(400)
    expect(f.row()).toEqual(before)
    const large=await f.call('POST',{accountId:user,extra:'x'.repeat(3000)});expect(large.status).toBe(413)
   }finally{f.close()}
@@ -121,7 +125,7 @@ function clientFixture(storage=new Map<string,string>()){
 describe('leaderboard browser-client lifecycle',()=>{
  it('submits initially and every 15 minutes with current totals; manual refresh submits too',async()=>{
   const f=clientFixture();f.client.start(user,true);await f.flush();expect(f.api.submit).toHaveBeenCalledTimes(1);expect(f.interval()).toBe(900000)
-  f.advance(LEADERBOARD_AUTOMATIC_MS);f.setTotals(totals('9','8','7'));f.tick();await f.flush();expect(f.api.submit).toHaveBeenLastCalledWith(user,totals('9','8','7'),expect.any(AbortSignal),0)
+  f.advance(LEADERBOARD_AUTOMATIC_MS);f.setTotals(totals('9','8','7','123','1.25e+1000'));f.tick();await f.flush();expect(f.api.submit).toHaveBeenLastCalledWith(user,totals('9','8','7','123','1.25e+1000'),expect.any(AbortSignal),0)
   f.advance(60000);await f.client.refresh();expect(f.api.submit).toHaveBeenCalledTimes(3);f.client.stop();expect(f.cancelled()).toBeGreaterThan(0)
  })
  it('lets signed-out viewers read and preserves refresh cooldown and data across reload/navigation',async()=>{
@@ -153,14 +157,77 @@ describe('leaderboard browser-client lifecycle',()=>{
 describe('minimal leaderboard presentation and protocol',()=>{
  it('unlocks only with Slotcha and formats three ranked lists safely with exact titles',()=>{
   const s=freshState();expect(screenUnlocked(s,'Leaderboards')).toBe(false);s.upgrades[UPGRADE.spinningForSlots]=1;expect(screenUnlocked(s,'Leaderboards')).toBe(true)
-  const data=snapshot();const row={playerId:2,name:'<b>Player</b>',avatarUrl:avatar,total:'1e+150000'};const filled={...data,boards:{pies:[row],rotations:[],scraps:[]}}
+  const data=snapshot();const row={playerId:2,name:'<b>Player</b>',avatarUrl:avatar,total:'1e+150000'};const filled={...data,boards:{pies:[row],rotations:[],scraps:[],feeds:[],muffins:[]}}
   const html=renderToStaticMarkup(<Leaderboards data={filled} loading={false} message="" refreshInSeconds={59} refresh={()=>{}} signedIn />)
   expect(html).toContain('Lifetime Pies');expect(html).toContain('Lifetime Rotations');expect(html).toContain('Lifetime Scraps');expect(html).toContain('&lt;b&gt;Player&lt;/b&gt;');expect(html).toContain('Refresh in 59s');expect(html).not.toContain('<b>Player</b>')
  })
  it('rejects duplicate, unsorted and noncanonical response rows',()=>{
-  const row={playerId:2,name:'Player 2',avatarUrl:avatar,total:'1'};const s={...snapshot(),boards:{pies:[row],rotations:[],scraps:[]}};expect(decodeLeaderboard(encodeLeaderboard(s))).toEqual(s)
+  const row={playerId:2,name:'Player 2',avatarUrl:avatar,total:'1'};const s={...snapshot(),boards:{pies:[row],rotations:[],scraps:[],feeds:[],muffins:[]}};expect(decodeLeaderboard(encodeLeaderboard(s))).toEqual(s)
   const duplicate=encodeLeaderboard(s);duplicate.boards.pies.push(duplicate.boards.pies[0]);expect(()=>decodeLeaderboard(duplicate)).toThrow()
   const bad=encodeLeaderboard(s);bad.boards.pies[0].total=['0',1];expect(()=>decodeLeaderboard(bad)).toThrow()
   const unsorted=encodeLeaderboard(s);unsorted.boards.pies.push({playerId:3,name:'Player 3',avatarUrl:avatar,total:['2',0]});expect(()=>decodeLeaderboard(unsorted)).toThrow()
+ })
+})
+
+describe('five-stat leaderboard extension',()=>{
+ it('publishes and ranks lifetime feeds and fractional huge muffins with the other three totals',async()=>{
+  const f=await fixture();try{
+   expect((await f.report(totals('10','20','30','12','1.000000000000000000000000000000000000001e+1000'),user)).status).toBe(200)
+   const response=await f.report(totals('11','21','31','9','1.000000000000000000000000000000000000002e+1000'),other)
+   const raw=await response.json() as {snapshot:{version:number}};expect(raw.snapshot.version).toBe(2)
+   const data=decodeLeaderboard(raw.snapshot)
+   expect(Object.keys(data.boards)).toHaveLength(5)
+   expect(data.boards.feeds.map(row=>row.total)).toEqual(['12','9'])
+   expect(data.boards.muffins[0].playerId).toBe(f.ids.get(other))
+   f.advance(60000)
+   expect((await f.report(totals('1','2','3','1','0.25'),user)).status).toBe(200)
+   const row=f.row()!;expect([row.feeds_m,row.feeds_e,row.muffins_m,row.muffins_e]).toEqual(['1',0,'2.5',-1])
+  }finally{f.close()}
+ })
+ it('preserves new stats on a legacy report and rejects partial or malformed v2 reports atomically',async()=>{
+  const f=await fixture();try{
+   await f.report(totals('1','2','3','123','45.5'));f.advance(60000)
+   const legacy=await f.call('POST',{version:1,accountId:user,totals:{pies:['9',0],rotations:['8',0],scraps:['7',0]}})
+   expect(legacy.status).toBe(200);let row=f.row()!
+   expect([row.pies_m,row.feeds_m,row.feeds_e,row.muffins_m,row.muffins_e]).toEqual(['9','1.23',2,'4.55',1])
+   f.advance(60000);const before=f.row()
+   for(const invalid of [undefined,['1.5',0],['9.007199254740992',15],['0',1]]){
+    const values=encodeLeaderboardTotals(totals('2','3','4','1','6')) as Record<string,unknown>
+    if(invalid===undefined)delete values.feeds;else values.feeds=invalid
+    expect((await f.call('POST',{version:2,accountId:user,totals:values})).status).toBe(422)
+    expect(f.row()).toEqual(before)
+   }
+   expect((await f.report(totals('2','3','4','5','6'))).status).toBe(200)
+   row=f.row()!;expect([row.pies_m,row.rotations_m,row.scraps_m,row.feeds_m,row.muffins_m]).toEqual(['2','3','4','5','6'])
+  }finally{f.close()}
+ })
+ it('derives lifetime totals including spent muffins, rather than balances or current-run earnings',()=>{
+  const state=freshState();state.lifetimePies='100';state.lifetimeRotations='200';state.lifetimeScraps='300';state.lifetimeMuffins='400.5';state.muffins='2';state.prestige.feeds=42;state.prestige.earned.muffins='1'
+  expect(leaderboardTotals(state)).toEqual(totals('100','200','300','42','400.5'))
+ })
+ it('retains old public snapshots but requires complete new-format boards and totals',()=>{
+  const old={version:1,generatedAt:1000,boards:{pies:[],rotations:[],scraps:[]}}
+  expect(decodeLeaderboard(old)).toEqual(snapshot())
+  expect(()=>decodeLeaderboard({...old,version:2})).toThrow()
+  expect(()=>decodeLeaderboardTotals({pies:['0',0],rotations:['0',0],scraps:['0',0]})).toThrow()
+  expect(decodeLeaderboardTotals({pies:['0',0],rotations:['0',0],scraps:['0',0]},1)).toEqual(totals())
+  const html=renderToStaticMarkup(<Leaderboards data={snapshot()} loading={false} message="" refreshInSeconds={0} refresh={()=>{}} />)
+  expect((html.match(/<h2>/g)||[])).toHaveLength(3)
+  expect(html).toContain('Previous Page');expect(html).toContain('Next Page');expect(html).not.toContain('Lifetime Feeds')
+ })
+})
+
+describe('additive leaderboard migration',()=>{
+ it('preserves existing scores and submission timestamps while initializing the two new stats',()=>{
+  const db=new DatabaseSync(':memory:')
+  try{
+   for(const file of ['0001_cloud_saves.sql','0002_player_profiles.sql','0003_leaderboard_stats.sql','0004_progress_reset.sql','0005_reset_retention.sql'])db.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'))
+   db.prepare('INSERT INTO leaderboard_stats(player_id,pies_m,pies_e,rotations_m,rotations_e,scraps_m,scraps_e,updated_at) VALUES(1,?,?,?,?,?,?,?)').run('1.23',1000,'4.56',100,'7.89',10,123456)
+   const generation=db.prepare('SELECT generation FROM leaderboard_cache_epoch WHERE id=1').get()!.generation as number
+   db.exec(readFileSync(new URL('../migrations/0006_leaderboard_feeds_muffins.sql',import.meta.url),'utf8'))
+   expect(db.prepare('SELECT * FROM leaderboard_stats WHERE player_id=1').get()).toMatchObject({pies_m:'1.23',pies_e:1000,rotations_m:'4.56',rotations_e:100,scraps_m:'7.89',scraps_e:10,updated_at:123456,feeds_m:'0',feeds_e:0,muffins_m:'0',muffins_e:0})
+   expect(db.prepare('SELECT generation FROM leaderboard_cache_epoch WHERE id=1').get()!.generation).toBe(generation+1)
+   expect(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name IN ('leaderboard_feeds','leaderboard_muffins')").all()).toHaveLength(2)
+  }finally{db.close()}
  })
 })

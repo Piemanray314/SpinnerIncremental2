@@ -1,5 +1,5 @@
 import { useFormatting } from './useFormatting'
-import { Fragment, useState } from 'react'
+import { Fragment, useState,memo } from 'react'
 import type { ReactNode } from 'react'
 import { breakdownOptions, rewardOptions } from '../presentation/numbers'
 import { slotSummary } from '../presentation/compactCalculation'
@@ -10,7 +10,7 @@ import { TERMS } from '../game/terms'
 import type { Spin, Trace } from '../game/types'
 
 const names = { base: 'Base', flat: 'Flat', upgrades: 'Upgrades', effect: 'Effect', global: 'Global', travel: 'Wheel Travel', reward: 'Resources', literal: 'Value', expression: 'Effect' }
-export function Breakdown({ spin }: { spin: Spin | null }) {
+function BreakdownView({ spin }: { spin: Spin | null }) {
   const { formatMultiplier, formatNumber, formatCurrency, formatTraceValue } = useFormatting()
   const [selected, setSelected] = useState<(TraceSelection & { aggregate?: 'upgrades' }) | null>(null)
   if (!spin) return <section className="breakdown"><h2>Spin Breakdown:</h2><p>Your next result will appear here.</p></section>
@@ -65,3 +65,4 @@ export function Breakdown({ spin }: { spin: Spin | null }) {
     {selected && <div id="spin-detail" className="trace-detail" aria-live="polite" data-testid="spin-detail">{detail ? <><h3>{summary ? 'Upgrades' : heading(detail)}</h3>{summary ? <><p>{summary.factors.map((factor, i) => <span key={factor.term}>{i > 0 && ' × '}{render(factor, true)}</span>)} = {formatMultiplier(summary.scale, breakdownOptions(summary.scale))}</p><ul>{summary.factors.map(factor => <li key={factor.term}>{TERMS[factor.term].label}: {detailValue(factor)}</li>)}</ul>{!summary.factors.length && <p>None This Spin</p>}</> : isNeutral(detail) ? <p>None This Spin</p> : <><p>{render(detail, true)} = {formatTraceValue(detail, breakdownOptions(detail.value))}</p><ul>{detail.children.length ? detail.children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>) : <li>{TERMS[detail.term].label}: {detailValue(detail)}</li>}</ul></>}</> : <p>None This Spin</p>}<button onClick={() => setSelected(null)}>Close Details</button></div>}
   </section>
 }
+export const Breakdown=memo(BreakdownView)

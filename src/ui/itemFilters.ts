@@ -1,6 +1,6 @@
 import type { SlotColor } from '../content/slotColors'
 import type { ItemType, SlotInstance, GameState, WheelInstance } from '../game/types'
-import { slotEffect, getSlot, slotType, wheelDefinition } from '../game/entities'
+import { activeWheels, slotEffect, getSlot, slotType, wheelDefinition } from '../game/entities'
 import { assertNever } from '../game/errors'
 export type RatingCondition='Exactly'|'At Least'|'At Most'
 export type SlotSubtype='pies'|'rotations'|'scraps'|'addition'|'multiplier'
@@ -8,7 +8,7 @@ export const CONDITIONS: readonly RatingCondition[]=['Exactly','At Least','At Mo
 export const subtypeOptions=(type: 'All Types'|ItemType): readonly SlotSubtype[] => type==='Resource'?['pies','rotations','scraps']:type==='Support'?['addition','multiplier']:type==='Modifier'?[]:['pies','rotations','scraps','addition','multiplier']
 export function slotSubtype(slot: SlotInstance): SlotSubtype|null {
   const effect=slotEffect(slot)
-  switch(effect.type){case 'resource':return effect.currency;case 'add':return 'addition';case 'multiply':return 'multiplier';case 'modifier':return null;default:return assertNever(effect,'Slot subtype')}
+  switch(effect.type){case 'resource':return effect.currency==='muffins'?null:effect.currency;case 'add':return 'addition';case 'multiply':return 'multiplier';case 'modifier':return null;default:return assertNever(effect,'Slot subtype')}
 }
 // Frames have no intrinsic subtype. Wheel filtering matches any mounted slot.
 export const wheelHasSubtype=(state: GameState,wheel: WheelInstance,subtype: SlotSubtype)=>wheel.slots.some(id=>id!==null && slotSubtype(getSlot(state,id))===subtype)
@@ -20,7 +20,7 @@ export function ratingMatches(value:number,selected:number|null,condition: Ratin
 
 export interface CollectionFilters {
   sort: 'Name' | 'Value' | 'Capacity' | 'Level' | 'Recent'; descending: boolean; view?: 'List' | 'Grid'; buildWheelId?: string
-  placement: 'All Owned' | 'Available' | 'Equipped'; type: 'All Types' | ItemType
+  placement: 'All Owned' | 'Available' | 'Equipped' | `wheel:${string}`; type: 'All Types' | ItemType
   color: SlotColor | null; quality: number | null; purity: number | null
   condition: RatingCondition; subtype: SlotSubtype | null; revealRequest?: number
 }
@@ -33,11 +33,13 @@ function matchesRatings(item:{quality:number;purity:number}, f:CollectionFilters
 }
 export function matchesSlotFilters(state:GameState, slot:SlotInstance, f:CollectionFilters):boolean {
   const available=state.inventory.includes(slot.id)
-  return (f.placement==='All Owned'||(f.placement==='Available'?available:!available))&&(f.type==='All Types'||slotType(slot)===f.type)&&(!f.color||f.color===slot.color)&&matchesRatings(slot,f)&&(f.subtype===null||slotSubtype(slot)===f.subtype)
+  const wheel=f.placement.startsWith('wheel:')?activeWheels(state).find(w=>'wheel:'+w.id===f.placement):null
+  return (f.placement.startsWith('wheel:')?(!wheel||wheel.slots.includes(slot.id)):(f.placement==='All Owned'||(f.placement==='Available'?available:!available)))&&(f.type==='All Types'||slotType(slot)===f.type)&&(!f.color||f.color===slot.color)&&matchesRatings(slot,f)&&(f.subtype===null||slotSubtype(slot)===f.subtype)
 }
 export function matchesWheelFilters(state:GameState, wheel:WheelInstance, f:CollectionFilters):boolean {
   const active=state.loadout.mainWheelId===wheel.id||state.loadout.supportWheelIds.includes(wheel.id)
-  return (f.placement==='All Owned'||(f.placement==='Available'?!active:active))&&(f.type==='All Types'||wheelDefinition(wheel).type===f.type)&&matchesRatings(wheel,f)&&(f.subtype===null||wheelHasSubtype(state,wheel,f.subtype))
+  const target=f.placement.startsWith('wheel:')?activeWheels(state).find(w=>'wheel:'+w.id===f.placement):null
+  return (f.placement.startsWith('wheel:')?(!target||target.id===wheel.id):(f.placement==='All Owned'||(f.placement==='Available'?!active:active)))&&(f.type==='All Types'||wheelDefinition(wheel).type===f.type)&&matchesRatings(wheel,f)&&(f.subtype===null||wheelHasSubtype(state,wheel,f.subtype))
 }
 
 export function nextCollectionSort(filters:CollectionFilters,wheels=false):CollectionFilters {
@@ -49,3 +51,7 @@ export function buildSlotDefaults(filters:CollectionFilters,context?:{id:string;
   if(!context||filters.buildWheelId===context.id)return filters
   return {...filters,buildWheelId:context.id,type:context.type,subtype:filters.subtype&&subtypeOptions(context.type).includes(filters.subtype)?filters.subtype:null}
 }
+
+export function placementChoices(ids:readonly string[]):CollectionFilters['placement'][] {return ['All Owned','Available','Equipped',...ids.map(id=>`wheel:${id}` as const)]}
+export function nextPlacement(current:CollectionFilters['placement'],ids:readonly string[]):CollectionFilters['placement'] {const choices=placementChoices(ids);return choices[(Math.max(0,choices.indexOf(current))+1)%choices.length]}
+export function placementLabel(current:CollectionFilters['placement'],ids:readonly string[]):string {if(!current.startsWith('wheel:'))return current;const index=ids.findIndex(id=>'wheel:'+id===current);return index<0?'All Owned':'Wheel '+(index+1)}

@@ -68,7 +68,7 @@ describe('Scraps ownership and rewards',()=>{
 
 describe('Scraps currency and schema-12 archive interpretation',()=>{
  it('keeps metadata, costs and affordability independent for the third currency',()=>{
-  expect(orderedCurrencies()).toEqual(['pies','rotations','scraps'])
+  expect(orderedCurrencies()).toEqual(['pies','rotations','scraps','muffins'])
   expect(formatCurrency('1','scraps')).toBe('1 scrap');expect(formatCurrency('0.5','scraps')).toBe('0.5 scraps')
   expect(formatCosts({pies:'2',scraps:'1'})).toContain('1 scrap')
   expect(canAfford({...freshState(),pies:'999',scraps:'0.5'},{scraps:'1'})).toBe(false)
@@ -76,7 +76,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(20);expect(state.revision).toBe(v11.pending.revision+9)
+  expect(state.version).toBe(24);expect(state.revision).toBe(v11.pending.revision+15)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)
@@ -86,10 +86,10 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('round-trips exact scraps spending/refunds without lifetime income or repeated refunds',()=>{
   const s=freshState();s.pies=s.lifetimePies='4';s.scraps=s.lifetimeScraps='2.5'
-  const before={pies:s.pies,rotations:s.rotations,scraps:s.scraps};s.pies='0';s.scraps='0';s.upgrades[UPGRADE.tastyPies]=1
+  const before={pies:s.pies,rotations:s.rotations,scraps:s.scraps,muffins:s.muffins};s.pies='0';s.scraps='0';s.upgrades[UPGRADE.tastyPies]=1
   recordUpgradeSpending(s,UPGRADE.tastyPies,{count:1,costs:{pies:'4',scraps:'2.5'},from:0,to:1,capped:false},before)
   const wire=encodeSave(s);expect(wire.upgradeSpending[UPGRADE.tastyPies]).toEqual({p:['4',0],s:['2.5',0]})
-  const policy={current:'scrap-refund-fixture',migrations:[{from:'rules-2',to:'scrap-refund-fixture',refundUpgrades:[UPGRADE.tastyPies]}]}
+  const policy={current:'scrap-refund-fixture',migrations:[{from:'rules-4',to:'scrap-refund-fixture',refundUpgrades:[UPGRADE.tastyPies]}]}
   const done=migrateRules(decodeSave(wire),policy)
   expect(done.scraps).toBe('2.5');expect(done.lifetimeScraps).toBe('2.5');expect(done.upgrades[UPGRADE.tastyPies]).toBe(0)
   expect(done.creditedRefunds.scraps).toBe('2.5');expect(decodeSave(encodeSave(done,policy),policy)).toEqual(done)
@@ -100,7 +100,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('rejects missing, noncanonical and unfunded new fields, and preserves unknown newer versions',()=>{
   for(const value of [undefined,['0.0',0],['-1',0],['1',0]]){const s=encodeSave(freshState());Object.assign(s,{scraps:value});expect(()=>decodeSave(s)).toThrow()}
-  const newer=encodeSave(freshState());Object.assign(newer,{version:21});expect(()=>decodeSave(newer)).toThrow('newer version')
+  const newer=encodeSave(freshState());Object.assign(newer,{version:25});expect(()=>decodeSave(newer)).toThrow('newer version')
  })
 })
 

@@ -256,7 +256,7 @@ describe('registry completeness', () => {
     expect(Object.keys(LIFETIME_KEYS).sort()).toEqual([...CURRENCIES].sort())
     expect(Object.keys(CURRENCY_DISPLAY).sort()).toEqual([...CURRENCIES].sort())
     expect([...LEADERBOARD_CURRENCIES].sort()).toEqual([...CURRENCIES].sort())
-    expect(orderedCurrencies()).toEqual(['pies', 'rotations', 'scraps'])
+    expect(orderedCurrencies()).toEqual(['pies', 'rotations', 'scraps','muffins'])
     expect(SPIN_CURRENCIES).toContain('scraps')
     const state = freshState()
     for (const c of CURRENCIES) {
@@ -269,21 +269,21 @@ describe('registry completeness', () => {
   it('keeps upgrade definitions, fresh levels and the released source domain complete without silently extending history', () => {
     expect(UPGRADES.map((u) => u.id).sort()).toEqual([...UPGRADE_IDS].sort())
     expect(Object.keys(freshUpgrades()).sort()).toEqual([...UPGRADE_IDS].sort())
-    expect(V15_UPGRADE_IDS).toHaveLength(16);expect([...V20_UPGRADE_IDS].sort()).toEqual([...UPGRADE_IDS].sort())
+    expect(V15_UPGRADE_IDS).toHaveLength(16);expect(V20_UPGRADE_IDS).toHaveLength(23);expect(V20_UPGRADE_IDS.every(id=>UPGRADE_IDS.includes(id))).toBe(true);expect(V20_UPGRADE_IDS as readonly string[]).not.toContain(UPGRADE.autospinInterval)
   })
   it('dispatches every supported interpretation to an immutable policy and rejects unknown versions', () => {
-    for (let version = 5; version <= 15; version++) {
+    for (let version = 5; version <= 18; version++) {
       expect(supportedInterpretation(version)).toBe(true)
       expect(Object.isFrozen(interpretation(version))).toBe(true)
     }
-    for (const version of [0, 4, 16, NaN, Infinity])
+    for (const version of [0, 4, 19, NaN, Infinity])
       expect(() => interpretation(version)).toThrow(/Unsupported/)
   })
 })
 describe('coalesced collection layout', () => {
   it('shares observers, coalesces resize/mutation bursts and cancels callbacks after cleanup', () => {
     let resize = () => {},
-      mutate = () => {},
+      mutate: (records:unknown[])=>void = () => {},
       frame = () => {}
     const cancel = vi.fn(),
       observe = vi.fn(),
@@ -325,16 +325,16 @@ describe('coalesced collection layout', () => {
       observer.watch(a)
       observer.watch(b)
       resize()
-      mutate()
+      mutate([{type:'childList',target:{}}])
       resize()
       expect(requestAnimationFrame).toHaveBeenCalledOnce()
       frame()
-      expect(a).toHaveBeenCalledTimes(2)
-      expect(b).toHaveBeenCalledTimes(2)
+      expect(a).toHaveBeenCalledTimes(1)
+      expect(b).toHaveBeenCalledTimes(1)
       resize()
       observer.stop()
       frame()
-      expect(a).toHaveBeenCalledTimes(2)
+      expect(a).toHaveBeenCalledTimes(1)
       expect(cancel).toHaveBeenCalledWith(7)
       expect(disconnect).toHaveBeenCalled()
     } finally {
