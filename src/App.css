@@ -445,6 +445,9 @@ nav button[aria-current]::after { opacity: 0; }
 .item-rating-filter { display:flex; align-items:center; justify-content:space-between; min-width:0; gap:4px; font-size:13px; }
 .item-rating-filter select { min-width:0; max-width:55%; padding:4px; background:var(--surface); color:var(--stroke); border:2px solid var(--stroke); }
 .clear-notifications { margin-left:auto; font-size:15px; padding:8px 10px; }
+.inventory-heading-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-left:auto; }
+.inventory-heading-actions .clear-notifications { margin-left:0; }
+.inventory-value-toggle { font-size:15px; padding:8px 10px; }
 .build-screen .build-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @container build (max-width:580px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:720px) { .build-screen .build-columns { grid-template-columns:minmax(0,1fr); } .list-filters button { font-size:12px; } .item-rating-filter {font-size:12px;} }

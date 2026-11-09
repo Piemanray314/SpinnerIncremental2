@@ -42,7 +42,7 @@ function LevelBar({ slot }: { slot: SlotInstance }) {
   return <div className="level-progress" role="progressbar" aria-label="Slot Level Progress" aria-valuemin={0} aria-valuemax={max} aria-valuenow={slot.level}><span style={{ width: (slot.level / max * 100) + '%' }} /><b>Lv {formatNumber(slot.level)} / {formatNumber(max)}</b></div>
 }
 export function Inventory({ state, disabled, action, selection, select, openBuild, rememberedSelection, revealRequest=0, saving=false, notificationsDisabled = false }: { state: GameState; disabled: boolean; action: (a: Action) => void; selection: ItemSelection; select: (selection: ItemSelection) => void; openBuild?: (selection: ItemSelection) => void; notificationsDisabled?:boolean; rememberedSelection?:InventoryMemory; revealRequest?:number; saving?:boolean }) {
-  const [valueMode]=useUiState('itemValues',previous=>previous??'effective')
+  const [valueMode,setValueMode]=useUiState('itemValues',previous=>previous??'effective')
   const [scrapping,setScrapping]=useState<{kind:ScrapKind;id:string;warning:ScrapWarning}|null>(null)
   const [filters,setFilters]=useState<CollectionFilters|null>(null)
   const [bulkScrapping,setBulkScrapping]=useState<string[]|null>(null)
@@ -69,7 +69,7 @@ export function Inventory({ state, disabled, action, selection, select, openBuil
   const slotEffect = (level:number)=><InventorySlotEffect state={state} id={slot.id} to={level}/>
   const wheelEffect = (level: number) => <><span><WheelProduction level={wheel.level} to={level} type={frame.type} /></span><span>Capacity: {formatNumber(wheelCapacity(wheel))}{level!==wheel.level&&<> → {formatNumber(wheelCapacity({...wheel,level}))}</>}</span><span>Critical Chance: {formatPercentage(wheel.level + state.upgrades[UPGRADE.luckyWheels])}{level !== wheel.level && <> → {formatPercentage(level + state.upgrades[UPGRADE.luckyWheels])}</>}</span></>
   return <SlotValueContext.Provider value={valueContext}><section className="screen inventory-screen">
-    <div className="screen-heading"><h1>Inventory</h1><ClearNotifications state={state} context="Inventory" action={action} disabled={notificationsDisabled} /></div>
+    <div className="screen-heading"><h1>Inventory</h1><div className="inventory-heading-actions"><ClearNotifications state={state} context="Inventory" action={action} disabled={notificationsDisabled} /><button className="inventory-value-toggle" aria-label="Toggle Slot Values" aria-pressed={valueMode==='effective'} title={'Switch to '+(valueMode==='base'?'Boosted':'Base')+' slot values'} onClick={()=>setValueMode(previous=>previous==='base'?'effective':'base')}>Values: {valueMode==='base'?'Base':'Boosted'}</button></div></div>
     <ItemTabs action={action} state={state} context="Inventory" kind={kind} select={kind => select({ kind, id: kind === 'slot' ? rememberedSelection?.slotId??state.slots[0]?.id??'' : rememberedSelection?.wheelId??state.wheels[0].id })} />
     <div className="collection-panel"><div className="split-screen">
 
