@@ -1,3 +1,4 @@
+import {hasSlotchaChoices,hasSlotchaRules,hasMuffinSlotchaRules} from './slotchaTypes'
 import { validateSlotNameAdjectives } from './slotNames'
 import {muffinSlotchaTypes,muffinSlotchaBases} from './slotchaRules'
 import {slotchaRatings,slotchaTypes} from './slotchaRules'
@@ -23,10 +24,10 @@ export function validateSlotcha(state: SlotchaState): void {
   const r = state.pending ?? state.offer
   if (!r) return
   if(r.version===8)validateSlotNameAdjectives(r.adjectives)
-  check((r.version === 1 || (r.version === 2 || r.version === 3 || (r.version === 4||r.version === 5||r.version===6||(r.version===7||r.version===8))) && r.pauseMs === 1000) && r.id === state.accepted && Number.isFinite(r.startedAt) && r.startedAt >= state.readyAt && r.stageMs === 3000 && (r.cooldownMs === 0 || r.cooldownMs === 60000), 'Unsupported slot-roll timing or version.')
+  check((r.version === 1 || (r.version === 2 || r.version === 3 || (r.version === 4||r.version === 5||r.version===6||hasMuffinSlotchaRules(r))) && r.pauseMs === 1000) && r.id === state.accepted && Number.isFinite(r.startedAt) && r.startedAt >= state.readyAt && r.stageMs === 3000 && (r.cooldownMs === 0 || r.cooldownMs === 60000), 'Unsupported slot-roll timing or version.')
   if (r.version!==1) check(Object.hasOwn(SLOT_COLORS,r.color) && Number.isInteger(r.wordIndex) && r.wordIndex>=0 && r.wordIndex<SLOT_COLOR_WORDS[r.color].length,'Invalid frozen appearance.')
   if(r.version===3 || (r.version===4||r.version===5))check(isAmount(r.paidRotations)&&r.paidRotations===(r.version===5?currentSlotchaPayment(r.id):acceptedSlotchaPayment(r.id)),'Invalid accepted Slotcha payment.')
-  if((r.version===4||r.version===5||r.version===6||(r.version===7||r.version===8))) check(integer(r.attempt) && r.attempt < Number.MAX_SAFE_INTEGER && isAmount(r.paidScraps) && r.paidScraps === (r.attempt === 0 ? '0' : slotchaRerollPrice(r.attempt-1).scraps), 'Invalid accepted reroll payment.')
+  if(hasSlotchaChoices(r)) check(integer(r.attempt) && r.attempt < Number.MAX_SAFE_INTEGER && isAmount(r.paidScraps) && r.paidScraps === (r.attempt === 0 ? '0' : slotchaRerollPrice(r.attempt-1).scraps), 'Invalid accepted reroll payment.')
   const validate = <T>(roll: WeightedRoll<T>, valid: (value: T) => boolean) => {
     check(roll && Array.isArray(roll.entries) && roll.entries.length >= 1 && roll.entries.length <= 20 && roll.entries.every(e => e && valid(e.value)) && new Set(roll.entries.map(e => e.value)).size === roll.entries.length, 'Invalid weighted roll entries.')
     check(integer(roll.index) && roll.index < roll.entries.length && roll.from === 0 && Number.isFinite(roll.to) && roll.to >= 0 && roll.to < 360 && Number.isFinite(roll.travel) && roll.travel >= 1080 && roll.travel < 1440 && Math.abs(normalize(roll.from + roll.travel) - roll.to) < 1e-7 && weightedIndex(roll.entries, -roll.to) === roll.index, 'Weighted landing and selected result disagree.')
@@ -35,17 +36,17 @@ export function validateSlotcha(state: SlotchaState): void {
   validate(r.quality, validItemRating); validate(r.purity, validItemRating)
   if(r.version!==6&&r.version!==7&&r.version!==8)check([r.quality,r.purity].every(roll => roll.entries.every((e,i) => e.value === i+1)), 'Rating entries must cover 1 through the unlocked maximum.')
   validate(r.base, value => isAmount(value) && decimal(value).gt(0))
-  if(r.version===6||(r.version===7||r.version===8)){
+  if(hasSlotchaRules(r)){
     const p=r.rules
     check(p&&Number.isSafeInteger(p.qualityMaximum)&&p.qualityMaximum>=5&&p.qualityMaximum<=20&&Number.isInteger(p.qualityMinimum)&&p.qualityMinimum>=1&&p.qualityMinimum<=16&&p.qualityMinimum<=p.qualityMaximum&&Number.isInteger(p.purityMaximum)&&p.purityMaximum>=5&&p.purityMaximum<=20&&Number.isInteger(p.purityMinimum)&&p.purityMinimum>=1&&p.purityMinimum<=16&&p.purityMinimum<=p.purityMaximum&&integer(p.rngLevel)&&p.rngLevel<=100&&integer(p.bargainLevel)&&typeof p.scrapsUnlocked==='boolean','Invalid frozen Slotcha upgrade inputs.')
-    const same=<T>(actual:WeightedRoll<T>,entries:{value:T;weight:number}[])=>actual.entries.length===entries.length&&actual.entries.every((e,i)=>e.value===entries[i].value&&e.weight===entries[i].weight)
-    check(same(r.type,(r.version===7||r.version===8)?muffinSlotchaTypes(r.rules):slotchaTypes(p))&&same(r.quality,slotchaRatings(p,'quality'))&&same(r.purity,slotchaRatings(p,'purity')),'Slotcha weights disagree with frozen upgrades.')
-    check(isAmount(r.paidRotations)&&r.paidRotations===(slotchaPrice((r.version===7||r.version===8)?r.rules.normalPriceIndex:r.id-1,p.bargainLevel).rotations??'0'),'Invalid discounted Slotcha payment.')
+    const same=<T>(actual:WeightedRoll<T>,entries:readonly {value:T;weight:number}[])=>actual.entries.length===entries.length&&actual.entries.every((e,i)=>e.value===entries[i].value&&e.weight===entries[i].weight)
+    check(same(r.type,hasMuffinSlotchaRules(r)?muffinSlotchaTypes(r.rules):slotchaTypes(p))&&same(r.quality,slotchaRatings(p,'quality'))&&same(r.purity,slotchaRatings(p,'purity')),'Slotcha weights disagree with frozen upgrades.')
+    check(isAmount(r.paidRotations)&&r.paidRotations===(slotchaPrice(hasMuffinSlotchaRules(r)?r.rules.normalPriceIndex:r.id-1,p.bargainLevel).rotations??'0'),'Invalid discounted Slotcha payment.')
   }
   if(r.version===6)check(r.base.entries.every(e=>e.weight===1),'Invalid base weights.')
   const kind = rolledValue(r.type)
   if(r.version!==6&&r.version!==7&&r.version!==8)check(r.type.entries.length === 4 && LEGACY_SLOTCHA_KINDS.every(k => r.type.entries.some(e => e.value === k)), 'Missing slot types.')
-  if((r.version===7||r.version===8)){
+  if(hasMuffinSlotchaRules(r)){
     const p=r.rules
     check(integer(p.lemonLevel)&&p.lemonLevel<=1000&&typeof p.fairness==='boolean'&&integer(p.normalPriceIndex)&&p.normalPriceIndex<=state.paidAttempts,'Invalid frozen muffin roll inputs.')
     const expected=muffinSlotchaBases(kind,p.lemonLevel)

@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {freshState,transact,acceptSpin} from '../src/game/engine'
-import {guideFocus,guideHint,guideNewNotice,GUIDE_DESTINATIONS} from '../src/game/guideHints'
+import {guideFocus,guideHint,guideNewNotice,guideNoticeProjection,GUIDE_DESTINATIONS} from '../src/game/guideHints'
 import {UPGRADE} from '../src/content/upgradeIds'
 import {encodeSave,decodeSave} from '../src/persistence/codec'
 import {GuideBadge} from '../src/ui/GuideBadge'
@@ -60,4 +60,11 @@ describe('guide dots and visited destinations',()=>{
   const s=freshState();const html=renderToStaticMarkup(<Stats state={s} getPlaytime={()=>s.playtime} />)
   expect(html).toContain('<div><dt>Active Playtime:</dt><dd>0s</dd></div>');expect(html).toContain('<dt>Completed Spins:</dt><dd>0</dd>')
  })
+})
+
+it('keeps shared snapshot notice queries equivalent across progression and notification preferences',()=>{
+ for(const step of [0,2,6,7,10,11,13,17])for(const show of [false,true]){
+  const state=funded();state.guide.step=step;state.showNotifications=show;const projected=guideNoticeProjection(state)
+  for(const target of [...GUIDE_DESTINATIONS,`upgrade:${UPGRADE.tastyPies}` as const,`upgrade:${UPGRADE.infiniteEnergyGlitch}` as const]){expect(projected(target)).toBe(guideNewNotice(state,target));expect(projected(target)).toBe(guideNewNotice(state,target))}
+ }
 })

@@ -1,3 +1,12 @@
+import {emptyInactiveWheels} from './wheelContents'
+import {slotMoveProblem} from './slotMoves'
+import {rescueSlots} from './slotRescue'
+import {scrapEquippedSlot} from './scrapping'
+import type {CurrentLanding,CurrentSpin} from './types'
+import {spinCurrency} from './effects'
+import {freshRun} from './runState'
+import {economicDraft} from './draft'
+import {purchaseSlot} from './slotPurchases'
 import {addFeedEarnings} from './feedEarnings'
 import {freshPrestige,muffinSpinInputs} from './muffins'
 import {calculateQuadraticMuffinRewards} from './quadraticMuffinRewards'
@@ -15,15 +24,14 @@ import { spinEditProblem } from './actionRules'
 import { scrapItem, scrapSlots } from './scrapping'
 import { CURRENCIES } from './types'
 import {quoteWheelLevels} from './individualQuotes'
-import { freshSlotcha } from './slotchaTypes'
 import { UPGRADE } from '../content/upgradeIds'
 import { snapshotUpgrades, validateSpinSnapshot } from './snapshots'
 import { RULES_POLICY } from '../content/revisions'
-import { freshSpending, recordUpgradeSpending } from './spending'
-import { freshNotifications, notifyOwned } from './notifications'
-import { STARTER, SUPPORT_GRANTS } from '../content/catalog'
+import { recordUpgradeSpending } from './spending'
+import { notifyOwned } from './notifications'
+import { SUPPORT_GRANTS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
-import { freshUpgrades, UPGRADES } from '../content/upgrades'
+import { UPGRADES } from '../content/upgrades'
 import {
   activeWheels,
   createSlot,
@@ -41,9 +49,6 @@ import {
   quotePurchase,
   wheelCost,
   canAfford,
-  canPrestigeSlot,
-  slotLevelQuote,
-  slotPrestigeQuote,
 } from './costs'
 import { buildUnlocked, supportCapacity } from './progression'
 import {
@@ -58,49 +63,29 @@ import { validatePrice } from './prices'
 import { landedIndex, travelToAngle } from './geometry'
 import { amount, decimal, minus, plus } from './numbers'
 import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trace'
-import type { Action, Costs, GameState, Landing, PurchaseQuote } from './types'
+import type { Action, Costs, GameState, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 24,
+    version: 26, dragAndDrop:true,
+    confirmScrapping:true,slotRescueReadyAt:0,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
     guide: freshGuide(),
     playtime: freshPlaytime(startedAt),
-    slotcha: freshSlotcha(),
     tuning: TUNING.revision,
     rulesRevision: RULES_POLICY.current,
-    upgradeSpending: freshSpending(),
     creditedRefunds: {},
     revision: 0,
     hideMaxed: true,
-    notifications: freshNotifications(),
     showNotifications: true,
-    automatic: false,
     numberFormat: 'standard',
     muffins:'0',lifetimeMuffins:'0',prestige:freshPrestige(),
-    pies: '0',
-    rotations: '0',
-    scraps: '0',
     lifetimePies: '0',
     lifetimeRotations: '0',
     lifetimeScraps: '0',
-    slots: STARTER.slots.map(([id, definitionId]) => ({
-      ...createSlot(id, definitionId),
-      scrapProtected: true,
-    })),
-    wheels: STARTER.wheels.map((recipe) => ({
-      ...createWheel(recipe.id, recipe.definitionId),
-      scrapProtected: true,
-      slots: [...recipe.slots],
-    })),
-    inventory: [...STARTER.inventory],
-    loadout: { mainWheelId: STARTER.mainWheelId, supportWheelIds: [...STARTER.supportWheelIds] },
-    upgrades: freshUpgrades(),
-    nextSlot: STARTER.nextSlot,
+    ...freshRun(),
     accepted: 0,
     settled: 0,
-    pending: null,
-    last: null,
     reducedMotion: false,
     showWheelResults: true,
     diagnostics: [],
@@ -111,10 +96,10 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
   if (state.pending) throw new RuleRejection('A spin is already running.')
   if (!Number.isFinite(now) || now < 0 || state.accepted >= Number.MAX_SAFE_INTEGER - 1)
     throw new CalculationError('SPIN_INPUT', 'Cannot start this spin safely.')
-  const combos = comboInputs(state.upgrades)
+  const combos = comboInputs(state.upgrades), muffins = muffinSpinInputs(state.upgrades)
   const main = getWheel(state, state.loadout.mainWheelId)
-  let mainCurrency = wheelDefinition(main).defaultCurrency
-  const landings: Landing[] = activeWheels(state).map((wheel, order) => {
+  let mainCurrency = spinCurrency(wheelDefinition(main).defaultCurrency)
+  const landings: CurrentLanding[] = activeWheels(state).map((wheel, order) => {
     const sample = random()
     if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
       throw new CalculationError('RANDOM_SAMPLE', 'Random sample out of range.')
@@ -125,9 +110,9 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
     const frame = wheelDefinition(wheel),
       definition = slot && slotDefinition(slot)
     const effect = slot ? slotEffect(slot) : null
-    if (order === 0 && effect?.type === 'resource') mainCurrency = effect.currency
+    if (order === 0 && effect?.type === 'resource') mainCurrency = spinCurrency(effect.currency)
     if (effect) assertRewardEffect(effect.type)
-    const currency = effect ? effectCurrency(effect, mainCurrency) : mainCurrency
+    const currency = effect ? spinCurrency(effectCurrency(effect, mainCurrency)) : mainCurrency
     const calculation = slot
       ? slotCalculation(slot, wheel.level, state.upgrades, currency, frame.type)
       : leaf('0', 'Empty Position', wheel.id, currency, currency, 'slot', 'slot.empty')
@@ -135,7 +120,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       slotColor: slot?.color ?? null,
       combo: comboOutcome(wheel.id, wheel.combo, slot?.color ?? null, combos),
       positionCount: wheel.slots.length,
-      effect: effect ? { ...effect } : null,
+      effect,
       levelRule: definition?.levelRule ?? 'none',
       wheelId: wheel.id,
       wheelDefinitionId: wheel.definitionId,
@@ -171,7 +156,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       startedAt: now,
       durationMs: spinDuration(state.upgrades),
       calculationVersion: 18,feeds:state.prestige.feeds,
-      muffins:muffinSpinInputs(state.upgrades),
+      muffins,
       comboRotations: state.upgrades[UPGRADE.comboRotations] > 0,
       comboUpgrades: combos,
       mainCurrency,
@@ -182,9 +167,9 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
         combos,
         state.upgrades,
         state.upgrades[UPGRADE.comboRotations] > 0,
-        muffinSpinInputs(state.upgrades),state.prestige.feeds,
+        muffins,state.prestige.feeds,
       ),
-    },
+    } satisfies CurrentSpin,
   }
 }
 export function settleSpin(state: GameState, elapsedMs: number): GameState {
@@ -194,6 +179,7 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     throw new CalculationError('SPIN_SEQUENCE', 'SPIN_SEQUENCE: inconsistent pending reward.')
   assertPendingOwnership(state)
   validateSpinSnapshot(spin)
+  const landings = new Map(spin.landings.map(landing => [landing.wheelId, landing]))
   return advanceGuide({
     ...state,
     revision: nextRevision(state.revision),
@@ -207,7 +193,8 @@ export function settleSpin(state: GameState, elapsedMs: number): GameState {
     lifetimeRotations: plus(state.lifetimeRotations, spin.rotations.value),
     scraps:plus(state.scraps,spin.scraps?.value??'0'),lifetimeScraps:plus(state.lifetimeScraps,spin.scraps?.value??'0'),
     wheels: state.wheels.map((w) => {
-      const l = spin.landings.find((l) => l.wheelId === w.id)
+      const l = landings.get(w.id)
+      if (!l) return w
       return {
         ...w,
         angle: l?.to ?? w.angle,
@@ -222,18 +209,23 @@ export function transact(state: GameState, action: Action, random?: () => number
   const editProblem = spinEditProblem(state, action)
   if (editProblem) throw new RuleRejection(editProblem)
   if (
-    ['swap', 'remove-slot', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(
+    ['swap', 'move-slot', 'remove-slot', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(
       action.type,
     ) &&
     !buildUnlocked(state)
   )
     throw new RuleRejection('Unlock Build with Another one? first.')
-  const next = structuredClone(state)
+  if(action.type==='upgrade-slot'||action.type==='prestige-slot')return purchaseSlot(state,action)
+  if(action.type==='move-slot'){
+    const problem=slotMoveProblem(state,action);if(problem)throw new RuleRejection(problem)
+    if(action.wheelId===action.targetWheelId&&action.position===action.targetPosition)return state
+  }
+  const next = economicDraft(state)
   const pay = (costs: Costs, free = false) => {
     validatePrice(free ? { free: true } : costs)
     if (!canAfford(next, costs)) throw new RuleRejection('You cannot afford this purchase.')
-    for (const currency of CURRENCIES)
-      next[currency] = minus(next[currency], costs[currency] ?? '0')
+    for (const currency of Object.keys(costs) as (typeof CURRENCIES)[number][])
+      next[currency] = minus(next[currency], costs[currency]!)
   }
   const buy = (quote: PurchaseQuote) => {
     if (quote.unavailable === 'configuration')
@@ -255,6 +247,8 @@ export function transact(state: GameState, action: Action, random?: () => number
     return random()
   }
   switch (action.type) {
+    case 'rescue-slots':rescueSlots(next,action.now,giftRandom);break
+    case 'scrap-equipped':scrapEquippedSlot(next,action.wheelId,action.position,action.slotId,action.confirmedCount);break
     case 'claim-slotcha-gift':
       grantSlotchaGift(next, giftRandom)
       break
@@ -276,22 +270,6 @@ export function transact(state: GameState, action: Action, random?: () => number
     case 'scrap':
       scrapItem(next, action.kind, action.id, action.confirmedCount)
       break
-    case 'upgrade-slot': {
-      const slot = getSlot(next, action.slotId)
-      if (slotDefinition(slot).levelRule === 'none')
-        throw new RuleRejection('This slot has no defined level effect.')
-      if (canPrestigeSlot(slot))
-        throw new RuleRejection('Prestige this slot before buying more levels.')
-      slot.level = buy(slotLevelQuote(next, slot, action.mode ?? 1))
-      break
-    }
-    case 'prestige-slot': {
-      const slot = getSlot(next, action.slotId)
-      if (slotDefinition(slot).levelRule === 'none')
-        throw new RuleRejection('This slot has no defined level effect.')
-      slot.level = buy(slotPrestigeQuote(next, slot))
-      break
-    }
     case 'upgrade-wheel': {
       const wheel = getWheel(next, action.wheelId)
       wheel.level = buy(
@@ -343,7 +321,7 @@ export function transact(state: GameState, action: Action, random?: () => number
           ...createWheel(recipe.wheelId+(next.prestige.feeds?'-feed'+next.prestige.feeds:''), recipe.wheelDefinitionId),
           scrapProtected: true,
         }
-        wheel.slots[0] = slot.id
+        next.inventory.push(slot.id)
         next.slots.push(slot)
         next.wheels.push(wheel)
         notifyOwned(next, [slot.id], [wheel.id])
@@ -361,13 +339,20 @@ export function transact(state: GameState, action: Action, random?: () => number
       else next.inventory[inventoryIndex] = previous
       break
     }
+    case 'move-slot': {
+      const source=getWheel(next,action.wheelId),target=getWheel(next,action.targetWheelId)
+      source.slots[action.position]=target.slots[action.targetPosition]
+      target.slots[action.targetPosition]=action.slotId
+      break
+    }
     case 'remove-slot': {
       const wheel = getWheel(next, action.wheelId)
       if (
         !Number.isInteger(action.position) ||
         action.position < 0 ||
         action.position >= wheel.slots.length ||
-        wheel.slots[action.position] === null
+        wheel.slots[action.position] === null ||
+        action.slotId!==undefined&&wheel.slots[action.position]!==action.slotId
       )
         throw new RuleRejection('Select an occupied wheel position.')
       next.inventory.push(wheel.slots[action.position]!)
@@ -427,6 +412,7 @@ export function transact(state: GameState, action: Action, random?: () => number
   const stillActive = new Set(activeWheels(next).map((w) => w.id))
   for (const wheel of activeWheels(state))
     if (!stillActive.has(wheel.id)) getWheel(next, wheel.id).combo = freshCombo()
+  Object.assign(next,emptyInactiveWheels(next))
   if (next.wheels.length >= 4) next.wheelScrapUnlocked = true
   next.revision = nextRevision(next.revision)
   for (const currency of CURRENCIES) amount(next[currency])

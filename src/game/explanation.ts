@@ -7,8 +7,13 @@ export function findTrace(trace: Trace, predicate: (term: Trace) => boolean): Tr
   for (const child of trace.children) { const found = findTrace(child, predicate); if (found) return found }
 }
 export const categoryOf = (trace: Trace): TraceCategory => TERMS[trace.term].category
-export type TraceSelection = { scope: 'wheel'; wheelId: string; term: TraceTerm } | { scope: 'reward'; term: TraceTerm; source?:string }
+export type TraceSelection = { scope: 'wheel'; wheelId: string; term: TraceTerm } | { scope: 'reward'; term: TraceTerm; source?:string; root?:'pies'|'rotations'|'scraps'; path?:number[]; spinId?:number }
+function tracePath(root:Trace,node:Trace):number[]|undefined {
+ if(root===node)return []
+ for(let i=0;i<root.children.length;i++){const path=tracePath(root.children[i],node);if(path)return [i,...path]}
+}
 export function selectionFor(spin: Spin, trace: Trace): TraceSelection {
+ for(const root of ['pies','rotations','scraps'] as const){const tree=spin[root],path=tree&&tracePath(tree,trace);if(path)return {scope:'reward',term:trace.term,source:trace.source,root,path,spinId:spin.id}}
   const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
   return landing && trace.target === 'slot' ? { scope: 'wheel', wheelId: landing.wheelId, term: trace.term } : { scope: 'reward', term: trace.term,source:trace.source }
 }
@@ -17,6 +22,12 @@ export function selectedTrace(spin: Spin, selection: TraceSelection): Trace | un
   if (selection.scope === 'wheel') {
     const landing = spin.landings.find(l => l.wheelId === selection.wheelId)
     return landing && findTrace(landing.calculation, match)
+  }
+  if(selection.root&&selection.path){
+    if(selection.spinId!==spin.id)return
+    let node:Trace|undefined=spin[selection.root]
+    for(const index of selection.path)node=node?.children[index]
+    return node&&match(node)&&node.source===selection.source?node:undefined
   }
   const rewardMatch=(trace:Trace)=>match(trace)&&(!selection.source||trace.source===selection.source)
   return findTrace(spin.pies, rewardMatch) ?? findTrace(spin.rotations, rewardMatch) ?? (spin.scraps?findTrace(spin.scraps,rewardMatch):undefined)
@@ -34,8 +45,4 @@ export function visibleTrace(trace: Trace, preserve?: (trace: Trace) => boolean)
   if ((trace.op === 'divide' || trace.op === 'power') && right.value === '1') return visibleTrace(left, preserve)
   if (trace.op === 'power' && right.value === '0') return { ...trace, op: 'value', children: [], value: '1' }
   return trace
-}
-export function compactTrace(trace: Trace): Trace {
-  const visible = visibleTrace(trace)
-  return { ...visible, children: visible.children.map(compactTrace) }
 }

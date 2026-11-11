@@ -9,6 +9,7 @@ export const MUFFIN_FLAVORS = [
  {id:UPGRADE.lemonMuffin,name:'Lemon Muffin',description:'UNACEPPTABLE!! Boost the base values earned in Slotcha!',maxLevel:1000},
  {id:UPGRADE.fairnessMuffin,name:'Fairness Muffin',description:"What? That's not a flavor, right? All slot type weights are now equal in Slotcha.",maxLevel:1},
 ] as const
+export const MUFFIN_IDS = Object.freeze(MUFFIN_FLAVORS.map(flavor => flavor.id))
 export const FEED_MILESTONES = [
  [1,'Unlocks the muffin upgrades'],[2,'Wheel automation unlock is kept through feeds. This does not include the automation interval.'],
  [3,'Start feeds with a million pies and 10000 rotations. Removes the Slotcha cooldown.'],[4,'Start with basic supports unlocked and auto-equipped'],

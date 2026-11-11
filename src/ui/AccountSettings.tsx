@@ -1,3 +1,4 @@
+import {accountNow} from '../services/accountClock'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useCloudAccount } from './useCloudAccount'
@@ -19,7 +20,7 @@ export function ProfileView({ account, now, busy, draft, setDraft, changeName, a
 }
 export function AccountSettings() {
   const { session, refresh, updateAccount, signOut, clearAccount } = useCloudAccount()
-  const [draft, setDraft] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState(() => new URLSearchParams(location.search).get('cloud') === 'signin-failed' ? 'Discord sign-in did not finish. Try again.' : ''), [now, setNow] = useState(0)
+  const [draft, setDraft] = useState(''), [busy, setBusy] = useState(false), [message, setMessage] = useState(() => new URLSearchParams(location.search).get('cloud') === 'signin-failed' ? 'Discord sign-in did not finish. Try again.' : ''), [, setNow] = useState(0)
   const life = useRef<AbortController | null>(null), running = useRef(false)
   const account = session?.available ? session.account : null
   useEffect(() => {
@@ -29,7 +30,7 @@ export function AccountSettings() {
     return () => { cancel(); window.removeEventListener('pagehide', cancel) }
   }, [refresh])
   useEffect(() => {
-    const delay = Math.max(0, (account?.nextNameChangeAt ?? 0) - Date.now())
+    const delay = Math.max(0, (account?.nextNameChangeAt ?? 0) - accountNow(account))
     const timer = window.setTimeout(() => setNow(Date.now()), Math.min(delay + 25, 2147483647))
     return () => window.clearTimeout(timer)
   }, [account])
@@ -43,7 +44,7 @@ export function AccountSettings() {
   }
   return <article className="item-detail account-settings" aria-label="Account Settings"><h2>Account Settings</h2>
     {!session ? <p>Checking Discord account…</p> : !session.available ? <><p>{session.error ?? 'Discord sign-in is not configured on this address. Local play remains available.'}</p>{session.error && <button disabled={busy} onClick={() => void run(refresh)}>Retry Account Status</button>}</> : !account ? <><p>Link Discord for your player profile and cloud progress.</p><a className="cloud-sign-in" href="/api/cloud/login">Sign In with Discord</a></> : <>
-      <ProfileView account={account} now={now} busy={busy} draft={draft} setDraft={setDraft} changeName={() => void run(async signal => { const result = await changePlayerName(account.accountId, draft, signal); if (!signal.aborted) { updateAccount(result.account); setDraft(''); setMessage('Name saved.') } })} actions={
+      <ProfileView account={account} now={accountNow(account)} busy={busy} draft={draft} setDraft={setDraft} changeName={() => void run(async signal => { const result = await changePlayerName(account.accountId, draft, signal); if (!signal.aborted) { updateAccount(result.account); setDraft(''); setMessage('Name saved.') } })} actions={
         <div className="account-actions" role="group" aria-label="Account Actions"><button disabled={busy} onClick={() => void run(async signal => { await refresh(signal); setMessage('Account status refreshed.') })}>Refresh Account</button><button disabled={busy} onClick={() => void run(async signal => { await signOut(signal); if (!signal.aborted) { setDraft(''); setMessage('Signed out. Local progress is unchanged.') } })}>Sign Out</button></div>
       } />
     </>}

@@ -59,12 +59,12 @@ describe('entity identities, names and owned placements', () => {
     expect(validateSave(next)).toEqual(next)
     expect(() => transact(s, { type: 'swap-wheel', activeWheelId: 'main', selectedWheelId: 'add' })).toThrow('fit')
   })
-  it('preserves inactive mounted ownership and restores a removed support freely', () => {
+  it('returns mounted slots when unequipping a support and re-equips its empty frame freely', () => {
     const s = freshState()
     const removed = transact(s, { type: 'remove-wheel', wheelId: 'add' })
-    expect(removed.wheels).toEqual(s.wheels); expect(removed.inventory).toEqual(s.inventory)
-    expect(slotPlacement(removed, 's6')).toBe('Equipped in Wheel: Basic Support')
-    expect(slotPlacement(removed, 's7')).toBe('Equipped in Active Wheel: Basic Support')
+    expect(removed.wheels[1].slots.every(id=>id===null)).toBe(true); expect(removed.inventory).toEqual([...s.inventory,'s6'])
+    expect(slotPlacement(removed, 's6')).toBe('Not Equipped')
+    expect(slotPlacement(removed, 's7')).toBe('Equipped in Basic Support')
     expect(slotPlacement(removed, 's5')).toBe('Not Equipped')
     expect(() => transact(removed, { type: 'remove-wheel', wheelId: 'main' })).toThrow('cannot be removed')
     let empty = transact(removed, { type: 'remove-wheel', wheelId: 'multiply' })
@@ -74,13 +74,13 @@ describe('entity identities, names and owned placements', () => {
     expect(validateSave(empty)).toEqual(empty)
     expect(() => transact(empty, { type: 'add-wheel', wheelId: 'add' })).toThrow('inactive')
   })
-  it('replaces active wheels with stored copies without detaching their slots', () => {
+  it('replaces equipped wheels and returns outgoing slots to inventory', () => {
     const s = freshState()
     s.wheels.push(createWheel('other-main', 'pie-frame'))
     const next = transact(s, { type: 'swap-wheel', activeWheelId: 'main', selectedWheelId: 'other-main' })
     expect(next.loadout.mainWheelId).toBe('other-main')
-    expect(next.wheels[0].slots).toEqual(['s1', 's2', 's3', 's4'])
-    expect(slotPlacement(next, 's1')).toBe('Equipped in Wheel: Basic Wheel')
+    expect(next.wheels[0].slots).toEqual([null,null,null,null]);expect(next.inventory).toEqual([...s.inventory,'s1','s2','s3','s4'])
+    expect(slotPlacement(next, 's1')).toBe('Not Equipped')
     expect(validateSave(next)).toEqual(next)
     const restored = transact(next, { type: 'swap-wheel', activeWheelId: 'other-main', selectedWheelId: 'main' })
     expect(restored.loadout).toEqual(s.loadout)

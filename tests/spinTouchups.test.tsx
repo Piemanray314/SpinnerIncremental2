@@ -23,7 +23,7 @@ import { findTrace } from '../src/game/explanation'
 function unlocked() {
  let state=freshState();state.guide={step:10,welcomeDismissed:true};state.pies=state.lifetimePies='10000000';state.rotations=state.lifetimeRotations='10000000'
  state=transact(state,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1});state=transact(state,{type:'buy-global',upgradeId:UPGRADE.multipliers,mode:1})
- state=transact(state,{type:'add-wheel',wheelId:'add'});state=transact(state,{type:'add-wheel',wheelId:'multiply'})
+ state=transact(state,{type:'add-wheel',wheelId:'add'});state=transact(state,{type:'add-wheel',wheelId:'multiply'});state=transact(state,{type:'swap',wheelId:'add',position:0,inventorySlotId:'s6'});state=transact(state,{type:'swap',wheelId:'multiply',position:0,inventorySlotId:'s7'})
  state=transact(state,{type:'buy-global',upgradeId:UPGRADE.comboGamer,mode:1})
  return state
 }
@@ -93,7 +93,7 @@ describe('format-9 criticals, combos and flat rotations',()=>{
 describe('schema-14 preserving transition',()=>{
  it('preserves accepted old combos and empty-slot criticals while adding protection and zero new purchases',()=>{
   for(const raw of [v14.occupied,v14.empty]){
-   const state=decodeSave(raw);expect(state.version).toBe(24);expect(state.revision).toBe(raw.revision+12)
+   const state=decodeSave(raw);expect(state.version).toBe(freshState().version);expect(state.revision).toBe(raw.revision+14)
    expect(state.pending!.calculationVersion).toBe(8);expect(state.pending!.pies.value).toBe(amount(raw.pending.r[0][0]+'e'+raw.pending.r[0][1]))
    expect(state.upgrades[UPGRADE.comboRotations]).toBe(0);expect(state.upgradeSpending[UPGRADE.comboRotations]).toEqual({})
    expect(state.slots.slice(0,6).every(s=>s.scrapProtected)).toBe(true);expect(state.wheels.every(w=>w.scrapProtected)).toBe(true)

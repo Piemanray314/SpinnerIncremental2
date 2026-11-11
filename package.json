@@ -15,7 +15,9 @@
     "cloud:db:local": "wrangler d1 migrations apply spinner-incremental-local --local --config wrangler.local.jsonc",
     "cloud:build:staging": "wrangler deploy --config wrangler.staging.jsonc --dry-run --outdir .cloud-build/staging",
     "cloud:deploy:staging": "npm run build && wrangler deploy --config wrangler.staging.jsonc",
-    "cloud:db:staging": "wrangler d1 migrations apply spinnerincremental-staging --remote --config wrangler.staging.jsonc"
+    "cloud:db:staging": "wrangler d1 migrations apply spinnerincremental-staging --remote --config wrangler.staging.jsonc",
+    "test:local": "vitest run --mode local-tools",
+    "test:all": "npm test && npm run test:local"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

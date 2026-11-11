@@ -27,10 +27,10 @@ const funded=()=>{const s=freshState(1000);s.pies=s.lifetimePies='100000';s.rota
 const spin=(s:ReturnType<typeof freshState>)=>settleSpin(acceptSpin(s,1000,()=>.3),3000)
 
 describe('approved opening guide',()=>{
- it('starts with only Play and advances each sticky concurrent-balance/action milestone in order',()=>{
+ it('starts with Play and Settings and advances each sticky concurrent-balance/action milestone in order',()=>{
   let s=freshState(1000)
-  for(const name of ['Upgrades','Inventory','Glossary','Stats','Settings','Build','Slotcha'] as const)expect(screenUnlocked(s,name)).toBe(false)
-  expect(screenUnlocked(s,'Play')).toBe(true);expect(s.guide.welcomeDismissed).toBe(false)
+  for(const name of ['Upgrades','Inventory','Glossary','Stats','Build','Slotcha'] as const)expect(screenUnlocked(s,name)).toBe(false)
+  expect(screenUnlocked(s,'Settings')).toBe(true);expect(screenUnlocked(s,'Play')).toBe(true);expect(s.guide.welcomeDismissed).toBe(false)
   s=spin(s);expect(s.guide.step).toBe(1);s=spin(s);expect(s.pies).toBe('6');expect(s.guide.step).toBe(2)
   expect(UPGRADES.filter(u=>upgradeVisible(s,u)&&(!u.requires||s.upgrades[u.requires]>0)).map(u=>u.id)).toEqual([UPGRADE.tastyPies])
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.tastyPies,mode:1});expect(s.guide.step).toBe(3)
@@ -43,7 +43,7 @@ describe('approved opening guide',()=>{
   const before=Number(s.pies);s=transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1});expect(Number(s.pies)).toBe(before-100);expect(s.guide.step).toBe(6)
   while(Number(s.pies)<150)s=spin(s)
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.multipliers,mode:1});expect(s.guide.step).toBe(7)
-  expect(screenUnlocked(s,'Build')).toBe(true);expect(screenUnlocked(s,'Settings')).toBe(false)
+  expect(screenUnlocked(s,'Build')).toBe(true);expect(screenUnlocked(s,'Settings')).toBe(true)
   s=transact(s,{type:'add-wheel',wheelId:'add'});expect(s.guide.step).toBe(7);s=transact(s,{type:'add-wheel',wheelId:'multiply'});expect(s.guide.step).toBe(8);expect(screenUnlocked(s,'Settings')).toBe(true)
   s.pies=s.lifetimePies='10000';s=advanceGuide(s);expect(s.guide.step).toBe(9)
   s=transact(s,{type:'buy-global',upgradeId:UPGRADE.spinningForSlots,mode:1},()=>.3);expect(s.guide.step).toBe(10);expect(s.pies).toBe('0')
@@ -80,13 +80,15 @@ describe('upgrades during accepted Play',()=>{
   s=settleSpin(s,3000);expect(s.last!.pies.value).toBe('3');const next=acceptSpin(s,3001,()=>.3);expect(next.pending!.durationMs).toBe(2850);expect(next.pending!.pies.value).not.toBe('3')
   expect(decodeSave(encodeSave(next)).pending).toEqual(next.pending)
  })
- it('allows newly granted inactive wheels/slots to be edited, but blocks active placement/loadout changes',()=>{
+ it('grants inactive wheels empty, allows slot upgrades, and blocks active placement/loadout changes',()=>{
   let s=acceptSpin(funded(),0,()=>.3);s=transact(s,{type:'buy-global',upgradeId:UPGRADE.anotherOne,mode:1})
   expect(s.wheels.some(w=>w.id==='add')).toBe(true)
   expect(()=>transact(s,{type:'swap',wheelId:'main',position:0,inventorySlotId:'s5'})).toThrow('Finish the spin')
   expect(()=>transact(s,{type:'remove-slot',wheelId:'main',position:0})).toThrow('Finish the spin')
   expect(()=>transact(s,{type:'add-wheel',wheelId:'add'})).toThrow('Finish the spin')
-  const removed=transact(s,{type:'remove-slot',wheelId:'add',position:0});expect(removed.inventory).toContain('s6');expect(removed.pending).toEqual(s.pending)
+  expect(s.wheels.find(w=>w.id==='add')!.slots.every(id=>id===null)).toBe(true);expect(s.inventory).toContain('s6')
+  expect(()=>transact(s,{type:'swap',wheelId:'add',position:0,inventorySlotId:'s6'})).toThrow('Equip this wheel')
+  const upgraded=transact(s,{type:'upgrade-slot',slotId:'s6'});expect(upgraded.pending).toEqual(s.pending)
   expect(spinEditProblem(s,{type:'upgrade-slot',slotId:'s2'})).toBeNull()
  })
  it('gives the newly unlocked multiplier an immutable base 1.5 and current intrinsic value 1.515',()=>{

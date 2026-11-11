@@ -1,7 +1,6 @@
 import { assertNever } from '../game/errors'
 import { decimal } from '../game/numbers'
 import { slotCapacity, wheelCapacity } from '../game/entities'
-import { slotValue } from '../game/trace'
 import type { GameState, SlotInstance, WheelInstance } from '../game/types'
 import type { CollectionFilters } from './itemFilters'
 export function orderCollection<T>(
@@ -24,11 +23,12 @@ export function orderCollection<T>(
     .map((entry) => entry.item)
 }
 export function orderSlots(
-  state: GameState,
+  state: Pick<GameState,'slots'>,
   visible: SlotInstance[],
   f: Pick<CollectionFilters, 'sort' | 'descending'>,
-  value:(id:string)=>string=id=>slotValue(state,id),
+  value:(id:string)=>string,
 ): SlotInstance[] {
+  if(f.sort==='Recent'){const chosen=new Set(visible),result=state.slots.filter(item=>chosen.has(item));return f.descending?result.reverse():result}
   if (f.sort === 'Value') {
     const values = new Map(visible.map((slot) => [slot, decimal(value(slot.id))]))
     const indices = new Map(state.slots.map((slot, index) => [slot, index]))
@@ -60,10 +60,11 @@ export function orderSlots(
   )
 }
 export function orderWheels(
-  state: GameState,
+  state: Pick<GameState,'wheels'>,
   visible: WheelInstance[],
   f: Pick<CollectionFilters, 'sort' | 'descending'>,
 ): WheelInstance[] {
+  if(f.sort==='Recent'){const chosen=new Set(visible),result=state.wheels.filter(item=>chosen.has(item));return f.descending?result.reverse():result}
   return orderCollection(
     state.wheels,
     visible,

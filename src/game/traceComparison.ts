@@ -6,7 +6,8 @@ export function sameTrace(actual: unknown, expected: Trace, semantics = true, de
   return depth <= 256 && object(actual) && typeof actual.label === 'string' && actual.label.length <= 512 &&
     (!semantics || actual.term === expected.term) && actual.op === expected.op && actual.source === expected.source &&
     actual.currency === expected.currency && actual.unit === expected.unit && actual.target === expected.target && actual.value === expected.value &&
-    Array.isArray(actual.children) && actual.children.length === expected.children.length && Array.from(actual.children).every((child, i) => sameTrace(child, expected.children[i], semantics, depth + 1))
+    Array.isArray(actual.children) && actual.children.length === expected.children.length &&
+    expected.children.every((child, index) => Object.hasOwn(actual.children as unknown[], index) && sameTrace((actual.children as unknown[])[index], child, semantics, depth + 1))
 }
 export function sameCritical(actual: unknown, expected: CriticalResult): boolean {
   return object(actual) && actual.chance === expected.chance && actual.roll === expected.roll && actual.hits === expected.hits && sameTrace(actual.calculation, expected.calculation)

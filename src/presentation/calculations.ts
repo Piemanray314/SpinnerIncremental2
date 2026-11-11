@@ -1,6 +1,6 @@
 import { getSlot, slotDefinition } from '../game/entities'
 import { slotValue } from '../game/trace'
-import type { GameState, Trace } from '../game/types'
+import type { GameState, Trace, SlotEffect } from '../game/types'
 import { formatCurrency } from './currencies'
 import { EFFECT_FORMAT, formatMultiplier, formatNumber } from './numbers'
 import type { FormatOptions } from './numbers'
@@ -9,7 +9,9 @@ export function slotText(state: GameState, slotId: string, wheelId?: string, opt
   return slotTextForValue(state,slotId,slotValue(state,slotId,wheelId),options)
 }
 export function slotTextForValue(state:GameState,slotId:string,value:string,options:FormatOptions={}) {
-  const effect=slotDefinition(getSlot(state,slotId)).effect
+  return slotTextForEffect(slotDefinition(getSlot(state,slotId)).effect,value,options)
+}
+export function slotTextForEffect(effect:SlotEffect,value:string,options:FormatOptions={}) {
   const display = { ...EFFECT_FORMAT, ...options }
   if (effect.type === 'resource') return '+' + formatCurrency(value, effect.currency, display)
   if (effect.type === 'multiply') return formatMultiplier(value, display) + ' items'

@@ -1,26 +1,22 @@
+import {observeAccountClock} from './accountClock'
 import type { GameState } from '../game/types'
 import { encodeSave } from '../persistence/codec'
 import { CLOUD_MAX_BYTES } from './cloudTypes'
 import type { CloudInfo, CloudOperation, CloudReceipt, CloudSession } from './cloudTypes'
 import { validDiscordAvatarUrl } from './playerProfile'
-export class CloudRequestError extends Error {
-  readonly code: string; readonly retryAt?: number
-  constructor(code: string, message: string, retryAt?: number) { super(message); this.code = code; this.retryAt = retryAt }
-}
-export async function cloudCall(path: string, signal: AbortSignal, body?: unknown): Promise<unknown> {
-  const response = await fetch('/api/cloud/' + path, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-Spinner-Request': '1' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
-  if (!response.headers.get('Content-Type')?.includes('application/json')) throw new CloudRequestError('unavailable', 'Cloud saving is available on the configured hosted game.')
-  const value = await response.json()
-  if (!response.ok) throw new CloudRequestError(value?.error?.code ?? 'unavailable', value?.error?.message ?? 'Cloud storage is unavailable. Local progress is unchanged.', value?.error?.retryAt)
-  return value
-}
+export {CloudRequestError} from './cloudErrors'
+import {CloudRequestError} from './cloudErrors'
+import {requestCloudJson} from './jsonRequest'
+export const cloudCall=(path:string,signal:AbortSignal,body?:unknown)=>requestCloudJson(path,signal,body,{maximum:CLOUD_MAX_BYTES+8192,unavailable:'Cloud saving is available on the configured hosted game.',invalid:'Cloud storage returned an invalid response.',tooLarge:'The cloud response is too large.',failure:'Cloud storage is unavailable. Local progress is unchanged.'})
 const record = (raw: unknown): raw is Record<string, unknown> => raw !== null && typeof raw === 'object' && !Array.isArray(raw)
 export function readCloudAccount(raw: unknown): CloudInfo {
   if (!record(raw) || !Number.isSafeInteger(raw.playerId) || Number(raw.playerId) < 1 || !validDiscordAvatarUrl(raw.avatarUrl) || !Number.isSafeInteger(raw.nextNameChangeAt) || Number(raw.nextNameChangeAt) < 0) throw new CloudRequestError('protocol', 'Cloud storage returned an invalid player profile.')
   if (!record(raw) || typeof raw.accountId !== 'string' || !/^\d{17,20}$/.test(raw.accountId) || typeof raw.displayName !== 'string' || raw.displayName.length > 100 || typeof raw.hasSave !== 'boolean' || !Number.isSafeInteger(raw.revision) || Number(raw.revision) < 0 || !(raw.savedAt === null || Number.isSafeInteger(raw.savedAt) && Number(raw.savedAt) >= 0) || !Number.isSafeInteger(raw.nextAllowedAt) || Number(raw.nextAllowedAt) < 0 || typeof raw.ownerExempt !== 'boolean') throw new CloudRequestError('protocol', 'Cloud storage returned an invalid status. Local progress is unchanged.')
   if (raw.progressEpoch !== undefined && (!Number.isSafeInteger(raw.progressEpoch) || Number(raw.progressEpoch) < 0)) throw new CloudRequestError('protocol', 'Cloud storage returned an invalid progress generation.')
-  return raw as unknown as CloudInfo
+  if(raw.serverNow!==undefined&&(!Number.isSafeInteger(raw.serverNow)||Number(raw.serverNow)<0))throw new CloudRequestError('protocol','Cloud storage returned an invalid server clock.')
+  const account=raw as unknown as CloudInfo
+  observeAccountClock(account)
+  return account
 }
 async function receipt(raw: Promise<unknown>, expectedAccount: string): Promise<CloudReceipt> {
   const value = await raw
@@ -35,8 +31,8 @@ export async function cloudSession(signal: AbortSignal): Promise<CloudSession> {
   return value.available ? { available: true, account: value.account === null ? null : readCloudAccount(value.account) } : { available: false }
 }
 export const cloudLogout = (signal: AbortSignal) => cloudCall('logout', signal, {})
-export function cloudSave(input: CloudOperation, state: GameState, signal: AbortSignal) {
-  const snapshot = encodeSave(state)
+export function cloudSave(input: CloudOperation, state: GameState, signal: AbortSignal, capturedSnapshot?:unknown) {
+  const snapshot = capturedSnapshot ?? encodeSave(state)
   if (new TextEncoder().encode(JSON.stringify(snapshot)).length > CLOUD_MAX_BYTES) throw new CloudRequestError('size', 'This save is too large for cloud storage.')
   return receipt(cloudCall('save', signal, { ...input, reportedAt: Date.now(), snapshot }), input.accountId)
 }

@@ -180,3 +180,5 @@ export function resourceSlotCalculation(
     'slot.scaleStep',
   )
 }
+
+export type NonPieTermsInput=Parameters<typeof nonPieTerms> extends [...infer Rest,unknown]?Rest:never

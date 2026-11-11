@@ -1,7 +1,7 @@
 import { ConfigurationError } from '../game/errors'
 import { validatePrice } from '../game/prices'
-import type { Currency, PurchaseQuote } from '../game/types'
-import { CURRENCY_DISPLAY, presentCurrency } from './currencies'
+import type { PurchaseQuote } from '../game/types'
+import { CURRENCY_DISPLAY, currencyOrder, presentCurrency } from './currencies'
 import type { CurrencyFormatOptions } from './currencies'
 
 export interface CostPresentation { text: string; exact: string; rounded: boolean; status: 'paid' | 'free' | 'unavailable' | 'numeric-limit' | 'maxed' }
@@ -10,9 +10,10 @@ export function presentCosts(price: unknown, options: CurrencyFormatOptions = {}
   try { validatePrice(price) }
   catch (error) { if (error instanceof ConfigurationError) return status('Unavailable', 'unavailable'); throw error }
   if (price.free) return status('Free', 'free')
-  const currencies = (Object.keys(price) as Currency[]).sort((a, b) => CURRENCY_DISPLAY[a].order - CURRENCY_DISPLAY[b].order)
-  const parts = currencies.map(currency => presentCurrency(price[currency]!, currency, options))
-  return { text: parts.map(p => p.text).join(' & '), exact: parts.map(p => p.exact).join(' & '), rounded: parts.some(p => p.rounded), status: 'paid' }
+  const currencies = currencyOrder(CURRENCY_DISPLAY).filter(currency=>Object.hasOwn(price,currency))
+  const texts:string[]=[],exacts:string[]=[];let rounded=false
+  for(const currency of currencies){const part=presentCurrency(price[currency]!,currency,options);texts.push(part.text);exacts.push(part.exact);rounded ||= part.rounded}
+  return {text:texts.join(' & '),exact:exacts.join(' & '),rounded,status:'paid'}
 }
 export const formatCosts = (price: unknown, options: CurrencyFormatOptions = {}) => presentCosts(price, options).text
 export function presentPurchaseCost(quote: PurchaseQuote, options: CurrencyFormatOptions = {}): CostPresentation {

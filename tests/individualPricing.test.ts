@@ -1,3 +1,4 @@
+import {pricingOracle} from './fixtures/pricingOracle'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import * as math from '../src/game/itemMath'
 import {createIndividualPriceCache} from '../src/game/individualPrices'
@@ -62,8 +63,9 @@ describe('exact bounded quotes',()=>{
   const half=consecutiveCosts(1,Math.floor(n/2),level=>prices[level-1]).pies!
   const full=consecutiveCosts(1,n,level=>prices[level-1]).pies!
   const unit=decimal(10).pow(decimal(half).e-39)
+  const oracle=pricingOracle(prices,1)
   for(const pies of ['0',full,half,amount(decimal(half).minus(unit)),amount(decimal(half).plus(unit))]){
-   expect(quoteSlotLevels({pies},slot,n+1,'max',n)).toEqual(quotePurchase({pies},1,n+1,'max',level=>prices[level-1]))
+   expect(quoteSlotLevels({pies},slot,n+1,'max',n)).toEqual(oracle({pies}))
   }
   expect(D.precision).toBe(40)
  },20000)
@@ -71,8 +73,9 @@ describe('exact bounded quotes',()=>{
   const wheel={...createWheel('bound-wheel','pie-frame'),quality:q,purity:p}
   const prices=Array.from({length:n},(_,i)=>({rotations:math.wheelPriceAt(i,'1',q,p)}))
   const half=consecutiveCosts(0,Math.floor(n/2),level=>prices[level]).rotations!,unit=decimal(10).pow(decimal(half).e-39)
+  const oracle=pricingOracle(prices,0)
   for(const rotations of ['0','1e1000000000',half,amount(decimal(half).minus(unit)),amount(decimal(half).plus(unit))]){
-   expect(quoteWheelLevels({rotations},wheel,'max',n)).toEqual(quotePurchase({rotations},0,n,'max',level=>prices[level]))
+   expect(quoteWheelLevels({rotations},wheel,'max',n)).toEqual(oracle({rotations}))
   }
  },20000)
  it('skips a provably inert tail but fully includes flat low-price ranges',()=>{

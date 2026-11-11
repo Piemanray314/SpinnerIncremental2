@@ -59,7 +59,7 @@ describe('known legacy frame recovery', () => {
       expect(await x.repository.load()).toMatchObject({ kind:'recovery', canRepair:true, backup:null })
       await x.repository.repairFrames()
       const loaded = await x.repository.load()
-      expect(loaded).toMatchObject({kind:'ready',state:{revision:13}})
+      expect(loaded).toMatchObject({kind:'ready',state:{revision:15}})
       const key = (await x.keys()).find(k=>String(k).startsWith('pre-support-frame-repair:'))!
       expect(await x.read(String(key))).toEqual({current:raw,backup:raw})
       await expect(x.repository.repairFrames()).rejects.toThrow('no longer needs')
@@ -98,7 +98,7 @@ describe('known legacy frame recovery', () => {
     state=transact(state,{type:'buy-global',upgradeId:UPGRADE.multipliers,mode:1})
     expect(codec.decodeSave(codec.encodeSave(state))).toEqual(state)
     expect(state.wheels.map(w=>w.slots.length)).toEqual([4,5,6])
-    expect(state.wheels.slice(1).map(w=>w.slots.filter(Boolean).length)).toEqual([1,1])
+    expect(state.wheels.slice(1).map(w=>w.slots.filter(Boolean).length)).toEqual([0,0]);expect(state.inventory).toEqual(['s5','s6','s7'])
   })
   it('records the diagnostic and lets the controlling runtime explicitly repair', async () => {
     const x=await setup(), raw=brokenLegacyFrame()

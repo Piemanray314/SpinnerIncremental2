@@ -1,43 +1,28 @@
+import {exclusiveProgress} from '../runtime/exclusiveProgress'
+import {accountNow} from '../services/accountClock'
 import {
   readCloudAttempt,
   prepareCloudAttempt,
   clearCloudAttempt,
 } from '../persistence/cloudAttempt'
 import { rememberProgressEpoch } from '../services/progressEpoch'
-import { useEffect, useRef, useState } from 'react'
-import { game, startBrowserRuntime, stopBrowserRuntime } from '../runtime/browser'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { restoreFromCloud } from '../runtime/cloudLoad'
 import { replaceCloudCheckpoint } from '../persistence/cloudRestore'
 import { RevisionConflict, SaveProblem } from '../persistence/errors'
 import { cloudLoad, cloudSave, CloudRequestError } from '../services/cloudApi'
-import type { CloudInfo, CloudOperation } from '../services/cloudTypes'
+import type { CloudInfo } from '../services/cloudTypes'
 import { useCloudAccount } from './useCloudAccount'
-import type { GameState } from '../game/types'
 import type { View } from '../runtime/controller'
-type Attempt = {
-  kind: 'save' | 'load'
-  input: CloudOperation
-  state: GameState
-}
-const runtime = {
-  snapshot: game.getSnapshot,
-  stop: stopBrowserRuntime,
-  start: startBrowserRuntime,
-  exclusive: <T,>(work: () => Promise<T>) =>
-    navigator.locks
-      ? navigator.locks.request('spinner-incremental-save', { ifAvailable: true }, (lock) => {
-          if (!lock) throw new RevisionConflict('Another tab controls local progress.')
-          return work()
-        })
-      : Promise.reject(new RevisionConflict('This browser cannot safely replace local progress.')),
-}
+type Attempt = import('../persistence/cloudAttempt').CloudAttempt
+const runtime=exclusiveProgress({held:'Another tab controls local progress.',unsupported:'This browser cannot safely replace local progress.'})
 export function CloudPanel({ view, openSettings }: { view: View; openSettings(): void }) {
   const { session, refresh: refreshAccount, updateAccount, clearAccount } = useCloudAccount()
   const [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<'save' | 'load' | null>(null),
     [clock, setClock] = useState(0),
-    [retry, setRetry] = useState<'save' | 'load' | null>(null)
+    [retryState, setRetryState] = useState<{accountId:string|undefined;kind:'save'|'load'}|null>(null)
   const lifetime = useRef<AbortController | null>(null),
     running = useRef(false),
     attempt = useRef<Attempt | null>(null)
@@ -53,7 +38,10 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
     }
   }, [])
   const accountId = account?.accountId
+  const retry=retryState?.accountId===accountId?retryState?.kind??null:null
+  const setRetry=useCallback((kind:'save'|'load'|null)=>setRetryState(kind?{accountId,kind}:null),[accountId])
   useEffect(() => {
+    attempt.current = null
     const life = new AbortController()
     if (accountId)
       void readCloudAttempt(indexedDB)
@@ -68,12 +56,12 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
             setMessage('An unfinished cloud request needs attention. Its original is preserved.')
         })
     return () => life.abort()
-  }, [accountId])
+  }, [accountId,setRetry])
   useEffect(() => {
     if (!account) return
     const timer = window.setTimeout(
-      () => setClock(Date.now()),
-      Math.min(2147483647, Math.max(0, account.nextAllowedAt - Date.now()) + 50),
+      () => setClock(accountNow(account)),
+      Math.min(2147483647, Math.max(0, account.nextAllowedAt - accountNow(account)) + 50),
     )
     return () => window.clearTimeout(timer)
   }, [account])
@@ -112,7 +100,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       running.current = false
       if (!life.signal.aborted) {
         setBusy(false)
-        setClock(Date.now())
+        setClock(accountNow(account))
       }
     }
   }
@@ -126,7 +114,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
     }
   }
   const execute = async (kind: 'save' | 'load', signal: AbortSignal) => {
-    const current = game.getSnapshot()
+    const current = runtime.snapshot()
     if (!account || current.mode !== 'active' || current.busy || !current.saved || !current.state)
       throw new RevisionConflict('Wait for this tab to be active and finish saving.')
     if (!attempt.current || attempt.current.kind !== kind)
@@ -144,7 +132,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
     setMessage(kind === 'save' ? 'Saving to cloud…' : 'Loading cloud progress…')
     return (
       kind === 'save'
-        ? cloudSave(pending.input, pending.state, signal)
+        ? cloudSave(pending.input, pending.state, signal, pending.snapshot)
         : restoreFromCloud(
             runtime,
             async () => {
@@ -206,7 +194,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       </section>
     )
   const disabled = busy || view.mode !== 'active' || view.busy,
-    cooldown = !!account && !account.ownerExempt && account.nextAllowedAt > clock
+    cooldown = !!account && !account.ownerExempt && account.nextAllowedAt > Math.max(clock,accountNow(account))
   return (
     <section
       className="cloud-panel"

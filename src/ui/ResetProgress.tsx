@@ -1,18 +1,12 @@
+import {exclusiveProgress} from '../runtime/exclusiveProgress'
 import { rememberProgressEpoch } from '../services/progressEpoch'
 import { useEffect, useRef, useState } from 'react'
 import { requestResetChallenge, verifyResetAnswer } from '../services/progressResetApi'
 import type { ResetChallenge } from '../services/progressResetApi'
 import { useCloudAccount } from './useCloudAccount'
-import { game, startBrowserRuntime, stopBrowserRuntime } from '../runtime/browser'
 import { resetCurrentProgress } from '../runtime/progressReset'
-import { RevisionConflict } from '../persistence/errors'
 import { LEADERBOARD_CACHE_KEY } from '../services/leaderboardClient'
-const runtime = {
-  snapshot: game.getSnapshot, stop: stopBrowserRuntime, start: startBrowserRuntime,
-  exclusive: <T,>(work: () => Promise<T>) => navigator.locks ? navigator.locks.request('spinner-incremental-save', { ifAvailable: true }, lock => {
-    if (!lock) throw new RevisionConflict('Another tab controls local progress.'); return work()
-  }) : Promise.reject(new RevisionConflict('This browser cannot safely reset local progress.')),
-}
+const runtime=exclusiveProgress({held:'Another tab controls local progress.',unsupported:'This browser cannot safely reset local progress.'})
 export function ResetProgress({ disabled }: { disabled: boolean }) {
   const { session, updateAccount } = useCloudAccount()
   const accountId = session?.available ? session.account?.accountId ?? null : null

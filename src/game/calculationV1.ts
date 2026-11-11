@@ -2,28 +2,13 @@ import { UPGRADE } from '../content/upgradeIds'
 // Shared frozen arithmetic for formats 5/6: do not replace saved interpretation with current
 // catalog lookups or changed coefficients. See docs/SAVE_COMPATIBILITY.md.
 import { SPIN_RULES_V1 as TUNING } from '../content/spinRules'
-import { amount, decimal, plus, times } from './numbers'
+import { amount, decimal } from './numbers'
 import { assertNever, CalculationError, ConfigurationError } from './errors'
-import type { TraceTerm } from './terms'
 import type { Amount } from './numbers'
 import type { Currency, SpinUpgrades, Landing, SlotInstance, SlotDefinition, Trace } from './types'
 
-export function leaf(value: Amount, label: string, source: string, currency: Currency = 'pies', unit: Trace['unit'] = currency, target: Trace['target'] = 'slot', term: TraceTerm = 'literal'): Trace {
-  return { term, op: 'value', label, source, currency, unit, target, value, children: [] }
-}
-export function operation(op: Exclude<Trace['op'], 'value'>, children: [Trace, Trace], label: string, source: string, currency: Currency = 'pies', unit: Trace['unit'] = currency, target: Trace['target'] = 'slot', term: TraceTerm = 'literal'): Trace {
-  const [left, right] = children
-  let value: Amount
-  switch (op) {
-    case 'add': value = plus(left.value, right.value); break
-    case 'multiply': value = times(left.value, right.value); break
-    case 'power': value = amount(decimal(left.value).pow(right.value)); break
-    case 'log': value = amount(decimal(left.value).log(decimal(right.value))); break
-    case 'divide': value = amount(decimal(left.value).div(right.value)); break
-    default: return assertNever(op, 'Trace operation')
-  }
-  return { term, op, label, source, currency, unit, target, value, children }
-}
+export {leaf,operation} from './tracePrimitives'
+import {leaf,operation} from './tracePrimitives'
 export const wheelMultiplier = (level: number) => amount(decimal(TUNING.wheelBase).pow(level))
 export const spinDuration = (upgrades: SpinUpgrades) => Math.max(TUNING.minimumSpinMs, decimal(TUNING.spinMs).times(decimal(TUNING.fasterFactor).pow(upgrades[UPGRADE.fasterWheels])).toNumber())
 export function slotCalculationV1(slot: Pick<SlotInstance, 'id' | 'level'>, definition: Pick<SlotDefinition, 'effect' | 'levelRule'>, wheelLevel: number, upgrades: SpinUpgrades, currency: Currency = 'pies'): Trace {
@@ -74,9 +59,10 @@ export function calculate(landings: Landing[],extraGlobal?:Trace) {
   if (!landings.length) throw new CalculationError('LANDING_EMPTY', 'A main wheel is required.')
   const totals = { pies: leaf('0', 'Starting Resource Total', 'all', 'pies', 'pies', 'reward', 'reward.start'), rotations: leaf('0', 'Starting Resource Total', 'all', 'rotations', 'rotations', 'reward', 'reward.start') }
   let globalMultiplier = leaf('1', 'Starting Global Multiplier', 'all', 'pies', 'factor', 'global', 'global.start')
+  let travel = leaf('0', 'Starting Travel', 'all', 'rotations', 'degrees', 'travel', 'travel.start')
   for (const landing of landings) {
     const c = landing.currency
-    if(c==='scraps'||c==='muffins')throw new ConfigurationError('EFFECT_UNSUPPORTED','Scraps is not supported by this spin interpretation.')
+    if(c==='scraps'||(c as string)==='muffins')throw new ConfigurationError('EFFECT_UNSUPPORTED','Scraps is not supported by this spin interpretation.')
     switch (landing.operation) {
       case 'resource': case 'add': totals[c] = operation('add', [totals[c], landing.calculation], landing.wheelName + ': Add Resource', landing.wheelId, c, c, 'reward', 'reward.add'); break
       case 'multiply': totals[c] = operation('multiply', [totals[c], landing.calculation], landing.wheelName + ': Multiply Resource', landing.wheelId, c, c, 'reward', 'reward.multiply'); break
@@ -85,16 +71,12 @@ export function calculate(landings: Landing[],extraGlobal?:Trace) {
       default: return assertNever(landing.operation, 'Reward operation')
     }
     globalMultiplier = operation('multiply', [globalMultiplier, landing.critical.calculation], landing.wheelName + ': Global Critical Factor', landing.wheelId, 'pies', 'factor', 'global', 'global.step')
+    travel = operation('add', [travel, leaf(amount(landing.travel), landing.wheelName + ': Actual Degrees', landing.wheelId, 'rotations', 'degrees', 'travel', 'travel.degrees')], 'All Wheel Travel', 'all', 'rotations', 'degrees', 'travel', 'travel.sum')
   }
   if(extraGlobal)globalMultiplier=operation('multiply',[globalMultiplier,extraGlobal],'Criticals & Combos','all','pies','factor','global','global.combo')
   const pies = operation('multiply', [totals.pies, globalMultiplier], 'Pies After Global Multipliers', 'all', 'pies', 'pies', 'reward', 'reward.pies')
   const resourceRotations = operation('multiply', [totals.rotations, globalMultiplier], 'Resource Rotations After Global Multipliers', 'all', 'rotations', 'rotations', 'reward', 'reward.resourceRotations')
-  let travel = leaf('0', 'Starting Travel', 'all', 'rotations', 'degrees', 'travel', 'travel.start')
-  for (const l of landings) travel = operation('add', [travel, leaf(amount(l.travel), l.wheelName + ': Actual Degrees', l.wheelId, 'rotations', 'degrees', 'travel', 'travel.degrees')], 'All Wheel Travel', 'all', 'rotations', 'degrees', 'travel', 'travel.sum')
   const physicalRotations = operation('divide', [travel, leaf('360', 'Degrees per Rotation', 'all', 'rotations', 'degrees', 'travel', 'travel.divisor')], 'Actual Rotations', 'all', 'rotations', 'rotations', 'travel', 'travel.rotations')
   const rotations = operation('add', [physicalRotations, resourceRotations], 'Total Rotations', 'all', 'rotations', 'rotations', 'reward', 'reward.rotations')
   return { pies, rotations, globalMultiplier }
-}
-export function traceLeaves(trace: Trace): Trace[] {
-  return trace.op === 'value' ? [trace] : trace.children.flatMap(traceLeaves)
 }

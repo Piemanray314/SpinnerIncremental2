@@ -1,9 +1,9 @@
+import type {NonPieTermsInput} from './resourceSlotCore'
 import { nonPieTerms as terms, resourceSlotCalculation } from './resourceSlotCore'
 export { compressedScale, wheelScaling } from './resourceSlotCore'
 type Inputs = Parameters<typeof terms>
 // Frozen Play 12: Addition wheel growth belongs to compressed factors.
-export const nonPieTerms = (...args: OmitLast<Inputs>) => terms(...args, false)
-type OmitLast<T extends unknown[]> = T extends [...infer Rest, unknown] ? Rest : never
+export const nonPieTerms = (...args: NonPieTermsInput) => terms(...args, false)
 export function slotCalculationV5(
   slot: Inputs[0],
   definition: Inputs[1],

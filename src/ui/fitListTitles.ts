@@ -8,7 +8,8 @@ const property='--title-fit-size'
 // Titles have their own fixed grid area. Batch each search round across all
 // changed titles: never alternate a style write and a layout read per row.
 export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void {
-  let stopped=false,cache=new WeakMap<HTMLElement,Fit>()
+  let stopped=false,cache=new WeakMap<HTMLElement,Fit>(),titlesVersion=-1,titlesCache:HTMLElement[]=[],surface:HTMLDivElement|null=null
+  const probes:HTMLElement[]=[]
   const write=(title:HTMLElement,size:number)=>{
     const value=size+'px'
     if(title.style.getPropertyValue(property)!==value)title.style.setProperty(property,value)
@@ -19,7 +20,9 @@ export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void 
     const searches:Search[]=[]
     // Rows are uniform and fixed-height. Fit only the visible window plus one
     // buffer row on each side; scrolling fits newly exposed titles on demand.
-    const titles=[...list.querySelectorAll<HTMLElement>('.item-summary strong')]
+    const version=subscription.version?.()
+    if(version===undefined||version!==titlesVersion){titlesCache=[...list.querySelectorAll<HTMLElement>('.item-summary strong')];titlesVersion=version??-1}
+    const titles=titlesCache
     let visible=titles
     const row=titles[0]?.closest?.<HTMLElement>('.item-row')
     if(row&&list.clientHeight>0){
@@ -37,26 +40,26 @@ export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void 
       if(width<=0||height<=0)continue
       const style=getComputedStyle(title),maximum=Math.max(9,Math.floor(parseFloat(style.getPropertyValue('--title-max-font-size'))))
       if(!Number.isFinite(maximum))continue
-      const fit={text:title.textContent??'',width,height,maximum,font:style.fontFamily+'|'+style.fontWeight+'|'+style.letterSpacing}
+      const fit={text:title.textContent??'',width,height,maximum,font:[style.fontFamily,style.fontWeight,style.fontStyle,style.fontVariant,style.fontStretch,style.letterSpacing,Number.isFinite(parseFloat(style.lineHeight)/parseFloat(style.fontSize))?parseFloat(style.lineHeight)/parseFloat(style.fontSize):style.lineHeight,style.whiteSpace,style.overflowWrap,style.wordBreak,style.textTransform,style.direction].join('|')}
       const previous=cache.get(title)
-      if(previous&&Object.keys(fit).every(key=>fit[key as keyof Fit]===previous[key as keyof Fit]))continue
+      if(previous&&fit.text===previous.text&&fit.width===previous.width&&fit.height===previous.height&&fit.maximum===previous.maximum&&fit.font===previous.font)continue
       searches.push({title,style,probe:title,fit,low:9,high:maximum-1,size:maximum,best:9})
     }
     if(!searches.length)return
     // Fit in an isolated, invisible surface. Changing a probe font cannot
     // repeatedly relayout the inventory; real titles receive one final write.
-    const surface=typeof document==='undefined'?null:document.createElement('div')
+    if(!surface&&typeof document!=='undefined'){surface=document.createElement('div');surface.setAttribute('aria-hidden','true');Object.assign(surface.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',contain:'strict',visibility:'hidden',overflow:'hidden',pointerEvents:'none'});document.body.append(surface)}
     if(surface){
       surface.setAttribute('aria-hidden','true')
       Object.assign(surface.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',contain:'strict',visibility:'hidden',overflow:'hidden',pointerEvents:'none'})
-      for(const search of searches){
-        const {style,fit}=search,probe=document.createElement('strong')
+      for(const [index,search] of searches.entries()){
+        const {style,fit}=search,probe=probes[index]??document.createElement('strong')
+        if(!probes[index]){probes[index]=probe;surface.append(probe)}
         const lineHeight=parseFloat(style.lineHeight)/parseFloat(style.fontSize)
         Object.assign(probe.style,{position:'absolute',display:'block',boxSizing:'content-box',width:fit.width+'px',height:fit.height+'px',padding:'0',border:'0',margin:'0',overflow:'hidden',
           font:style.font,fontSize:'var(--title-fit-size)',lineHeight:Number.isFinite(lineHeight)?String(lineHeight):'normal',letterSpacing:style.letterSpacing,whiteSpace:style.whiteSpace,overflowWrap:style.overflowWrap,wordBreak:style.wordBreak,textTransform:style.textTransform,direction:style.direction})
-        probe.textContent=fit.text;surface.append(probe);search.probe=probe
+        probe.textContent=fit.text;search.probe=probe
       }
-      document.body.append(surface)
     }
     try{
     for(const search of searches)write(search.probe,search.size)
@@ -75,15 +78,16 @@ export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void 
       })
     }
     for(const search of searches){write(search.title,search.best);cache.set(search.title,search.fit)}
-    }finally{surface?.remove()}
+    }finally{for(const probe of probes)probe.textContent=''}
   }
   const observer=watch?null:collectionObserver(list)
-  const unwatch=(watch??observer!.watch)(measure)
+  const subscription=watch??observer!.watch
+  const unwatch=subscription(measure)
   const fonts=typeof document==='undefined'?undefined:document.fonts
-  const fontChange=()=>{cache=new WeakMap();measure()}
+  const fontChange=()=>{cache=new WeakMap();if(subscription.schedule)subscription.schedule();else measure()}
   fonts?.addEventListener('loadingdone',fontChange)
   return ()=>{
-    stopped=true;unwatch();observer?.stop();fonts?.removeEventListener('loadingdone',fontChange)
+    stopped=true;surface?.remove();unwatch();observer?.stop();fonts?.removeEventListener('loadingdone',fontChange)
     for(const title of list.querySelectorAll<HTMLElement>('.item-summary strong'))title.style.removeProperty(property)
   }
 }

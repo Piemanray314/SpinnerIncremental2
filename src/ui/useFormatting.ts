@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useMemo } from 'react'
 import { FormatContext } from './formatContext'
 import * as numbers from '../presentation/numbers'
 import * as currencies from '../presentation/currencies'
@@ -10,7 +10,7 @@ import type { FormatOptions, Numeric } from '../presentation/numbers'
 
 export function useFormatting() {
   const options = useContext(FormatContext)
-  return {
+  return useMemo(() => ({
     options,
     formatNumber: (v: Numeric, o: FormatOptions = {}) => numbers.formatNumber(v, { ...options, ...o }),
     formatMultiplier: (v: Numeric, o: FormatOptions = {}) => numbers.formatMultiplier(v, { ...options, ...o }),
@@ -20,5 +20,5 @@ export function useFormatting() {
     presentPurchaseCost: (q: PurchaseQuote) => presentPurchaseCost(q, options),
     slotText: (s: GameState, id: string, wheelId?: string, o: FormatOptions = {}) => calculations.slotText(s, id, wheelId, { ...options, ...o }),
     formatTraceValue: (t: Trace, o: FormatOptions = {}) => calculations.formatTraceValue(t, { ...options, ...o }),
-  }
+  }), [options])
 }

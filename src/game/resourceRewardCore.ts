@@ -14,11 +14,12 @@ export function resourceRewards(
   terms: typeof nonPieTerms,
   compress: typeof compressedScale,
   selected?: 'rotations'|'scraps',
+  prepared?: ReturnType<typeof calculateWithCombos>,
 ) {
   const currency=selected??'rotations'
   // Reuse the frozen pie/travel/critical/combo calculation with non-pie slot
   // operations omitted. This avoids calculating an enormous uncompressed payout.
-  const result = calculateWithCombos(
+  const result = prepared ?? calculateWithCombos(
     landings.map((l) => (l.currency === 'pies' ? l : { ...l, operation: 'none',...(selected!==undefined&&l.currency==='scraps'?{currency:'rotations' as const}:{}) })),
     inputs,
     comboRotations,

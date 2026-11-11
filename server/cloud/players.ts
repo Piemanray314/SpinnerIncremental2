@@ -18,8 +18,10 @@ export function playerStatements(env: CloudEnv, account: string, avatar?: string
     db.prepare('UPDATE player_profiles SET avatar_url = ?1 WHERE discord_id = ?2 AND (avatar_url IS NULL OR ?3 = 1)').bind(avatar ?? discordAvatar(account, null), account, avatar === undefined ? 0 : 1),
   ]
 }
-const SELECT_PROFILE = `SELECT c.*, p.player_id, p.name AS player_name, p.avatar_url, p.name_changed_at FROM cloud_profiles c LEFT JOIN player_profiles p ON p.discord_id = c.discord_id WHERE c.discord_id = ?1`
-const SELECT_METADATA = SELECT_PROFILE.replace('c.*', 'c.discord_id, c.display_name, c.progress_epoch, c.cloud_revision, c.saved_at, c.next_allowed_at, c.last_request_id, c.last_kind, c.last_hash, c.last_expected, (c.payload IS NOT NULL) AS has_payload')
+const PLAYER_COLUMNS='p.player_id, p.name AS player_name, p.avatar_url, p.name_changed_at'
+const PROFILE_JOIN=' FROM cloud_profiles c LEFT JOIN player_profiles p ON p.discord_id = c.discord_id WHERE c.discord_id = ?1'
+const SELECT_PROFILE='SELECT c.*, '+PLAYER_COLUMNS+PROFILE_JOIN
+const SELECT_METADATA='SELECT c.discord_id, c.display_name, c.progress_epoch, c.cloud_revision, c.saved_at, c.next_allowed_at, c.last_request_id, c.last_kind, c.last_hash, c.last_expected, (c.payload IS NOT NULL) AS has_payload, '+PLAYER_COLUMNS+PROFILE_JOIN
 export const readProfile = (env: CloudEnv, account: string): Promise<Profile> => readPlayer<Profile>(env, account, SELECT_PROFILE)
 export const readProfileMetadata = (env: CloudEnv, account: string): Promise<ProfileMetadata> => readPlayer<ProfileMetadata>(env, account, SELECT_METADATA)
 async function readPlayer<T extends Profile | ProfileMetadata>(env: CloudEnv, account: string, select: string): Promise<T> {

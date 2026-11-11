@@ -1,5 +1,5 @@
 import { UPGRADE, UPGRADE_IDS } from '../content/upgradeIds'
-import { UPGRADES } from '../content/upgrades'
+import { UPGRADES,UPGRADE_BY_ID } from '../content/upgrades'
 import { screenUnlocked, upgradeVisible, wheelCategoryUnlocked, equippedWheelsFilled } from './guide'
 import { slotType } from './entities'
 import { assertNever } from './errors'
@@ -58,33 +58,42 @@ export function guideFocus(state:GameState,target:GuideTarget):boolean {
  if(step===7)return ['screen:Build','Build:wheel','build:choose-support','build:add-support'].includes(target)
  if(step===9)return ['screen:Upgrades','shop:Slots','upgrade:'+UPGRADE.spinningForSlots].includes(target)
  if(step===10){
-  const combo=UPGRADES.find(u=>u.id===UPGRADE.comboGamer)!
+  const combo=UPGRADE_BY_ID.get(UPGRADE.comboGamer)!
   return upgradeVisible(state,combo)?['screen:Upgrades','shop:Wheels','upgrade:'+UPGRADE.comboGamer].includes(target):target==='screen:Play'
  }
  if(step===12)return target==='screen:Play'
  if(step>=13&&step<=16)return target==='screen:Muffin Monster'
- if(step===11)return !equippedWheelsFilled(state)&&['screen:Build','Build:slot'].includes(target)||!state.upgrades[UPGRADE.infiniteEnergyGlitch]&&['screen:Upgrades','shop:Wheels','upgrade:'+UPGRADE.infiniteEnergyGlitch].includes(target)
+ if(step===11){if(['screen:Build','Build:slot'].includes(target))return !equippedWheelsFilled(state);return ['screen:Upgrades','shop:Wheels','upgrade:'+UPGRADE.infiniteEnergyGlitch].includes(target)&&!state.upgrades[UPGRADE.infiniteEnergyGlitch]}
  return false
 }
 // Green belongs only to the current task; unseen optional content is red.
 export function guideHint(state:GameState,target:GuideTarget):boolean {
  if(state.guide.hideHighlights||!guideFocus(state,target))return false
- const upgrade=target.startsWith('upgrade:')?UPGRADES.find(u=>'upgrade:'+u.id===target):undefined
+ const upgrade=target.startsWith('upgrade:')?UPGRADE_BY_ID.get(target.slice(8) as import('./types').UpgradeId):undefined
  return !upgrade||state.guide.seenUpgrades?.[upgrade.id]!==state.guide.step
 }
 function newUpgrade(state:GameState,target:GuideTarget):boolean {
- const u=UPGRADES.find(u=>'upgrade:'+u.id===target)
+ const u=target.startsWith('upgrade:')?UPGRADE_BY_ID.get(target.slice(8) as import('./types').UpgradeId):undefined
  return !!u&&!guideFocus(state,target)&&screenUnlocked(state,'Upgrades')&&(u.category==='Slots'||u.category==='Slotcha'&&state.upgrades[UPGRADE.spinningForSlots]>0||u.category==='Wheels'&&wheelCategoryUnlocked(state))&&upgradeVisible(state,u)&&(!u.requires||state.upgrades[u.requires]>0)&&state.upgrades[u.id]===0&&state.guide.seenUpgrades?.[u.id]===undefined
 }
 function newDestination(state:GameState,target:GuideDestination):boolean {
  return target!=='screen:Play'&&!guideFocus(state,target)&&guideDestinationUnlocked(state,target)&&!(state.guide.seenTargets??[]).includes(target)
 }
-export function guideNewNotice(state:GameState,target:GuideTarget):boolean {
+export function guideNewNotice(state:GameState,target:GuideTarget):boolean {return readNotice(state,target,t=>newDestination(state,t),t=>newUpgrade(state,t))}
+function readNotice(state:GameState,target:GuideTarget,destination:(t:GuideDestination)=>boolean,upgrade:(t:GuideTarget)=>boolean):boolean {
  if(!state.showNotifications)return false
- if(!isGuideDestination(target))return newUpgrade(state,target)
- if(newDestination(state,target))return true
+ if(!isGuideDestination(target))return upgrade(target)
+ if(destination(target))return true
  const prefix=target==='screen:Upgrades'?'shop:':target==='screen:Inventory'?'Inventory:':target==='screen:Build'?'Build:':target==='screen:Glossary'?'glossary:':target.startsWith('glossary:')?target+':':null
- if(prefix&&GUIDE_DESTINATIONS.some(child=>child.startsWith(prefix)&&newDestination(state,child)))return true
+ if(prefix&&GUIDE_DESTINATIONS.some(child=>child.startsWith(prefix)&&destination(child)))return true
  const category=target==='shop:Slots'?'Slots':target==='shop:Wheels'?'Wheels':target==='shop:Slotcha'?'Slotcha':null
- return (target==='screen:Upgrades'||category!==null)&&UPGRADES.some(u=>(!category||u.category===category)&&newUpgrade(state,`upgrade:${u.id}`))
+ return (target==='screen:Upgrades'||category!==null)&&UPGRADES.some(u=>(!category||u.category===category)&&upgrade(`upgrade:${u.id}`))
+}
+
+// Lifetime is one immutable UI snapshot; no certification/cache survives mutations.
+export function guideNoticeProjection(state:GameState){
+ const destinations=new Map<GuideDestination,boolean>(),upgrades=new Map<GuideTarget,boolean>()
+ const destination=(target:GuideDestination)=>{if(!destinations.has(target))destinations.set(target,newDestination(state,target));return destinations.get(target)!}
+ const upgrade=(target:GuideTarget)=>{if(!upgrades.has(target))upgrades.set(target,newUpgrade(state,target));return upgrades.get(target)!}
+ return (target:GuideTarget)=>readNotice(state,target,destination,upgrade)
 }

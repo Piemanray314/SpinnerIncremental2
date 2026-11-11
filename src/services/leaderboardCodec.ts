@@ -38,3 +38,9 @@ export function decodeLeaderboard(raw:unknown):LeaderboardSnapshot {
     return [c,entries]
   })) as unknown as LeaderboardSnapshot['boards']}
 }
+
+// A server-created wire snapshot can retain its canonical stored amount tuples
+// after the same complete validation used by the public decoder.
+export function validateStoredLeaderboard(raw:unknown):asserts raw is StoredLeaderboardSnapshot{
+ check(record(raw)&&raw.version===2);decodeLeaderboard(raw)
+}

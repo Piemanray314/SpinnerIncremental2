@@ -69,7 +69,7 @@ describe('upgrade-ID catalog manifests', () => {
   })
   it('adds only new catalog IDs without a schema bump, preserves existing payments, and canonicalizes once', () => {
     const wire = earlierCatalog(), loaded = decodeSave(wire)
-    expect(wire.version).toBe(24); expect(loaded.version).toBe(wire.version)
+    expect(wire.version).toBe(freshState().version); expect(loaded.version).toBe(wire.version)
     expect(loaded.revision).toBe(wire.revision + 1)
     expect(loaded.upgrades[UPGRADE.tastyPies]).toBe(1)
     expect(loaded.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '5' })
@@ -126,7 +126,7 @@ describe('upgrade-ID catalog manifests', () => {
     expect(Object.keys(raw.upgrades as object)).toHaveLength(V21_UPGRADE_IDS.length)
     try {
       await f.writePair(raw); const loaded = await f.repository.load()
-      expect(loaded).toMatchObject({ kind: 'ready', state: { version:24, revision: Number(raw.revision) + 3 } })
+      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 5 } })
       expect(await f.read('pre-upgrade-manifest-v22')).toEqual({ current: raw, backup: raw })
       expect(await f.repository.load()).toEqual(loaded)
     } finally { f.close() }

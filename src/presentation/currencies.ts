@@ -1,6 +1,6 @@
 import { decimal } from '../game/numbers'
 import type { Currency } from '../game/types'
-import { presentNumber } from './numbers'
+import { presentDecimal } from './numbers'
 import type { FormatOptions, Numeric } from './numbers'
 
 interface CurrencyDisplay { readonly id: Currency; readonly singular: string; readonly plural: string; readonly order: number }
@@ -10,7 +10,15 @@ export const CURRENCY_DISPLAY: Readonly<Record<Currency, CurrencyDisplay>> = Obj
   scraps: Object.freeze({ id: 'scraps', singular: 'scrap', plural: 'scraps', order: 2 }),
   rotations: Object.freeze({ id: 'rotations', singular: 'rotation', plural: 'rotations', order: 1 }),
 })
-export const orderedCurrencies = () => Object.values(CURRENCY_DISPLAY).sort((a, b) => a.order - b.order).map(c => c.id)
+const orders=new WeakMap<object,readonly Currency[]>()
+export function currencyOrder(metadata:Readonly<Record<Currency,CurrencyDisplay>>):readonly Currency[]{
+ const cached=orders.get(metadata);if(cached)return cached
+ const values=Object.values(metadata),order=Object.freeze(values.sort((a,b)=>a.order-b.order).map(currency=>currency.id))
+ if(Object.isFrozen(metadata)&&values.every(Object.isFrozen))orders.set(metadata,order)
+ return order
+}
+const CURRENCY_ORDER=currencyOrder(CURRENCY_DISPLAY)
+export const orderedCurrencies = () => [...CURRENCY_ORDER]
 export interface CurrencyFormatOptions extends FormatOptions { readonly nameCase?: 'lower' | 'title' }
 export function currencyName(currency: Currency, value?: Numeric, nameCase: CurrencyFormatOptions['nameCase'] = 'lower'): string {
   const metadata = CURRENCY_DISPLAY[currency]
@@ -18,12 +26,11 @@ export function currencyName(currency: Currency, value?: Numeric, nameCase: Curr
   return nameCase === 'title' ? name[0].toUpperCase() + name.slice(1) : name
 }
 export function presentCurrency(value: Numeric, currency: Currency, options: CurrencyFormatOptions = {}) {
-  if (decimal(value).isNegative()) throw new RangeError('Currency presentation requires a nonnegative amount.')
-  const number = presentNumber(value, options)
-  const exactLabel = currencyName(currency, value, options.nameCase)
-  // Explicit whole-result views label their rounded quantity; prices/balances
-  // retain original-value pluralization and their near-one safety behavior.
-  const label = options.allowRoundedOne && options.display !== 'exact' ? currencyName(currency, decimal(value).toDecimalPlaces(options.decimalPlaces ?? 0).toString(), options.nameCase) : exactLabel
-  return { ...number, number: number.text, label, text: number.text + ' ' + label, exact: number.exact + ' ' + exactLabel }
+  const n=decimal(value)
+  if(n.isNegative())throw new RangeError('Currency presentation requires a nonnegative amount.')
+  const number=presentDecimal(n,options),metadata=CURRENCY_DISPLAY[currency]
+  const name=(singular:boolean)=>{const text=singular?metadata.singular:metadata.plural;return options.nameCase==='title'?text[0].toUpperCase()+text.slice(1):text}
+  const exactLabel=name(n.eq(1)),label=options.allowRoundedOne&&options.display!=='exact'?name(n.toDecimalPlaces(options.decimalPlaces??0).eq(1)):exactLabel
+  return {number:number.text,label,text:number.text+' '+label,rounded:number.rounded,get exact(){return number.exact+' '+exactLabel}}
 }
 export const formatCurrency = (value: Numeric, currency: Currency, options: CurrencyFormatOptions = {}) => presentCurrency(value, currency, options).text

@@ -147,6 +147,6 @@ export async function resetRequest(
   invalidateLeaderboards(db)
   return json({
     resetId: challenge.id,
-    account: account ? info(await profile(env, account), env) : null,
+    account: account ? info(await profile(env, account), env, deps.now()) : null,
   })
 }

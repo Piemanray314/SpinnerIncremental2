@@ -1,3 +1,4 @@
+import {wheelPaymentRevision} from '../game/wheelPayments'
 import { legacySlotBase } from './legacyItemBase'
 import { freshCombo } from '../game/combos'
 import { SLOT_COLORS } from '../content/slotColors'
@@ -65,16 +66,7 @@ export function readSourceItems(
         slots: list(w.s, 10000, (id) => (id === null ? null : text(id))),
         angle: number(w.a),
         lastUpgradeCost: decodeAmount(w.c),
-        priceRevision:
-          w.p === 1
-            ? 'wheel-1'
-            : w.p === 2
-              ? 'wheel-2'
-              : w.p === 3
-                ? 'wheel-3'
-                : w.p === 4
-                  ? 'wheel-4'
-                  : w.p===5?'wheel-5':'wheel-6',
+        priceRevision: wheelPaymentRevision(Number(w.p)),
         quality: legacy ? 1 : number(w.q),
         purity: legacy ? 1 : number(w.u),
       } as WheelInstance

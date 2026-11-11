@@ -23,14 +23,14 @@ export interface Catalog {
   readonly starter: StarterRecipe
   readonly grants: Readonly<Record<string, Readonly<{ wheelId: string; wheelDefinitionId: string; slotDefinitionId: string }>>>
 }
-export const CATALOG: Catalog = { slots: SLOT_DEFINITIONS, wheels: WHEEL_DEFINITIONS, upgrades: UPGRADES, starter: STARTER, grants: SUPPORT_GRANTS }
+export const CATALOG: Catalog = Object.freeze({ slots: SLOT_DEFINITIONS, wheels: WHEEL_DEFINITIONS, upgrades: UPGRADES, starter: STARTER, grants: SUPPORT_GRANTS })
 const unique = (ids: readonly string[], context: string) => check(new Set(ids).size === ids.length, 'CATALOG_DUPLICATE', context + ': duplicate IDs.')
 const reference = (condition: unknown, context: string) => check(condition, 'CATALOG_REFERENCE', context + ': missing or incompatible reference.')
 const validCurrency=(value:string)=>CURRENCIES.some(c=>c===value)
 const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
 
 // Run once before loading gameplay, and directly in tests. Never runs per frame/tick.
-export function validateCatalog(catalog: Catalog = CATALOG): void {
+export function validateCatalog(catalog: Catalog = CATALOG, exhaustive = true): void {
   const { slots, wheels, upgrades, starter, grants } = catalog
   validatePrice(SLOTCHA.firstPrice)
   check(SLOT_RATING_WORDS.length===20 && Object.keys(SLOT_COLORS).every(color=>SLOT_COLOR_WORDS[color as keyof typeof SLOT_COLORS]?.length===5),'SLOTCHA_NAMES','Incomplete slot naming tables.')
@@ -65,24 +65,30 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
     check(['Resource', 'Support', 'Modifier'].includes(wheel.type) && wheel.compatibleTypes.length > 0 && wheel.compatibleTypes.every(t => ['Resource', 'Support', 'Modifier'].includes(t)) && wheel.roles.length > 0 && wheel.roles.every(r => r === 'main' || r === 'support'), 'CATALOG_COMPATIBILITY', key + ': invalid types or roles.')
   }
   reference(upgrades.length === UPGRADE_IDS.length && UPGRADE_IDS.every(id => upgrades.some(u => u.id === id)), 'Upgrade registration')
-  reference(Object.keys(freshUpgrades()).length === upgrades.length && upgrades.every(u => Object.hasOwn(freshUpgrades(), u.id)), 'Upgrade defaults')
+  const defaults = freshUpgrades(), definitions = new Map(upgrades.map(u => [u.id, u]))
+  reference(Object.keys(defaults).length === upgrades.length && upgrades.every(u => Object.hasOwn(defaults, u.id)), 'Upgrade defaults')
   for (const upgrade of upgrades) {
     check(typeof upgrade.id === 'string' && /^\d{6}$/.test(upgrade.id) && ['Slots', 'Wheels','Slotcha','Muffins'].includes(upgrade.category) && upgrade.id.slice(1, 3) === (upgrade.category === 'Slots' ? '00' : upgrade.category==='Wheels'?'01':upgrade.category==='Slotcha'?'02':'03'), 'CATALOG_UPGRADE_ID', 'Upgrade ID must be a six-digit string with its registered category code.')
     check(['level-only', 'owner-policy-required'].includes(upgrade.refundReset) && (!upgrade.grant || upgrade.refundReset === 'owner-policy-required'), 'CATALOG_REFUND', upgrade.id + ': missing safe refund-reset classification.')
     if(upgrade.visibility){const v=upgrade.visibility;check(Object.keys(v).every(k=>k==='minFeeds'||k==='minGuideStep'||k==='lifetimePiesAbove')&&(v.minFeeds===undefined||Number.isSafeInteger(v.minFeeds)&&v.minFeeds>=0)&&(v.minGuideStep===undefined||Number.isInteger(v.minGuideStep)&&v.minGuideStep>=0&&v.minGuideStep<=LAST_GUIDE_STEP)&&(v.lifetimePiesAbove===undefined||isAmount(v.lifetimePiesAbove)),'CATALOG_VISIBILITY','Unsupported upgrade visibility condition.')}
     assertUpgradeHandler(upgrade.id)
     check(Number.isSafeInteger(upgrade.maxLevel) && upgrade.maxLevel > 0, 'CATALOG_LEVEL', upgrade.id + ': invalid level limit.')
-    if (upgrade.requires) reference(upgrades.some(u => u.id === upgrade.requires), upgrade.id + ' prerequisite')
+    if (upgrade.requires) reference(definitions.has(upgrade.requires), upgrade.id + ' prerequisite')
     if (upgrade.grant) reference(Object.hasOwn(grants, upgrade.grant) && upgrade.maxLevel === 1, upgrade.id + ' one-time grant')
     // Validate every list entry, including holes, and every currently finite formula level.
-    upgradeCost(upgrade,0)
-    if(upgrade.maxLevel<=10000){for(let level=0;level<upgrade.maxLevel;level++)upgradeCost(upgrade,level)}else{check(upgrade.cost.kind==='formula','PRICE_COVERAGE','Unbounded upgrades require a supported formula.');for(const level of [0,1,10])upgradeCost(upgrade,level)}
+    if (exhaustive && upgrade.maxLevel <= 10000) {
+      for (let level = 0; level < upgrade.maxLevel; level++) upgradeCost(upgrade, level)
+    } else {
+      if (upgrade.maxLevel > 10000) check(upgrade.cost.kind === 'formula', 'PRICE_COVERAGE', 'Unbounded upgrades require a supported formula.')
+      const levels = upgrade.cost.kind === 'list' ? Array.from({length: upgrade.maxLevel}, (_,i)=>i) : upgrade.maxLevel <= 10000 ? [0, Math.min(1,upgrade.maxLevel-1), upgrade.maxLevel-1] : [0,1,10]
+      for (const level of new Set(levels)) upgradeCost(upgrade,level)
+    }
     const visited = new Set<string>()
     let current: UpgradeDefinition | undefined = upgrade
     while (current) {
       check(!visited.has(current.id), 'CATALOG_CYCLE', upgrade.id + ': cyclic prerequisite.')
       visited.add(current.id)
-      current = upgrades.find(u => u.id === current!.requires)
+      current = current.requires ? definitions.get(current.requires) : undefined
     }
   }
   const placed: string[] = []
@@ -123,3 +129,5 @@ export function validateCatalog(catalog: Catalog = CATALOG): void {
     reference(wheels[grant.wheelDefinitionId].roles.includes('support'), 'Support grant role')
   }
 }
+
+export const validateRuntimeCatalog = () => validateCatalog(CATALOG, false)

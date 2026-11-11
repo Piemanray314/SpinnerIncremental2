@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import type {BuyMode} from '../game/types'
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
 import type { SetStateAction } from 'react'
 import type { CollectionFilters } from './itemFilters'
 import type { buildFocus } from './itemSelection'
 export type BuildMemory = ReturnType<typeof buildFocus> & { request: number; lastSlotSource: 'list-slot' | 'wheel-position'; lastSelected: 'list-slot' | 'wheel-position' | 'list-wheel' }
 export interface InventoryMemory { kind: 'slot' | 'wheel'; slotId: string | null; wheelId: string | null; slotRequest: number; wheelRequest: number }
 type CollectionKey = 'Inventory:slot' | 'Inventory:wheel' | 'Build:slot' | 'Build:wheel'
-export type UiMemory = Record<CollectionKey, CollectionFilters> & { inventory: InventoryMemory; build: BuildMemory; itemValues:'base'|'effective' }
+export type UiMemory = Record<CollectionKey, CollectionFilters> & { inventory: InventoryMemory; build: BuildMemory; itemValues:'base'|'effective'; shopCategory:'Slots'|'Wheels'|'Slotcha'; shopBuyMode:BuyMode; muffinTab:'Feed'|'Milestones'|'Flavors'|'Factory'; muffinBuyMode:BuyMode; automationTab:'Autobuyer'|'Auto-equip'; glossaryTab:string }
 export interface UiSession {
   read<K extends keyof UiMemory>(key:K):UiMemory[K]|undefined
   write<K extends keyof UiMemory>(key:K,value:UiMemory[K]):void
@@ -22,11 +23,11 @@ export function useUiState<K extends keyof UiMemory>(key: K, initialize: (rememb
   const [value, setValue] = useState(() => initialize(memory?.read(key)))
   const latest = useRef(value)
   useEffect(() => { memory?.write(key,latest.current) }, [key,memory])
-  const update = (next: SetStateAction<UiMemory[K]>) => {
+  const update = useCallback((next: SetStateAction<UiMemory[K]>) => {
     const resolved = typeof next === 'function' ? (next as (previous: UiMemory[K]) => UiMemory[K])(latest.current) : next
     latest.current = resolved
     memory?.write(key,resolved)
     setValue(resolved)
-  }
+  }, [key,memory])
   return [value, update] as const
 }

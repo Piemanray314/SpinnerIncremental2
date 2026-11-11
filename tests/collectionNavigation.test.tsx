@@ -37,7 +37,7 @@ describe('remembered collection state',()=>{
   const before=slot();expect(before).toContain('Sort: Value');expect(before).toContain('Descending');expect(before).not.toContain('data-testid="slot-row-s2"')
   const wheels=show(createElement(WheelList,{state:s,selectedId:'add',onSelect:()=>{}}));expect(wheels).toContain('data-testid="wheel-row-add"');expect(wheels).not.toContain('data-testid="wheel-row-main"')
   expect(slot()).toBe(before)
-  const build=show(createElement(SlotList,{state:s,selectedId:'s5',onSelect:()=>{},notificationContext:'Build',availableOnly:true}));expect(build).toContain('No matching slots.');expect(build).toContain('Sort: Name')
+  const build=show(createElement(SlotList,{state:s,selectedId:'s5',onSelect:()=>{},notificationContext:'Build',availableOnly:true}));expect(build).toContain('data-testid="slot-row-s6"');expect(build).not.toContain('data-testid="slot-row-s5"');expect(build).toContain('Sort: Name')
  })
  it('resets filters only for a fresh explicit navigation that hides the requested item',()=>{
   const s=fixture(),filters={...defaultFilters(),color:'brown' as const,revealRequest:1}

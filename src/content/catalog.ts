@@ -1,3 +1,4 @@
+import {immutable} from './immutable'
 import type { SlotDefinition, WheelDefinition } from '../game/types'
 import { TUNING } from './tuning'
 
@@ -31,3 +32,5 @@ export const SUPPORT_GRANTS = {
   addition: { wheelId: 'add', wheelDefinitionId: 'add-frame', slotDefinitionId: 'add2' },
   multiplication: { wheelId: 'multiply', wheelDefinitionId: 'multiply-frame', slotDefinitionId: 'times2' },
 } as const
+
+immutable(SLOT_DEFINITIONS);immutable(WHEEL_DEFINITIONS);immutable(STARTER);immutable(SUPPORT_GRANTS)
