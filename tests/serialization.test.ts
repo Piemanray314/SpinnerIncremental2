@@ -5,7 +5,7 @@ import { createSlot } from '../src/game/entities'
 import { decodeSave, encodeSave } from '../src/persistence/codec'
 import { validateSave } from '../src/persistence/schema'
 import { expression } from '../src/presentation/calculations'
-import { compactTrace } from '../src/game/explanation'
+import {compactTrace} from './fixtures/traces'
 import type { GlobalUpgrades, Trace } from '../src/game/types'
 
 
@@ -37,7 +37,7 @@ describe('explicit typed save contracts', () => {
     expect(() => decodeSave(amount)).toThrow(/mantissa/)
     const meaning = acceptSpin(freshState(), 0, payingRandom()); meaning.pending!.pies.term = 'literal'
     expect(() => encodeSave(meaning)).toThrow(/reward/)
-    const arity = acceptSpin(freshState(), 0, payingRandom()); arity.pending!.pies.children.pop()
+    const arity = acceptSpin(freshState(), 0, payingRandom()); (arity.pending!.pies.children as unknown as Trace[]).pop()
     expect(() => encodeSave(arity)).toThrow()
     const sparse = structuredClone(wire); sparse.pending!.l[0].w = Array(5) as [string, string, string, string, number]
     expect(() => decodeSave(sparse)).toThrow()
@@ -59,7 +59,7 @@ describe('explicit typed save contracts', () => {
     expect(expression(loaded.pending!.pies)).toBe(expression(spin.pies))
     expect(loaded.pending!.landings.map(l => [l.wheelId, l.currency, l.effect])).toEqual(spin.landings.map(l => [l.wheelId, l.currency, l.effect]))
     expect(settleSpin(state, 3000).pies).toBe('26.47008')
-    const corrupt = structuredClone(state); corrupt.pending!.pies.children[0].currency = 'rotations'
+    const corrupt = structuredClone(state); corrupt.pending!.pies.children[0]!.currency = 'rotations'
     expect(() => validateSave(corrupt)).toThrow(/reward/)
   })
 })

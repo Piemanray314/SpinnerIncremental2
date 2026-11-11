@@ -24,8 +24,9 @@ export function comboOutcome(wheelId:string,previous:WheelCombo,landedColor:Slot
  const count=color!==null&&color===previous.color?previous.count+1:0
  if(!Number.isSafeInteger(count))throw new CalculationError('COMBO_RANGE','Combo counter exceeds the supported range.')
  const effective=Math.min(count,RULES.initialCap+inputs.congo)
+ if(effective===0)return {previous:{...previous},color,count,calculation:leaf('1','No Color Combo',wheelId,'pies','factor','global','combo.scale')}
  const coefficient=amount(decimal(RULES.initialGrowth).plus(decimal(inputs.strongo).times(RULES.coefficientPerLevel))),exponent=amount(decimal(RULES.initialExponent).plus(decimal(inputs.scaling).times(RULES.exponentPerLevel)))
- const calculation=effective===0?leaf('1','No Color Combo',wheelId,'pies','factor','global','combo.scale'):operation('add',[
+ const calculation=operation('add',[
   leaf(RULES.firstFactor,'First Combo',wheelId,'pies','factor','global','combo.first'),
   operation('multiply',[
    leaf(coefficient,'Growth per Match After First',wheelId,'pies','factor','global','combo.coefficient'),

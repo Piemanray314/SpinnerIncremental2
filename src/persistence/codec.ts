@@ -1,3 +1,5 @@
+import {emptyInactiveWheels} from '../game/wheelContents'
+import {wheelPaymentCode} from '../game/wheelPayments'
 import {legacyFeedEarnings} from '../game/feedEarnings'
 import {UPGRADE} from '../content/upgradeIds'
 import {advanceGuide} from '../game/guide'
@@ -5,7 +7,7 @@ import {encodePrestige,readPrestige} from './prestigeCodec'
 import {freshPrestige} from '../game/muffins'
 import { currentUpgradeCatalog, readUpgradeCatalog, reconcileUpgradeCatalog } from './upgradeCatalog'
 import { readSourceItems } from './sourceItems'
-import { maxPlayFormat, sourceFormat } from './sourceFormats'
+import { maxPlayFormat, maxOfferFormat, sourceFormat } from './sourceFormats'
 import { extendGuide } from './guideTransition'
 import { GUI_SCALE } from '../content/guiScale'
 import { protectLegacyItems } from './itemProtection'
@@ -38,7 +40,7 @@ import { CURRENCIES } from '../game/types'
 import { boundInput } from './bounds'
 import {
   record,
-  validateSave,
+  saveValidation,
   validateUpgrades,
   validateBeforeCapacityUpdate,
   validateBeforeFrameUpdate,
@@ -152,12 +154,14 @@ function readNotifications(raw: unknown): Notifications {
 }
 export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY): StoredState {
   boundInput(input)
-  const s = validateSave(input, policy.current)
+  const s = saveValidation().state(input, policy.current)
   return {
-    version: 24,
+    version: 26,
     muffins:encodeAmount(s.muffins),lifetimeMuffins:encodeAmount(s.lifetimeMuffins),prestige:encodePrestige(s.prestige),
+    dragAndDrop:s.dragAndDrop,
     guiScale: s.guiScale,
     wheelScrapUnlocked: s.wheelScrapUnlocked,
+    confirmScrapping:s.confirmScrapping,slotRescueReadyAt:s.slotRescueReadyAt,
     ...(s.spinResultsMode === undefined ? {} : { spinResultsMode: s.spinResultsMode }),
     guide: encodeGuide(s.guide),
     playtime: { ...s.playtime },
@@ -194,16 +198,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
       s: [...w.slots],
       a: w.angle,
       c: encodeAmount(w.lastUpgradeCost),
-      p:
-        w.priceRevision === 'wheel-1'
-          ? 1
-          : w.priceRevision === 'wheel-2'
-            ? 2
-            : w.priceRevision === 'wheel-3'
-              ? 3
-              : w.priceRevision === 'wheel-4'
-                ? 4
-                : w.priceRevision === 'wheel-5' ? 5 : 6,
+      p: wheelPaymentCode(w.priceRevision),
       h: [w.combo.color, w.combo.count],
       q: w.quality,
       u: w.purity,
@@ -256,7 +251,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       record(raw.slotcha) &&
       record(raw.slotcha.offer) &&
       typeof raw.slotcha.offer.v === 'number' &&
-      raw.slotcha.offer.v > (Number(raw.version)<=18?4:Number(raw.version)===19?5:Number(raw.version)<=22?6:Number(raw.version)===23?7:8)
+      raw.slotcha.offer.v > maxOfferFormat(Number(raw.version))
     )
       throw new SaveProblem(
         'SAVE_NEWER',
@@ -275,23 +270,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
           'This calculation needs a newer version of the game. Original records were preserved.',
         )
     }
-    if (
-      (typeof raw.version === 'number' && raw.version > 24) ||
-      ((raw.version === 8 ||
-        raw.version === 9 ||
-        raw.version === 10 ||
-        raw.version === 11 ||
-        raw.version === 12 ||
-        raw.version === 13 ||
-        raw.version === 14 ||
-        raw.version === 15 ||
-        raw.version === 16 ||
-        raw.version === 17 ||
-        raw.version === 18 ||
-        (raw.version === 19 || raw.version === 20 || raw.version === 21 || raw.version === 22 || raw.version === 23 || raw.version === 24)) &&
-        typeof raw.encoding === 'number' &&
-        raw.encoding > 1)
-    )
+    if (typeof raw.version === 'number' && raw.version > 26)
       throw new SaveProblem(
         'SAVE_NEWER',
         'This save needs a newer version of the game. It has been left untouched.',
@@ -348,7 +327,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const normalizedUpgrades = catalog.upgrades
     validateUpgrades(normalizedUpgrades)
     // Old schema migrations already advance once; same-schema catalog additions do too.
-    const catalogStep = Number(r.version) === 24 && catalog.expanded ? 1 : 0
+    const catalogStep = Number(r.version) === 26 && catalog.expanded ? 1 : 0
     const loadout = object(r.loadout)
     requireCheck(
       Number.isSafeInteger(r.revision) &&
@@ -357,8 +336,12 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       'MIGRATION_COUNTER',
       'The save revision cannot advance safely.',
     )
+    const validation = saveValidation(Number(r.version)<26)
+    const playtime = oldState ? null : object(r.playtime)
     const state: GameState = {
-      version: 24,
+      version: 26,
+      dragAndDrop:Number(r.version)<26?true:boolean(r.dragAndDrop),
+      confirmScrapping:Number(r.version)<25?true:boolean(r.confirmScrapping),slotRescueReadyAt:Number(r.version)<25?0:number(r.slotRescueReadyAt),
       muffins:Number(r.version)<23?'0':decodeAmount(r.muffins),lifetimeMuffins:Number(r.version)<23?'0':decodeAmount(r.lifetimeMuffins),prestige:Number(r.version)<23?freshPrestige():readPrestige(r.prestige,Number(r.version)<24),
       guiScale: Number(r.version) < 18 ? GUI_SCALE.default : number(r.guiScale),
       wheelScrapUnlocked: Number(r.version) < 17 ? false : boolean(r.wheelScrapUnlocked),
@@ -369,9 +352,9 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       playtime: oldState
         ? freshPlaytime(0)
         : {
-            startedAt: number(object(r.playtime).startedAt),
-            activeMs: number(object(r.playtime).activeMs),
-            totalMs: number(object(r.playtime).totalMs),
+            startedAt: number(playtime!.startedAt),
+            activeMs: number(playtime!.activeMs),
+            totalMs: number(playtime!.totalMs),
           },
       slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, Number(r.version) >= 16,Number(r.version)>=23,Number(r.version)>=24),
       tuning: text(r.tuning),
@@ -395,7 +378,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       nextSlot: number(r.nextSlot),
       accepted: number(r.accepted),
       settled: number(r.settled),
-      pending: readSpin(r.pending),
+      pending: readSpin(r.pending, validation.spin),
       last: null,
       hideMaxed: legacy ? true : boolean(r.hideMaxed),
       reducedMotion: boolean(r.reducedMotion),
@@ -418,7 +401,8 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
         : validateBeforeFrameUpdate(current, current.rulesRevision)
       current = expandLegacyFrames(current)
     }
-    const validated = migrateRules(current, policy)
+    const sourceValidated = migrateRules(current, policy, validation.state)
+    const validated=Number(r.version)<26?saveValidation().state(emptyInactiveWheels(sourceValidated),sourceValidated.rulesRevision):sourceValidated
     const extended=Number(r.version)<19?extendGuide(validated):validated
     if(Number(r.version)<23&&extended.guide.step===12){
       const updated={...extended,guide:{...extended.guide}}

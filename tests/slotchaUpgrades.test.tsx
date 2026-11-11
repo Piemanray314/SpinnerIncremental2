@@ -82,7 +82,7 @@ describe('Slotcha upgrades and Scrap income',()=>{
   const s=ready();const old={...generateSlotcha(4,1000,()=>.3),version:5 as const,attempt:0,paidScraps:'0',paidRotations:'1304'}
   s.slotcha={...s.slotcha,freeUsed:1,paidAttempts:3,accepted:4,settled:3,lastSlotId:'s5',offer:old};const wire=encodeSave(s)
   Object.assign(wire,{version:19});for(const id of UPGRADE_IDS)if(!V15_UPGRADE_IDS.some(v=>v===id)){delete (wire.upgrades as Record<string,unknown>)[id];delete (wire.upgradeSpending as Record<string,unknown>)[id]}
-  const loaded=decodeSave(wire);expect(loaded.version).toBe(24);expect(loaded.revision).toBe(s.revision+5);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
+  const loaded=decodeSave(wire);expect(loaded.version).toBe(freshState().version);expect(loaded.revision).toBe(s.revision+7);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
   const rerolled=rerollSlotcha(loaded,20000,()=>.3);expect(rerolled.slotcha.pending).toMatchObject({version:5,paidRotations:'1304'})
   expect(decodeSave(encodeSave(rerolled)).slotcha.pending).toEqual(rerolled.slotcha.pending)
  })
@@ -95,11 +95,11 @@ it('archives both source19 checkpoints atomically, refuses newer backups, and re
  const read=(key:string)=>new Promise<unknown>(resolve=>{const r=db.transaction('saves').objectStore('saves').get(key);r.onsuccess=()=>resolve(r.result)})
  const raw={...sourceRecords(encodeSave(ready())),version:19}
  try{
-  await write('current',raw);await write('backup',{...raw,version:25});expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'});expect(await read('current')).toEqual(raw)
+  await write('current',raw);await write('backup',{...raw,version:freshState().version+1});expect(await repo.load()).toMatchObject({kind:'blocked',checkId:'SAVE_NEWER'});expect(await read('current')).toEqual(raw)
   await write('backup',raw);const put=IDBObjectStore.prototype.put,spy=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('fixture disk failure');return put.call(this,value,key)})
   try{await expect(repo.load()).rejects.toThrow('fixture disk failure')}finally{spy.mockRestore()}
   expect(await read('current')).toEqual(raw);expect(await read('backup')).toEqual(raw);expect(await read('pre-slotcha-upgrades-v20')).toBeUndefined()
-  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:24,revision:raw.revision+5}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
+  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:freshState().version,revision:raw.revision+7}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
  }finally{db.close();repo.close()}
 })
 
@@ -120,6 +120,6 @@ it('preserves an accepted Play14 through schema19 migration and settles its orig
  const s=ready(),accepted=acceptSpin(s,1000,()=>.3),spin=accepted.pending!
  spin.calculationVersion=14;delete spin.feeds;delete spin.muffins;delete spin.scraps;Object.assign(spin,interpretation(14).rewards(spin.landings,spin.comboUpgrades,spin.upgrades,spin.comboRotations))
  const expected=structuredClone(spin),raw={...sourceRecords(encodeSave(accepted)),version:19},loaded=decodeSave(raw)
- expect(loaded.pending).toEqual(expected);expect(loaded.version).toBe(24)
+ expect(loaded.pending).toEqual(expected);expect(loaded.version).toBe(freshState().version)
  const done=settleSpin(loaded,4000);expect(done.pies).toBe(amount(decimal(s.pies).plus(expected.pies.value)));expect(done.scraps).toBe(s.scraps);expect(settleSpin(done,999999)).toBe(done)
 })

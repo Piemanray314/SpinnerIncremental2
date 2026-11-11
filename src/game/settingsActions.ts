@@ -14,7 +14,7 @@ import type { Action, GameState } from './types'
 // durable revision/commit boundary for every action.
 const SETTINGS_ACTIONS = [
   'feed-animation','finish-feed-animation','automation',
-  'spin-results',
+  'spin-results','confirm-scrapping','drag-and-drop',
   'hide-quest-highlights',
   'seen-quest',
   'seen-upgrade',
@@ -39,178 +39,91 @@ type SettingsAction = Extract<
 >
 export const isSettingsAction = (action: Action): action is SettingsAction =>
   (SETTINGS_ACTIONS as readonly string[]).includes(action.type)
+const change = (state: GameState, patch: Partial<GameState>): GameState =>
+  Object.entries(patch).every(([key, value]) => Object.is(state[key as keyof GameState], value))
+    ? state : { ...state, ...patch, revision: nextRevision(state.revision) }
+const addTargets = (state: GameState, targets: readonly (typeof GUIDE_DESTINATIONS)[number][]) => {
+  const seen = new Set(state.guide.seenTargets ?? [])
+  const added = targets.filter(target => !seen.has(target))
+  return added.length ? { ...state.guide, seenTargets: [...seen, ...added] } : state.guide
+}
 export function settingsAction(state: GameState, action: SettingsAction): GameState {
-  if(action.type==='feed-animation'){
-    if(state.prestige.feeds<1)throw new RuleRejection('Complete your first feed first.')
-    return {...state,revision:nextRevision(state.revision),prestige:{...state.prestige,hideAnimation:!action.enabled}}
-  }
-  if(action.type==='finish-feed-animation')return !state.prestige.animation||state.prestige.animation.id!==action.id?state:{...state,revision:nextRevision(state.revision),prestige:{...state.prestige,animation:null}}
-  if(action.type==='automation'){
-    if(state.prestige.feeds<10)throw new RuleRejection('Unlock automation first.')
-    const next=structuredClone(state),a=next.prestige.automation
-    if(action.key==='feedAt'){
-      if(typeof action.value!=='string'||!isAmount(action.value)||decimal(action.value).lt(1))throw new RuleRejection('Enter at least 1 muffin.')
-      a.feedAt=action.value
-    }else{
-      if(typeof action.value!=='boolean')throw new RuleRejection('Choose enabled or disabled.')
-      if(action.key==='levels'||action.key==='prestige'){
-        if(!Number.isInteger(action.index)||action.index!<0||action.index!>6)throw new RuleRejection('Choose an active wheel position.')
-        a[action.key][action.index!]=action.value
-      }else a[action.key]=action.value
+  switch (action.type) {
+    case 'drag-and-drop':
+      if(typeof action.enabled!=='boolean')throw new RuleRejection('Choose enabled or disabled.')
+      return change(state,{dragAndDrop:action.enabled})
+    case 'confirm-scrapping':if(!state.upgrades[UPGRADE.spinningForSlots]&&!state.wheelScrapUnlocked&&state.wheels.length<4)throw new RuleRejection('Unlock scrapping first.');return change(state,{confirmScrapping:action.enabled})
+    case 'feed-animation':
+      if (state.prestige.feeds < 1) throw new RuleRejection('Complete your first feed first.')
+      return state.prestige.hideAnimation === !action.enabled ? state : change(state, { prestige: { ...state.prestige, hideAnimation: !action.enabled } })
+    case 'finish-feed-animation':
+      return state.prestige.animation?.id !== action.id ? state : change(state, { prestige: { ...state.prestige, animation: null } })
+    case 'automation': {
+      if (state.prestige.feeds < 10) throw new RuleRejection('Unlock automation first.')
+      const previous = state.prestige.automation
+      if (action.key === 'feedAt') {
+        if (typeof action.value !== 'string' || !isAmount(action.value) || decimal(action.value).lt(1)) throw new RuleRejection('Enter at least 1 muffin.')
+      } else if (typeof action.value !== 'boolean') throw new RuleRejection('Choose enabled or disabled.')
+      const automation = { ...previous }
+      if (action.key === 'levels' || action.key === 'prestige') {
+        if (!Number.isInteger(action.index) || action.index! < 0 || action.index! >= previous[action.key].length) throw new RuleRejection('Choose an active wheel position.')
+        if (previous[action.key][action.index!] === action.value) return state
+        automation[action.key] = [...previous[action.key]]
+        automation[action.key][action.index!] = action.value as boolean
+      } else if (action.key === 'feedAt') {
+        if (previous.feedAt === action.value) return state
+        automation.feedAt = action.value as string
+      } else {
+        if (previous[action.key] === action.value) return state
+        automation[action.key] = action.value as boolean
+      }
+      return change(state, { prestige: { ...state.prestige, automation } })
     }
-    next.revision=nextRevision(state.revision);return next
-  }
-  if (action.type === 'spin-results') {
-    if (!SPIN_RESULT_MODES.includes(action.mode))
-      throw new RuleRejection('Choose a supported spin results mode.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      spinResultsMode: action.mode,
-      showWheelResults: action.mode !== 'never',
+    case 'spin-results':
+      if (!SPIN_RESULT_MODES.includes(action.mode)) throw new RuleRejection('Choose a supported spin results mode.')
+      return change(state, { spinResultsMode: action.mode, showWheelResults: action.mode !== 'never' })
+    case 'hide-quest-highlights':
+      return (state.guide.hideHighlights ?? false) === action.enabled ? state : change(state, { guide: { ...state.guide, hideHighlights: action.enabled } })
+    case 'seen-quest':
+      if (!Number.isInteger(action.step) || action.step < 0 || action.step > state.guide.step) throw new RuleRejection('Unknown quest notice.')
+      return (state.guide.seenQuestStep ?? -1) >= action.step ? state : change(state, { guide: { ...state.guide, seenQuestStep: action.step } })
+    case 'seen-upgrade': {
+      const definition = UPGRADES.find(u => u.id === action.upgradeId)
+      if (!definition || !upgradeVisible(state, definition) || definition.requires && !state.upgrades[definition.requires]) throw new RuleRejection('This upgrade is not visible yet.')
+      return state.guide.seenUpgrades?.[action.upgradeId] === state.guide.step ? state : change(state, { guide: { ...state.guide, seenUpgrades: { ...state.guide.seenUpgrades, [action.upgradeId]: state.guide.step } } })
     }
-  }
-  if (action.type === 'hide-quest-highlights')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: { ...state.guide, hideHighlights: action.enabled },
+    case 'seen-guide': {
+      if (!Array.isArray(action.targets) || action.targets.length > GUIDE_DESTINATIONS.length || !action.targets.every(t => isGuideDestination(t) && guideDestinationUnlocked(state, t))) throw new RuleRejection('Unknown or locked guide destination.')
+      const parents = action.targets.filter(t => t.startsWith('glossary:'))
+      const targets = new Set([...action.targets, ...GUIDE_DESTINATIONS.filter(t => parents.some(parent => t.startsWith(parent + ':')) && guideDestinationUnlocked(state, t))])
+      return change(state, { guide: addTargets(state, [...targets]) })
     }
-  if (action.type === 'seen-quest') {
-    if (!Number.isInteger(action.step) || action.step < 0 || action.step > state.guide.step)
-      throw new RuleRejection('Unknown quest notice.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: {
-        ...state.guide,
-        seenQuestStep: Math.max(state.guide.seenQuestStep ?? -1, action.step),
-      },
+    case 'dismiss-welcome':
+      return state.guide.welcomeDismissed ? state : change(state, { guide: { ...state.guide, welcomeDismissed: true } })
+    case 'clear-notifications': {
+      if (action.context !== 'Inventory' && action.context !== 'Build') throw new RuleRejection('Unknown notification context.')
+      const guide = addTargets(state, GUIDE_DESTINATIONS.filter(t => (t === 'screen:' + action.context || t.startsWith(action.context + ':')) && guideDestinationUnlocked(state, t)))
+      const groups = notificationGroupsFor(action.context).filter(group => state.notifications[group].length > 0)
+      return change(state, { guide, notifications: groups.length ? { ...state.notifications, ...Object.fromEntries(groups.map(group => [group, []])) } : state.notifications })
     }
+    case 'hide-maxed': return change(state, { hideMaxed: action.enabled })
+    case 'number-format':
+      if (!isNumberFormat(action.mode)) throw new RuleRejection('Choose a supported number display.')
+      return change(state, { numberFormat: action.mode })
+    case 'notifications': return change(state, { showNotifications: action.enabled })
+    case 'automatic':
+      if (!state.upgrades[UPGRADE.infiniteEnergyGlitch]) throw new RuleRejection('Unlock Infinite Energy Glitch first.')
+      return change(state, { automatic: action.enabled })
+    case 'seen-slotcha':
+      return change(state, { guide: addTargets(state, ['screen:Slotcha']), notifications: state.notifications.slotcha ? { ...state.notifications, slotcha: false } : state.notifications })
+    case 'seen-item':
+      if (!NOTIFICATION_GROUPS.includes(action.group)) throw new RuleRejection('Unknown notification group.')
+      return !state.notifications[action.group].includes(action.id) ? state : change(state, { notifications: { ...state.notifications, [action.group]: state.notifications[action.group].filter(id => id !== action.id) } })
+    case 'gui-scale':
+      if (!validGuiScale(action.percent)) throw new RuleRejection('Choose a GUI scale from 50% to 125% in 5% steps.')
+      return change(state, { guiScale: action.percent })
+    case 'reduced-motion': return change(state, { reducedMotion: action.enabled })
+    case 'wheel-results': return change(state, { showWheelResults: action.enabled, spinResultsMode: action.enabled ? 'brief' : 'never' })
+    default: return assertNever(action, 'Settings action')
   }
-  if (action.type === 'seen-upgrade') {
-    const definition = UPGRADES.find((u) => u.id === action.upgradeId)
-    if (
-      !definition ||
-      !upgradeVisible(state, definition) ||
-      (definition.requires && !state.upgrades[definition.requires])
-    )
-      throw new RuleRejection('This upgrade is not visible yet.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: {
-        ...state.guide,
-        seenUpgrades: { ...state.guide.seenUpgrades, [action.upgradeId]: state.guide.step },
-      },
-    }
-  }
-  if (action.type === 'seen-guide') {
-    if (
-      !Array.isArray(action.targets) ||
-      action.targets.length > GUIDE_DESTINATIONS.length ||
-      !action.targets.every((t) => isGuideDestination(t) && guideDestinationUnlocked(state, t))
-    )
-      throw new RuleRejection('Unknown or locked guide destination.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: {
-        ...state.guide,
-        seenTargets: [
-          ...new Set([
-            ...(state.guide.seenTargets ?? []),
-            ...action.targets,
-            ...GUIDE_DESTINATIONS.filter(
-              (t) =>
-                action.targets.some(
-                  (parent) => parent.startsWith('glossary:') && t.startsWith(parent + ':'),
-                ) && guideDestinationUnlocked(state, t),
-            ),
-          ]),
-        ],
-      },
-    }
-  }
-  if (action.type === 'dismiss-welcome')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: { ...state.guide, welcomeDismissed: true },
-    }
-  if (action.type === 'clear-notifications') {
-    if (action.context !== 'Inventory' && action.context !== 'Build')
-      throw new RuleRejection('Unknown notification context.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: {
-        ...state.guide,
-        seenTargets: [
-          ...new Set([
-            ...(state.guide.seenTargets ?? []),
-            ...GUIDE_DESTINATIONS.filter(
-              (t) =>
-                (t === `screen:${action.context}` || t.startsWith(action.context + ':')) &&
-                guideDestinationUnlocked(state, t),
-            ),
-          ]),
-        ],
-      },
-      notifications: {
-        ...state.notifications,
-        ...Object.fromEntries(notificationGroupsFor(action.context).map((group) => [group, []])),
-      },
-    }
-  }
-  if (action.type === 'hide-maxed')
-    return { ...state, revision: nextRevision(state.revision), hideMaxed: action.enabled }
-  if (action.type === 'number-format') {
-    if (!isNumberFormat(action.mode)) throw new RuleRejection('Choose a supported number display.')
-    return { ...state, revision: nextRevision(state.revision), numberFormat: action.mode }
-  }
-  if (action.type === 'notifications')
-    return { ...state, revision: nextRevision(state.revision), showNotifications: action.enabled }
-  if (action.type === 'automatic') {
-    if (!state.upgrades[UPGRADE.infiniteEnergyGlitch])
-      throw new RuleRejection('Unlock Infinite Energy Glitch first.')
-    return { ...state, revision: nextRevision(state.revision), automatic: action.enabled }
-  }
-  if (action.type === 'seen-slotcha')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      guide: {
-        ...state.guide,
-        seenTargets: [...new Set([...(state.guide.seenTargets ?? []), 'screen:Slotcha' as const])],
-      },
-      notifications: { ...state.notifications, slotcha: false },
-    }
-  if (action.type === 'seen-item') {
-    if (!NOTIFICATION_GROUPS.includes(action.group))
-      throw new RuleRejection('Unknown notification group.')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      notifications: {
-        ...state.notifications,
-        [action.group]: state.notifications[action.group].filter((id) => id !== action.id),
-      },
-    }
-  }
-  if (action.type === 'gui-scale') {
-    if (!validGuiScale(action.percent))
-      throw new RuleRejection('Choose a GUI scale from 50% to 125% in 5% steps.')
-    return { ...state, guiScale: action.percent, revision: nextRevision(state.revision) }
-  }
-  if (action.type === 'reduced-motion')
-    return { ...state, revision: nextRevision(state.revision), reducedMotion: action.enabled }
-  if (action.type === 'wheel-results')
-    return {
-      ...state,
-      revision: nextRevision(state.revision),
-      showWheelResults: action.enabled,
-      spinResultsMode: action.enabled ? 'brief' : 'never',
-    }
-  return assertNever(action, 'Settings action')
 }

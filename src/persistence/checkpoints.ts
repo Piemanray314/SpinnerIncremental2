@@ -16,13 +16,13 @@ export function readCheckpoint(raw: unknown, decode: (save: unknown) => GameStat
 // Explicit whole-save replacements start a new checkpoint chain. Archive the
 // displaced history in the same transaction so recovery never crosses a reset
 // or import boundary accidentally. Ordinary migration keeps supported history.
-export function rebaseCheckpoints(store: IDBObjectStore, save: unknown, capturedAt: number, archiveKey: string) {
+export function rebaseCheckpoints(store: IDBObjectStore, save: unknown, capturedAt: number, archiveKey: string, onFailure:(error:unknown)=>void=()=>{}) {
   const recent = store.get(CHECKPOINT_RECENT), older = store.get(CHECKPOINT_OLDER)
   older.onsuccess = () => {
     try {
       if (recent.result !== undefined || older.result !== undefined) store.put({ recent: recent.result, older: older.result }, archiveKey + ':checkpoints')
       const point: Checkpoint = { version: 1, capturedAt, save }
       store.put(point, CHECKPOINT_RECENT); store.put(point, CHECKPOINT_OLDER)
-    } catch { store.transaction.abort() }
+    } catch(error) { onFailure(error);store.transaction.abort() }
   }
 }

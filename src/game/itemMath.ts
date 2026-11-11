@@ -17,10 +17,19 @@ export function itemPriceFactor(quality:number,purity:number):Amount {
   return amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))
 }
 function levelInput(level: number, minimum: number) { if (!Number.isSafeInteger(level) || level < minimum) throw new CalculationError('ITEM_LEVEL', 'Invalid item level.') }
-export function slotPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
-  levelInput(level, 1)
-  const b = inputs(base, quality, purity), x = decimal(level).plus(1)
-  return amount(b.sqrt().times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(decimal(5 + quality).div(10 + purity).sqrt()))).floor().clamp(1,Infinity).times(itemPriceFactor(quality,purity)))
+const priceInputs = new Map<string,{root:ReturnType<typeof decimal>;slotPower:ReturnType<typeof decimal>;wheelPower:ReturnType<typeof decimal>;factor:Amount}>()
+function preparedPrice(base:Amount,quality:number,purity:number){
+ const key=JSON.stringify([base,quality,purity]),cached=priceInputs.get(key)
+ if(cached)return cached
+ const value=inputs(base,quality,purity)
+ const prepared={root:value.sqrt(),slotPower:decimal(5+quality).div(10+purity).sqrt(),wheelPower:decimal(5+quality).div(5+purity),factor:amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))}
+ if(priceInputs.size>=256)priceInputs.delete(priceInputs.keys().next().value!)
+ priceInputs.set(key,prepared);return prepared
+}
+export function slotPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{
+ levelInput(level,1)
+ const p=preparedPrice(base,quality,purity),x=decimal(level).plus(1)
+ return amount(p.root.times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(p.slotPower))).floor().clamp(1,Infinity).times(p.factor))
 }
 export function previousWheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 0)
@@ -36,7 +45,9 @@ export function intrinsicSlotValue(base: Amount, kind: 'resource' | 'add' | 'mul
 }
 function intrinsicValue(base: Amount, kind: 'resource' | 'add' | 'multiply', level: number, quality: number, divisor: number): Amount {
   levelInput(level, 1)
-  const b = inputs(base, quality, 1), q = decimal(quality), x = decimal(level)
+  if(!validItemRating(quality))throw new CalculationError('ITEM_QUALITY_PURITY','Quality and purity must be integers from 1 to 20.')
+  const b=decimal(base),q=decimal(quality),x=decimal(level)
+  if(!b.isFinite()||b.lte(0))throw new CalculationError('ITEM_BASE','Item base value must be positive.')
   let denominator: number, power: string
   switch (kind) {
     case 'resource': denominator = 100; power = '1.5'; break
@@ -66,7 +77,11 @@ export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply',
 // Frozen wheel-4 pricing keeps already-paid amounts verifiable.
 export function wheelPriceAtV1(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(decimal(10).pow(purity+quality-2)))}
 // Current individual prices multiply only after the owner's existing floor/scaling.
-export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{levelInput(level,0);return amount(decimal(previousWheelPriceAt(level+1,base,quality,purity)).times(itemPriceFactor(quality,purity)))}
+export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{
+ levelInput(level,0);const p=preparedPrice(base,quality,purity),x=decimal(level).plus(1)
+ const previous=amount(p.root.times(x.pow(3).plus(3)).times(x.plus(100).div(100).pow(x.pow(2).times(p.wheelPower))).floor().times(100))
+ return amount(decimal(previous).times(p.factor))
+}
 export function capacityBonusAtLevel(level:number):number {
  levelInput(level,0);const result=decimal(level).plus(1).pow(2).div(4).floor().toNumber()
  if(!Number.isSafeInteger(result))throw new NumericRangeError()

@@ -74,13 +74,15 @@ describe('hierarchical saved new-item notifications', () => {
   it('keeps each parent until its item sources are acknowledged, independently in Inventory and Build', () => {
     let s = grant()
     expect(s.notifications.inventoryWheels).toEqual(['add']); expect(s.notifications.inventorySlots).toEqual(['s6'])
-    expect(s.notifications.buildWheels).toEqual(['add']); expect(s.notifications.buildSlots).toEqual([])
+    expect(s.notifications.buildWheels).toEqual(['add']); expect(s.notifications.buildSlots).toEqual(['s6'])
     s = transact(s, { type: 'seen-item', group: 'inventoryWheels', id: 'add' })
     expect(unread(s, 'inventoryWheels')).toBe(false); expect(screenUnread(s, 'Inventory')).toBe(true)
     expect(screenUnread(s, 'Build')).toBe(true)
     s = transact(s, { type: 'seen-item', group: 'inventorySlots', id: 's6' })
     expect(screenUnread(s, 'Inventory')).toBe(false); expect(screenUnread(s, 'Build')).toBe(true)
     s = transact(s, { type: 'seen-item', group: 'buildWheels', id: 'add' })
+    expect(screenUnread(s, 'Build')).toBe(true)
+    s = transact(s, { type: 'seen-item', group: 'buildSlots', id: 's6' })
     expect(screenUnread(s, 'Build')).toBe(false)
     expect(decodeSave(encodeSave(s))).toEqual(s)
   })
@@ -89,7 +91,7 @@ describe('hierarchical saved new-item notifications', () => {
     expect(screenUnread(hidden, 'Inventory')).toBe(false); expect(hidden.notifications).toEqual(s.notifications)
     const on = transact(hidden, { type: 'notifications', enabled: true })
     expect(screenUnread(on, 'Inventory')).toBe(true)
-    const pending = acceptSpin(on, 0, () => 0.3), seen = transact(pending, { type: 'seen-item', group: 'buildWheels', id: 'add' })
+    const pending = acceptSpin(on, 0, () => 0.3), seen = transact(transact(pending, { type: 'seen-item', group: 'buildWheels', id: 'add' }),{type:'seen-item',group:'buildSlots',id:'s6'})
     expect(seen.pending).toEqual(pending.pending); expect(screenUnread(seen, 'Build')).toBe(false)
   })
   it('notifies both item contexts for a freestanding slot without adding a roll mechanic', () => {
@@ -184,7 +186,7 @@ describe('automatic spinning uses existing accepted-spin/save guards', () => {
 describe('non-destructive Level-0/schema-7 transition', () => {
   it('preserves actual old payments and accepted results captured by the unchanged prior engine', () => {
     const s = decodeSave(old.pending)
-    expect(s.version).toBe(24); expect(s.rulesRevision).toBe('rules-4')
+    expect(s.version).toBe(freshState().version); expect(s.rulesRevision).toBe('rules-4')
     expect(s.wheels[0]).toMatchObject({ level: 1, priceRevision: 'wheel-1', lastUpgradeCost: '3' })
     expect(s.pies).toBe('695'); expect(s.rotations).toBe('997')
     expect(s.upgrades[UPGRADE.tastyPies]).toBe(3); expect(s.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '305' })
@@ -225,7 +227,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
       expect((await repo.load()).kind).toBe('ready')
       expect(await read('pre-guide-reset-v13')).toEqual({ current: old.pending, backup: old.fresh })
       const wire = await read('current'); expect((await repo.load()).kind).toBe('ready'); expect(await read('current')).toEqual(wire)
-      expect((await read('backup') as { version: number }).version).toBe(24)
+      expect((await read('backup') as { version: number }).version).toBe(freshState().version)
     } finally { repo.close(); db.close() }
   })
 })

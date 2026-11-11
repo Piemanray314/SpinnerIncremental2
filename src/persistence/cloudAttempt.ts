@@ -1,3 +1,4 @@
+import { openSaveDatabase } from './database'
 import { pruneRedundantArchives } from './archiveRetention'
 import { decodeSave, encodeSave } from './codec'
 import { RevisionConflict, SaveProblem } from './errors'
@@ -8,6 +9,7 @@ export interface CloudAttempt {
   kind: 'save' | 'load'
   input: CloudOperation
   state: GameState
+  snapshot?: unknown
 }
 function decode(raw: unknown): CloudAttempt | null {
   if (raw === undefined) return null
@@ -33,23 +35,17 @@ function decode(raw: unknown): CloudAttempt | null {
       'CLOUD_ATTEMPT',
       'An unfinished cloud request needs attention. Its original has been preserved.',
     )
-  return { kind: value.kind as 'save' | 'load', input, state: decodeSave(value.snapshot) }
+  return { kind: value.kind as 'save' | 'load', input, state: decodeSave(value.snapshot), snapshot:value.snapshot }
 }
 async function transaction<T>(
   factory: IDBFactory,
   work: (store: IDBObjectStore, done: (value: T) => void, fail: (error: unknown) => void) => void,
+  mode: IDBTransactionMode = 'readwrite',
 ): Promise<T> {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const r = factory.open('spinner-incremental-local', 1)
-    r.onupgradeneeded = () => r.transaction!.abort()
-    r.onerror = () => reject(r.error)
-    r.onblocked = () =>
-      reject(new RevisionConflict('Close incompatible tabs before using cloud progress.'))
-    r.onsuccess = () => resolve(r.result)
-  })
+  const db = await openSaveDatabase(factory, { blocked: 'Close incompatible tabs before using cloud progress.' })
   try {
     return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction('saves', 'readwrite')
+      const tx = db.transaction('saves', mode)
       let result: T, failure: unknown
       const fail = (e: unknown) => {
         failure = e

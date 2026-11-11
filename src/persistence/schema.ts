@@ -1,3 +1,4 @@
+import {SAVE_LIMITS} from '../game/limits'
 import {validatePrestige} from './prestigeCodec'
 import {assertPendingOwnership} from '../game/consistency'
 import {LAST_GUIDE_STEP} from '../content/guide'
@@ -28,7 +29,8 @@ import type { GameState, GlobalUpgrades, Spin } from '../game/types'
 import { requireCheck, SaveProblem } from './errors'
 export { SaveProblem } from './errors'
 
-export const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)
+export { record } from './record'
+import { record, denseArray } from './record'
 const integer = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0
 const angle = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 360
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128
@@ -39,13 +41,15 @@ export function validateUpgrades(value: unknown): asserts value is GlobalUpgrade
   requireCheck(UPGRADES.every(u => !u.requires || value[u.id] === 0 || Number(value[u.requires]) > 0), 'UPGRADE_PREREQUISITE', 'A support upgrade is missing its prerequisite.')
 }
 export const validateSave=(raw:unknown,expectedRules=RULES_POLICY.current):GameState=>validateState(raw,expectedRules,usedCapacity)
-export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,previousUsedCapacity,true)
-export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true)
-function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false):GameState {
+export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,previousUsedCapacity,true,true,validateSavedSpin,true)
+export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true,true,validateSavedSpin,true)
+function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 24) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 24, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 26) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 26, 'SAVE_VERSION', 'This save version is not supported.')
+  requireCheck(typeof raw.dragAndDrop==='boolean','SAVE_SETTINGS','Invalid drag and drop preference.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
+  requireCheck(typeof raw.confirmScrapping==='boolean'&&Number.isSafeInteger(raw.slotRescueReadyAt)&&Number(raw.slotRescueReadyAt)>=0,'SAVE_SETTINGS','Invalid scrap confirmation or rescue cooldown.')
   requireCheck(typeof raw.wheelScrapUnlocked==='boolean','SCRAP_UNLOCK','Invalid wheel-scrap unlock.')
   requireCheck(text(raw.tuning), 'SAVE_SHAPE', 'The local save is missing its content version.')
   requireCheck(raw.tuning === TUNING.revision, 'CONTENT_VERSION', 'This save uses different development rules. It has been left untouched.')
@@ -85,17 +89,17 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   for (const wheel of raw.wheels) {
     requireCheck(record(wheel)&&typeof wheel.scrapProtected==='boolean','ITEM_PROTECTION','Invalid wheel scrap-protection metadata.')
     requireCheck(record(wheel) && validItemRating(wheel.quality) && validItemRating(wheel.purity), 'ITEM_QUALITY_PURITY', 'Wheel quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
-    requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && Array.isArray(wheel.slots) && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3', 'wheel-4', 'wheel-5', 'wheel-6'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
+    requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && denseArray(wheel.slots) && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3', 'wheel-4', 'wheel-5', 'wheel-6'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
     const positions = oldFrames && wheel.definitionId !== 'pie-frame' ? 1 : WHEEL_DEFINITIONS[wheel.definitionId].maxSlots
     requireCheck(wheel.slots.length === positions, 'FRAME_SCHEMA', 'Invalid wheel frame: ' + wheel.id + ' has ' + wheel.slots.length + ' positions; expected ' + positions + '.')
   }
   requireCheck(raw.wheels.every(w=>validComboHistory(w.combo)),'COMBO_HISTORY','Invalid owned wheel combo history.')
   requireCheck(Array.isArray(raw.inventory) && raw.inventory.length <= 256 && raw.inventory.every(text), 'INVENTORY_SCHEMA', 'Invalid inventory references.')
-  requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= 63 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
+  requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= SAVE_LIMITS.wheels-1 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
   requireCheck(Array.isArray(raw.diagnostics) && raw.diagnostics.length <= 20, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostics.')
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
   try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
-  const state = structuredClone(raw) as unknown as GameState
+  const state = (copy ? structuredClone(raw) : raw) as unknown as GameState
   requireCheck(state.slotcha.freeUsed<=1+state.upgrades[UPGRADE.bananaMuffin],'SLOTCHA_FREE_COUNT','Free Slotcha usage exceeds its allowance.')
   requireCheck(!state.slotcha.giftGranted || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha gift is not unlocked.')
   requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')
@@ -104,17 +108,19 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(unique(state.slots.map(s => s.id)), 'OWNERSHIP_DUPLICATE', 'Duplicate owned slot IDs.')
   requireCheck(unique(state.wheels.map(w => w.id)), 'WHEEL_IDENTITY', 'Duplicate owned wheel IDs.')
   requireCheck(state.nextSlot > Math.max(0, ...state.slots.map(s => Number(s.id.slice(1)))) && state.nextSlot <= 999999, 'SLOT_SEQUENCE', 'Invalid slot ID sequence.')
-  const owned = state.slots.map(s => s.id), assigned = [...state.inventory, ...state.wheels.flatMap(w => w.slots.filter(id => id !== null))]
-  requireCheck(unique(assigned) && assigned.length === owned.length && assigned.every(id => owned.includes(id)), 'OWNERSHIP_ASSIGNMENT', 'Slots must be in exactly one position or in inventory.')
+  const slotIds = new Set(state.slots.map(slot=>slot.id)), wheelIds = new Set(state.wheels.map(wheel=>wheel.id))
+  const owned = [...slotIds], assigned = [...state.inventory, ...state.wheels.flatMap(w => w.slots.filter(id => id !== null))]
+  requireCheck(unique(assigned) && assigned.length === owned.length && assigned.every(id => slotIds.has(id)), 'OWNERSHIP_ASSIGNMENT', 'Slots must be in exactly one position or in inventory.')
   requireCheck(record(state.notifications) && Object.keys(state.notifications).length === 5 && typeof state.notifications.slotcha === 'boolean' && (!state.notifications.slotcha || state.upgrades[UPGRADE.spinningForSlots] > 0), 'NOTIFICATIONS', 'Invalid notification state.')
   for (const group of NOTIFICATION_GROUPS) {
-    const ids = state.notifications[group], ownedIds = group.endsWith('Slots') ? owned : state.wheels.map(w => w.id)
-    requireCheck(Array.isArray(ids) && unique(ids) && ids.every(id => ownedIds.includes(id)), 'NOTIFICATIONS', 'Invalid unread item references.')
+    const ids = state.notifications[group], ownedIds = group.endsWith('Slots') ? slotIds : wheelIds
+    requireCheck(Array.isArray(ids) && unique(ids) && ids.every(id => ownedIds.has(id)), 'NOTIFICATIONS', 'Invalid unread item references.')
   }
   const equipped = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds]
-  requireCheck(unique(equipped) && equipped.every(id => state.wheels.some(w => w.id === id)), 'WHEEL_ORDER', 'Invalid wheel loadout.')
+  requireCheck(unique(equipped) && equipped.every(id => wheelIds.has(id)), 'WHEEL_ORDER', 'Invalid wheel loadout.')
   requireCheck(state.loadout.supportWheelIds.length <= supportCapacity(state.upgrades), 'SUPPORT_CAPACITY', 'The active support count exceeds unlocked support positions.')
   requireCheck(wheelDefinition(getWheel(state, state.loadout.mainWheelId)).roles.includes('main') && state.loadout.supportWheelIds.every(id => wheelDefinition(getWheel(state, id)).roles.includes('support')), 'WHEEL_ROLE', 'A frame does not support this active role.')
+  requireCheck(allowInactiveSlots||state.wheels.every(w=>equipped.includes(w.id)||w.slots.every(id=>id===null)),'INACTIVE_WHEEL_SLOTS','Unequipped wheels cannot retain mounted slots.')
   for (const wheel of state.wheels) {
     const frame = wheelDefinition(wheel)
     requireCheck(wheel.slots.every(id => id === null || frame.compatibleTypes.includes(slotType(getSlot(state, id)))), 'SLOT_COMPATIBILITY', 'A slot does not fit its wheel.')
@@ -132,8 +138,8 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   if(state.pending && state.pending.calculationVersion>=8){
     requireCheck(state.pending.landings.every(l=>{const h=state.wheels.find(w=>w.id===l.wheelId)?.combo;return !h||l.combo?.previous.color===h.color&&l.combo?.previous.count===h.count}),'COMBO_HISTORY','Accepted combo history disagrees with its owned checkpoint.')
   }
-  if (state.pending) { try { assertPendingOwnership(state) } catch { throw new SaveProblem('PENDING_OWNERSHIP', 'Accepted wheel and slot identities disagree with the equipped build.') } validateSavedSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
-  if (state.last) { validateSavedSpin(state.last); requireCheck(state.last.id === state.settled, 'SPIN_SEQUENCE', 'Completed spin ID disagrees.') }
+  if (state.pending) { try { assertPendingOwnership(state) } catch { throw new SaveProblem('PENDING_OWNERSHIP', 'Accepted wheel and slot identities disagree with the equipped build.') } checkSpin(state.pending); requireCheck(state.pending.id === state.accepted, 'SPIN_SEQUENCE', 'Pending spin ID disagrees.') }
+  if (state.last) { checkSpin(state.last); requireCheck(state.last.id === state.settled, 'SPIN_SEQUENCE', 'Completed spin ID disagrees.') }
   return state
 }
 function validateSavedSpin(spin: Spin) {
@@ -142,4 +148,12 @@ function validateSavedSpin(spin: Spin) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')
   }
+}
+
+// A codec scope owns freshly constructed snapshots; no cache survives a call or
+// certifies a later mutable GameState. Public validateSave still returns a copy.
+export function saveValidation(allowInactiveSlots=false) {
+  const checked = new WeakSet<Spin>()
+  const spin = (value: Spin) => { if (!checked.has(value)) { validateSavedSpin(value); checked.add(value) } }
+  return { spin, state: (raw: unknown, rules = RULES_POLICY.current) => validateState(raw, rules, usedCapacity, false, false, spin,allowInactiveSlots) }
 }

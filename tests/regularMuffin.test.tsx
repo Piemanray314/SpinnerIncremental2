@@ -20,7 +20,7 @@ describe('quadratic Regular and idle Fairness',()=>{
  })
  it('applies quadratic Regular before feed and final Raisin, leaving rotations unchanged',()=>{
   const s=ready(),base=acceptSpin(s,1000,random).pending!;s.upgrades[UPGRADE.regularMuffin]=2;s.upgrades[UPGRADE.raisinMuffin]=31;const n=acceptSpin(s,1000,random),spin=n.pending!
-  expect(spin.calculationVersion).toBe(18);expect(spin.pies.value).toBe(amount(decimal(base.pies.children[0].value).times(17).times(4).pow('1.031')));expect(spin.rotations).toEqual(base.rotations);expect(decodeSave(encodeSave(n)).pending).toEqual(spin)
+  expect(spin.calculationVersion).toBe(18);expect(spin.pies.value).toBe(amount(decimal(base.pies.children[0]!.value).times(17).times(4).pow('1.031')));expect(spin.rotations).toEqual(base.rotations);expect(decodeSave(encodeSave(n)).pending).toEqual(spin)
  })
  it('keeps Play17 linear-Regular rewards unchanged after save/reload and settles exactly once',()=>{
   const s=ready();s.upgrades[UPGRADE.regularMuffin]=2;s.upgrades[UPGRADE.raisinMuffin]=31;const old=acceptSpin(s,1000,random),spin=old.pending!;spin.calculationVersion=17;Object.assign(spin,calculateFeedRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations,spin.muffins,spin.feeds))

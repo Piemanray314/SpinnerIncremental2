@@ -1,7 +1,9 @@
+import {LowSlotRecovery} from './LowSlotRecovery'
+import {hasSlotchaChoices} from '../game/slotchaTypes'
 import {screenUnlocked} from '../game/guide'
 import {devLocal} from '../runtime/environment'
-import {currentSlotchaPrice,freeSlotchaRemaining,slotchaHasCooldown} from '../game/slotchaPricing'
-import {currentSlotchaTypes} from '../game/slotchaRules'
+import {slotchaPrice,freeSlotchaRemaining,slotchaHasCooldown} from '../game/slotchaPricing'
+import {muffinSlotchaTypes} from '../game/slotchaRules'
 import {UPGRADE} from '../content/upgradeIds'
 import { GuideBadge } from './GuideBadge'
 import {canAfford} from '../game/costs'
@@ -10,7 +12,7 @@ import {slotchaRerollPrice} from '../game/slotchaPricing'
 import {createRolledSlot} from '../game/slotcha'
 import {slotchaGiftFits} from '../game/slotchaGift'
 import type {Action} from '../game/types'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import LocalDevPanel from 'virtual:spinner-local-dev'
 import type { View } from '../runtime/controller'
 import { SLOTCHA_TYPES } from '../content/slotcha'
@@ -24,39 +26,44 @@ import { useFormatting } from './useFormatting'
 import { SlotchaWheel } from './SlotchaWheel'
 const idle = { entries: SLOTCHA_TYPES.map(e=>({...e})), index:0, from:0, travel:0, to:0 }
 const names = ['Slot Type', 'Quality', 'Purity', 'Base Value']
-function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action }: { view: View; elapsed: () => number; rollSlot: () => void; reduced: boolean; chooseSlot?:(choice:'claim'|'reroll')=>void; action?:(action:Action)=>void }) {
+function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action, claimAndOpen }: { view: View; elapsed: () => number; rollSlot: () => void; reduced: boolean; chooseSlot?:(choice:'claim'|'reroll')=>void; action?:(action:Action)=>void;claimAndOpen?:(destination:'Inventory'|'Build')=>void }) {
   const state = view.state!, pending = state.slotcha.pending, offer=state.slotcha.offer
   const { formatNumber, options } = useFormatting()
   const [clock,setClock]=useState(()=>({id:0,segment:0,remaining:Math.max(0,Math.ceil((state.slotcha.readyAt-Date.now())/1000))}))
   const [preview,setPreview]=useState({key:'',stage:3})
-  const resultKey=offer?[offer.id,offer.startedAt,(offer.version===4||offer.version===5||offer.version===6||(offer.version===7||offer.version===8))?offer.attempt:0].join(':'):''
+  const resultKey=offer?[offer.id,offer.startedAt,hasSlotchaChoices(offer)?offer.attempt:0].join(':'):''
   // A render on navigation seeks the accepted clock; rAF updates only boundaries.
   const phase=pending?slotchaPhase(pending,elapsed()):null
   useEffect(()=>{
-    let frame=0
+    let frame=0,timer:number|undefined
     const update=()=>{
       const phase=pending?slotchaPhase(pending,elapsed()):null
       const segment=phase?phase.stage*2+Number(phase.holding)+Number(phase.finished):0
       const remaining=Math.max(0,Math.ceil((state.slotcha.readyAt-Date.now())/1000))
       setClock(previous=>previous.id===(pending?.id??0)&&previous.segment===segment&&previous.remaining===remaining?previous:{id:pending?.id??0,segment,remaining})
-      if(pending&&!phase!.finished||remaining>0)frame=requestAnimationFrame(update)
+      if(pending&&!phase!.finished)frame=requestAnimationFrame(update)
+      else if(remaining>0)timer=window.setTimeout(update,Math.max(1,state.slotcha.readyAt-Date.now()-(remaining-1)*1000))
     }
     frame=requestAnimationFrame(update)
-    return()=>cancelAnimationFrame(frame)
+    return()=>{cancelAnimationFrame(frame);if(timer!==undefined)window.clearTimeout(timer)}
   },[pending,state.slotcha.readyAt,elapsed])
+  const scraps=state.upgrades[UPGRADE.slottingForScraps]>0,fairness=state.upgrades[UPGRADE.fairnessMuffin]>0
+  const idleDraw=useMemo(()=>({...idle,entries:muffinSlotchaTypes({scrapsUnlocked:scraps,fairness})}),[scraps,fairness])
+  const offered=useMemo(()=>offer?createRolledSlot('preview',offer):null,[offer])
   const stage=phase?.stage??(offer&&preview.key===resultKey?preview.stage:offer?3:0),result=pending??offer
-  const draw=result?[result.type,result.quality,result.purity,result.base][stage]:{...idle,entries:currentSlotchaTypes(state.upgrades)}
-  const last=offer?createRolledSlot('preview',offer):state.slots.find(slot=>slot.id===state.slotcha.lastSlotId)
+  const draw=result?[result.type,result.quality,result.purity,result.base][stage]:idleDraw
+  const last=offer?offered:state.slots.find(slot=>slot.id===state.slotcha.lastSlotId)
   const lastKind=last && Object.entries(SLOTCHA_DEFINITIONS).find(([,id])=>id===last.definitionId)?.[0] as keyof typeof SLOTCHA_NAMES | undefined
-  const labels=draw.entries.map(e=>stage===0 || !pending && !offer ? SLOTCHA_NAMES[e.value as keyof typeof SLOTCHA_NAMES] : formatNumber(e.value,EFFECT_FORMAT))
-  const values = pending ? [SLOTCHA_NAMES[rolledValue(pending.type)],formatNumber(rolledValue(pending.quality)),formatNumber(rolledValue(pending.purity)),formatNumber(rolledValue(pending.base),EFFECT_FORMAT)] : last && lastKind ? [SLOTCHA_NAMES[lastKind],formatNumber(last.quality),formatNumber(last.purity),formatNumber(last.baseValue,EFFECT_FORMAT)] : ['—','—','—','—']
-  const price=currentSlotchaPrice(state),affordable=canAfford(state,priceCosts(price))
+  const labels=useMemo(()=>draw.entries.map(e=>stage===0 || !pending && !offer ? SLOTCHA_NAMES[e.value as keyof typeof SLOTCHA_NAMES] : formatNumber(e.value,EFFECT_FORMAT)),[draw.entries,stage,pending,offer,formatNumber])
+  const values = useMemo(()=>pending ? [SLOTCHA_NAMES[rolledValue(pending.type)],formatNumber(rolledValue(pending.quality)),formatNumber(rolledValue(pending.purity)),formatNumber(rolledValue(pending.base),EFFECT_FORMAT)] : last && lastKind ? [SLOTCHA_NAMES[lastKind],formatNumber(last.quality),formatNumber(last.purity),formatNumber(last.baseValue,EFFECT_FORMAT)] : ['—','—','—','—'],[pending,last,lastKind,formatNumber])
+  const freeRemaining=freeSlotchaRemaining(state),priceIndex=freeRemaining>0?0:state.slotcha.paidAttempts+1,bargain=state.upgrades[UPGRADE.bargain]
+  const price=useMemo(()=>slotchaPrice(priceIndex,bargain),[priceIndex,bargain]),affordable=canAfford(state,priceCosts(price))
   const remaining=devLocal||!slotchaHasCooldown(state)?0:clock.remaining, full=state.slots.length>=256
-  const rerollPrice=(offer?.version===4||offer?.version===5||offer?.version===6||(offer?.version===7||offer?.version===8))?slotchaRerollPrice(offer.attempt):null
+  const rerollPrice=hasSlotchaChoices(offer)?slotchaRerollPrice(offer.attempt):null
   const disabled=view.mode!=='active'||!!state.prestige.animation||!state.upgrades[UPGRADE.spinningForSlots]
   return <>{!state.upgrades[UPGRADE.spinningForSlots]&&<p>Unlock Spinning for Slots to purchase slots in this feed.</p>}<div className="slotcha-layout">
     <div className="slotcha-machine"><h2>{result ? names[stage] : 'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <div className="slotcha-wheel-stage"><SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />{offer&&<><button className="slotcha-preview-arrow previous" aria-label="Previous Wheel Result" disabled={stage===0} onClick={()=>setPreview({key:resultKey,stage:stage-1})}>←</button><button className="slotcha-preview-arrow next" aria-label="Next Wheel Result" disabled={stage===3} onClick={()=>setPreview({key:resultKey,stage:stage+1})}>→</button></>}</div>}
-      {offer ? <div className="slotcha-choice"><button disabled={disabled} onClick={()=>chooseSlot?.('claim')}>Claim</button><button disabled={disabled||!rerollPrice||!canAfford(state,priceCosts(rerollPrice))} onClick={()=>chooseSlot?.('reroll')}>Reroll? {rerollPrice&&formatCosts(rerollPrice,options)}</button></div> : <button className="slotcha-purchase" disabled={disabled || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+(price.free?'Free ('+freeSlotchaRemaining(state)+' left)':formatCosts(price,options))}<GuideBadge state={state} target="slotcha:purchase" /></button>}
+      {offer ? <><div className="slotcha-choice"><button disabled={disabled} onClick={()=>chooseSlot?.('claim')}>Claim</button><button disabled={disabled||!rerollPrice||!canAfford(state,priceCosts(rerollPrice))} onClick={()=>chooseSlot?.('reroll')}>Reroll? {rerollPrice&&formatCosts(rerollPrice,options)}</button></div>{claimAndOpen&&<div className="slotcha-choice"><button disabled={disabled||view.busy} onClick={()=>claimAndOpen('Inventory')}>Claim and Upgrade</button><button disabled={disabled||view.busy} onClick={()=>claimAndOpen('Build')}>Claim and Equip</button></div>}</> : <button className="slotcha-purchase" disabled={disabled || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+(price.free?'Free ('+freeRemaining+' left)':formatCosts(price,options))}<GuideBadge state={state} target="slotcha:purchase" /></button>}
       {!state.slotcha.giftGranted&&!!state.upgrades[UPGRADE.spinningForSlots]&&<div className="slotcha-gift"><p>Your four starter slots are waiting. Make room for four slots.</p><button disabled={disabled||!slotchaGiftFits(state)} onClick={()=>action?.({type:'claim-slotcha-gift'})}>Claim Starter Slots</button></div>}
       <LocalDevPanel view={view} mode="slotcha" />
     </div>
@@ -66,5 +73,5 @@ function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action }
 
 export function Slotcha({wheelcha=false,toggleMode,...props}:Parameters<typeof SlotchaContent>[0]&{wheelcha?:boolean;toggleMode?:()=>void}){
  const unlocked=screenUnlocked(props.view.state!,'Wheelcha'),active=unlocked&&wheelcha,name=active?'Wheelcha':'Slotcha'
- return <section className="screen slotcha-screen" aria-label={name}><div className="screen-heading"><h1>{name}</h1></div>{!active&&<SlotchaContent key={props.view.state!.slotcha.readyAt} {...props} />}{unlocked&&toggleMode&&<div className="slotcha-mode-footer"><button onClick={toggleMode}>Switch to {active?'Slotcha':'Wheelcha'}</button></div>}</section>
+ return <section className="screen slotcha-screen" aria-label={name}><div className="screen-heading"><h1>{name}</h1></div>{!active&&<SlotchaContent key={props.view.state!.slotcha.readyAt} {...props} />}{unlocked&&toggleMode&&<div className="slotcha-mode-footer"><button onClick={toggleMode}>Switch to {active?'Slotcha':'Wheelcha'}</button></div>}{!active&&props.action&&<LowSlotRecovery state={props.view.state!} disabled={props.view.mode!=='active'||props.view.busy||!!props.view.state!.prestige.animation} action={props.action}/>}</section>
 }

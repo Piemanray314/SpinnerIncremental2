@@ -1,54 +1,23 @@
-// One observer pair per collection. Fixed row geometry means selection, badges
-// and value changes cannot invalidate title fitting or the mobile row reserve.
-export type CollectionWatch = (measure: () => void) => () => void
-export function collectionObserver(list: HTMLElement): {
-  watch: CollectionWatch
-  stop(): void
-} {
-  const callbacks = new Set<() => void>()
-  let stopped = false,
-    frame: number | undefined
-  const measure = () => {
-    frame = undefined
-    if (!stopped) for (const callback of callbacks) callback()
+export type CollectionWatch=((measure:()=>void,options?:{scroll?:boolean})=>()=>void)&{version?:()=>number;schedule?:()=>void}
+export function collectionObserver(list:HTMLElement):{watch:CollectionWatch;stop():void}{
+ const callbacks=new Map<()=>void,boolean>()
+ let stopped=false,frame:number|undefined,layout=false,version=0
+ const measure=()=>{frame=undefined;const all=layout;layout=false;if(!stopped)for(const [callback,scroll] of callbacks)if(all||scroll)callback()}
+ const schedule=(all:boolean)=>{layout ||= all;if(stopped||frame!==undefined)return;if(typeof requestAnimationFrame==='undefined')measure();else frame=requestAnimationFrame(measure)}
+ const resize=()=>schedule(true),scroll=()=>schedule(false)
+ const sizes=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize)
+ sizes?.observe(list);list.addEventListener?.('scroll',scroll,{passive:true})
+ const mutations=new MutationObserver(records=>{
+  let changed=false,structure=false
+  for(const record of records){
+   if(record.type==='attributes'){if(record.target===list)changed=true;continue}
+   const target=record.type==='characterData'?record.target.parentElement:record.target as HTMLElement
+   if(target===list||target?.closest?.('.item-summary strong')||target?.closest?.('.item-summary')){changed=true;if(record.type==='childList')structure=true}
   }
-  const schedule = () => {
-    if (stopped || frame !== undefined) return
-    if (typeof requestAnimationFrame === 'undefined') measure()
-    else frame = requestAnimationFrame(measure)
-  }
-  const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
-  sizes?.observe(list)
-  list.addEventListener?.('scroll',schedule,{passive:true})
-  const mutations = new MutationObserver(records=>{
-    if(records.some(record=>{
-      if(record.type==='attributes')return record.target===list
-      const target=record.type==='characterData'?record.target.parentElement:record.target as HTMLElement
-      return target===list||!!target?.closest?.('.item-summary strong')
-    }))schedule()
-  })
-  mutations.observe(list, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: ['class'],
-  })
-  return {
-    watch: (callback) => {
-      callbacks.add(callback)
-      schedule()
-      return () => {
-        callbacks.delete(callback)
-      }
-    },
-    stop: () => {
-      stopped = true
-      if (frame !== undefined) cancelAnimationFrame(frame)
-      sizes?.disconnect()
-      list.removeEventListener?.('scroll',schedule)
-      mutations.disconnect()
-      callbacks.clear()
-    },
-  }
+  if(structure)version++
+  if(changed)schedule(true)
+ })
+ mutations.observe(list,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']})
+ const watch:CollectionWatch=Object.assign((callback:()=>void,options?:{scroll?:boolean})=>{callbacks.set(callback,options?.scroll!==false);schedule(true);return()=>{callbacks.delete(callback)}},{version:()=>version,schedule:resize})
+ return {watch,stop:()=>{stopped=true;if(frame!==undefined)cancelAnimationFrame(frame);sizes?.disconnect();list.removeEventListener?.('scroll',scroll);mutations.disconnect();callbacks.clear()}}
 }

@@ -1,3 +1,4 @@
+import {factorCalculation} from '../presentation/factorCalculation'
 import { useFormatting } from './useFormatting'
 import { Fragment, useState,memo } from 'react'
 import type { ReactNode } from 'react'
@@ -16,7 +17,7 @@ function BreakdownView({ spin }: { spin: Spin | null }) {
   if (!spin) return <section className="breakdown"><h2>Spin Breakdown:</h2><p>Your next result will appear here.</p></section>
   const heading = (trace: Trace) => {
     const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
-    return landing ? landing.wheelName + ': ' + names[categoryOf(trace)] : TERMS[trace.term].label
+    return landing ? landing.wheelName + ': ' + names[categoryOf(trace)] : trace.term==='literal'?trace.label:TERMS[trace.term].label
   }
   const term = (trace: Trace, scale?: string) => {
     const key = { ...selectionFor(spin, trace), ...(scale === undefined ? {} : { aggregate: 'upgrades' as const }) }, same = JSON.stringify(key) === JSON.stringify(selected)
@@ -46,23 +47,23 @@ function BreakdownView({ spin }: { spin: Spin | null }) {
     const trace = visibleTrace(raw, child => !expanded && child !== raw && child.term === 'resource.contribution')
     if (trace !== raw) return render(trace, expanded)
     if(trace.op==='log')return <span>log<sub>{render(trace.children[1],expanded)}</sub>({render(trace.children[0],expanded)})</span>
-    if (trace.op === 'value') return expanded ? formatNumber(trace.value, breakdownOptions(trace.value)) : term(trace)
+    if (trace.op === 'value') {const formula=expanded&&factorCalculation(spin,trace);return formula?renderExpression(formula,true):expanded?formatNumber(trace.value, breakdownOptions(trace.value)):term(trace)}
     return <span>({trace.children.map((child, index) => <span key={index}>{index > 0 && ' ' + symbol[trace.op] + ' '}{render(child, expanded)}</span>)})</span>
   }
   const detail = selected && selectedTrace(spin, selected)
   const summary = detail && selected?.aggregate === 'upgrades' ? slotSummary(detail) : null
   const detailValue = (trace: Trace) => (categoryOf(trace) === 'flat' ? '+' : '') + formatTraceValue(trace, breakdownOptions(trace.value))
   const operands=(raw:Trace):ReactNode=>{
-    const trace=visibleTrace(raw)
+    const trace=visibleTrace(raw),children=factorCalculation(spin,trace)?.children??trace.children
     const landing=spin.landings.find(l=>l.slotId===trace.source||l.wheelId===trace.source)
-    return <li>{landing?landing.wheelName+': ':''}{TERMS[trace.term].label}: {detailValue(trace)}{trace.children.length>0&&<ul>{trace.children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>)}</ul>}</li>
+    return <li>{landing?landing.wheelName+': ':''}{trace.term==='literal'?trace.label:TERMS[trace.term].label}: {detailValue(trace)}{children.length>0&&<ul>{children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>)}</ul>}</li>
   }
   return <section className="breakdown"><h2>Spin Breakdown:</h2>
     <div className="expression" data-testid="pie-expression">{render(spin.pies)} = <strong title={formatTraceValue(spin.pies, { display: 'exact' })}>{formatCurrency(spin.pies.value, 'pies', rewardOptions(spin.pies.value))}</strong></div>
     <div className="legend">{spin.landings.filter(l => l.operation !== 'none' && (l.operation !== 'add' || l.value !== '0') && (l.operation !== 'multiply' || l.value !== '1')).map(l => <span key={l.wheelId} style={{ color: 'color-mix(in srgb, ' + l.wheelColor + ' 60%, #203226)' }}>{l.wheelName}: {l.operation === 'multiply' ? formatMultiplier(l.value, breakdownOptions(l.value)) : '+' + formatNumber(l.value, breakdownOptions(l.value))}{l.critical.hits ? ' / Critical ' + formatMultiplier(l.critical.calculation.value, breakdownOptions(l.critical.calculation.value)) : ''}</span>)}</div>
     <div className="expression" data-testid="rotation-expression">{render(spin.rotations)} = <strong title={formatTraceValue(spin.rotations, { display: 'exact' })}>{formatCurrency(spin.rotations.value, 'rotations', rewardOptions(spin.rotations.value))}</strong></div>
     {spin.scraps&&spin.scraps.value!=='0'&&<div className="expression" data-testid="scrap-expression">{render(spin.scraps)} = <strong title={formatTraceValue(spin.scraps,{display:'exact'})}>{formatCurrency(spin.scraps.value,'scraps',rewardOptions(spin.scraps.value))}</strong></div>}
-    {selected && <div id="spin-detail" className="trace-detail" aria-live="polite" data-testid="spin-detail">{detail ? <><h3>{summary ? 'Upgrades' : heading(detail)}</h3>{summary ? <><p>{summary.factors.map((factor, i) => <span key={factor.term}>{i > 0 && ' × '}{render(factor, true)}</span>)} = {formatMultiplier(summary.scale, breakdownOptions(summary.scale))}</p><ul>{summary.factors.map(factor => <li key={factor.term}>{TERMS[factor.term].label}: {detailValue(factor)}</li>)}</ul>{!summary.factors.length && <p>None This Spin</p>}</> : isNeutral(detail) ? <p>None This Spin</p> : <><p>{render(detail, true)} = {formatTraceValue(detail, breakdownOptions(detail.value))}</p><ul>{detail.children.length ? detail.children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>) : <li>{TERMS[detail.term].label}: {detailValue(detail)}</li>}</ul></>}</> : <p>None This Spin</p>}<button onClick={() => setSelected(null)}>Close Details</button></div>}
+    {selected && <div id="spin-detail" className="trace-detail" aria-live="polite" data-testid="spin-detail">{detail ? <><h3>{summary ? 'Upgrades' : heading(detail)}</h3>{summary ? <><p>{summary.factors.map((factor, i) => <span key={factor.term}>{i > 0 && ' × '}{render(factor, true)}</span>)} = {formatMultiplier(summary.scale, breakdownOptions(summary.scale))}</p><ul>{summary.factors.map(factor => <Fragment key={factor.term}>{operands(factor)}</Fragment>)}</ul>{!summary.factors.length && <p>None This Spin</p>}</> : isNeutral(detail) ? <p>None This Spin</p> : <><p>{render(detail, true)} = {formatTraceValue(detail, breakdownOptions(detail.value))}</p><ul>{detail.children.length ? detail.children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>) : operands(detail)}</ul></>}</> : <p>None This Spin</p>}<button onClick={() => setSelected(null)}>Close Details</button></div>}
   </section>
 }
 export const Breakdown=memo(BreakdownView)

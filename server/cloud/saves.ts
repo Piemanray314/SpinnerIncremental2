@@ -3,21 +3,22 @@ import { CLOUD_MAX_BYTES } from '../../src/services/cloudTypes'
 import type { CloudInfo, CloudOperation } from '../../src/services/cloudTypes'
 import { decodeArchivedSave, decodeSave, encodeSave } from '../../src/persistence/codec'
 import { SaveProblem } from '../../src/persistence/errors'
-import { validateCatalog } from '../../src/content/validation'
+import { validateRuntimeCatalog } from '../../src/content/validation'
 import type { CloudDependencies, CloudEnv, Profile, ProfileMetadata } from './types'
 import { CloudError, hash, json, readJson } from './http'
-import { readProfile as profile } from './players'
+import { readProfile as profile, readProfileMetadata } from './players'
 import { checkReportedAt } from './timestamps'
 import { NAME_CHANGE_MS } from '../../src/services/playerProfile'
 export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
 let catalogChecked = false
-const size = (s: string) => new TextEncoder().encode(s).length
-export function info(row: Profile | ProfileMetadata, env: CloudEnv): CloudInfo {
-  return { progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: 'has_payload' in row ? row.has_payload === 1 : row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
+const UTF8_ENCODER=new TextEncoder()
+const size = (s: string) => UTF8_ENCODER.encode(s).length
+export function info(row: Profile | ProfileMetadata, env: CloudEnv, serverNow = Date.now()): CloudInfo {
+  return { serverNow, progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: 'has_payload' in row ? row.has_payload === 1 : row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
 function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
   try {
-    if (!catalogChecked) { validateCatalog(); catalogChecked = true }
+    if (!catalogChecked) { validateRuntimeCatalog(); catalogChecked = true }
     if(isDevelopmentSave(raw)&&!archiveOnly)throw new CloudError(stored?'stored_state':'invalid_save',stored?409:422,'This snapshot predates the development guide reset. Start fresh locally and use Cloud Save to replace it. The old record is preserved.')
     const canonical = encodeSave(archiveOnly?decodeArchivedSave(raw):decodeSave(raw)), payload = JSON.stringify(canonical)
     if (size(payload) > CLOUD_MAX_BYTES) throw new CloudError('size', 413, 'This save is too large for cloud storage.')
@@ -56,7 +57,7 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
   const normalized = kind === 'save' ? snapshot(input.snapshot, false) : null
   const digest = normalized ? await hash(normalized.payload) : ''
   let row = await profile(env, account)
-  if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
+  if (replay(row, input, kind, digest)) return json({ account: info(row, env, deps.now()), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
   if (kind === 'save') {
     if (row.payload !== null) storedSnapshot(row,true)
     if (row.backup_payload !== null) storedSnapshot({ ...row, payload: row.backup_payload },true)
@@ -67,15 +68,15 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
   const loaded = kind === 'load' ? storedSnapshot(row) : null
   const now = deps.now(), next = account === env.OWNER_DISCORD_ID ? 0 : now + CLOUD_COOLDOWN_MS
   const sql = kind === 'save'
-    ? `UPDATE cloud_profiles SET backup_payload = payload, payload = ?1, cloud_revision = cloud_revision + 1, saved_at = ?2, next_allowed_at = ?3, last_request_id = ?4, last_kind = 'save', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) RETURNING *`
-    : `UPDATE cloud_profiles SET next_allowed_at = ?3, last_request_id = ?4, last_kind = 'load', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND payload IS NOT NULL AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) AND ?1 IS NULL RETURNING *`
-  const updated = await env.SPINNER_DB!.prepare(sql).bind(normalized?.payload ?? null, now, next, input.requestId, digest, input.expectedRevision, account, account === env.OWNER_DISCORD_ID ? 1 : 0).first<Profile>()
+    ? `UPDATE cloud_profiles SET backup_payload = payload, payload = ?1, cloud_revision = cloud_revision + 1, saved_at = ?2, next_allowed_at = ?3, last_request_id = ?4, last_kind = 'save', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) RETURNING discord_id, display_name, progress_epoch, cloud_revision, saved_at, next_allowed_at, last_request_id, last_kind, last_hash, last_expected, (payload IS NOT NULL) AS has_payload`
+    : `UPDATE cloud_profiles SET next_allowed_at = ?3, last_request_id = ?4, last_kind = 'load', last_hash = ?5, last_expected = ?6 WHERE discord_id = ?7 AND cloud_revision = ?6 AND payload IS NOT NULL AND (next_allowed_at <= ?2 OR ?8 = 1) AND (last_request_id IS NULL OR last_request_id <> ?4) AND ?1 IS NULL RETURNING discord_id, display_name, progress_epoch, cloud_revision, saved_at, next_allowed_at, last_request_id, last_kind, last_hash, last_expected, (payload IS NOT NULL) AS has_payload`
+  const updated = await env.SPINNER_DB!.prepare(sql).bind(normalized?.payload ?? null, now, next, input.requestId, digest, input.expectedRevision, account, account === env.OWNER_DISCORD_ID ? 1 : 0).first<ProfileMetadata>()
   if (!updated) {
     row = await profile(env, account)
     if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
     allowed(row, input, env, deps.now())
     throw new CloudError('conflict', 409, 'Cloud progress changed. Refresh cloud status before trying again.')
   }
-  const latest = await profile(env, account)
-  return json({ account: info({ ...updated, player_id: latest.player_id, player_name: latest.player_name, avatar_url: latest.avatar_url, name_changed_at: latest.name_changed_at }, env), ...(loaded ? { snapshot: loaded.canonical } : {}) })
+  const latest = await readProfileMetadata(env, account)
+  return json({ account: info({ ...updated, player_id: latest.player_id, player_name: latest.player_name, avatar_url: latest.avatar_url, name_changed_at: latest.name_changed_at }, env, deps.now()), ...(loaded ? { snapshot: loaded.canonical } : {}) })
 }

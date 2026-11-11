@@ -1,4 +1,4 @@
-import { record } from './schema'
+import { record } from './record'
 import { requireCheck } from './errors'
 export function object(raw: unknown): Record<string, unknown> { requireCheck(record(raw), 'SAVE_SHAPE', 'Invalid saved object.'); return raw }
 export function text(raw: unknown): string { requireCheck(typeof raw === 'string' && raw.length <= 512, 'SAVE_SHAPE', 'Invalid saved text.'); return raw }

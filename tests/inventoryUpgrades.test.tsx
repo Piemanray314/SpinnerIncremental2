@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Inventory } from '../src/ui/Inventory'
 import { freshState, transact } from '../src/game/engine'
 import { encodeSave } from '../src/persistence/codec'
-import { slotEffectAtLevel } from '../src/presentation/upgradePreview'
+import {UiSessionContext,createUiSession} from '../src/ui/uiSession'
 import { fullBuild } from './fixtures/build'
 
 const text = (html: string) => html.replace(/<[^>]*>/g, '')
@@ -18,13 +18,13 @@ describe('Inventory upgrade quotes and effect previews', () => {
     const bought = transact(state, { type: 'upgrade-slot', slotId: 's1', mode: 'max' })
     expect(bought.pies).toBe('1'); expect(bought.slots[0].level).toBe(4)
   })
-  it('previews resource, addition and multiplication levels using their existing calculations', () => {
-    const state = fullBuild(), before = structuredClone(state)
-    expect(slotEffectAtLevel(state, 's2', 4)).toBe('+12 pies')
-    expect(slotEffectAtLevel(state, 's2', 5)).toBe('+15 pies')
-    expect(slotEffectAtLevel(state, 's6', 2)).toBe('+2.8 items')
-    expect(slotEffectAtLevel(state, 's7', 2)).toBe('×2.04 items')
-    expect(state).toEqual(before)
+  it('previews resource, addition and multiplication through the actual base-mode Inventory path',()=>{
+    for(const [id,level,expected] of [['s2',3,'+12 pies'],['s2',4,'+15 pies'],['s6',1,'+2.8 items'],['s7',1,'×2.04 items']] as const){
+      const state=fullBuild();state.pies=state.lifetimePies='1e+100';state.slots.find(slot=>slot.id===id)!.level=level
+      const before=encodeSave(state),memory=createUiSession({itemValues:'base'})
+      const html=renderToStaticMarkup(<UiSessionContext.Provider value={memory}><Inventory state={state} disabled={false} action={()=>{}} selection={{kind:'slot',id}} select={()=>{}}/></UiSessionContext.Provider>)
+      expect(text(html)).toContain(expected);expect(encodeSave(state)).toEqual(before)
+    }
   })
   it('shows the cumulative max wheel price, exponential effect and critical chance matching the bought levels', () => {
     const state = freshState(); state.guide.step = 10; state.rotations = state.lifetimeRotations = '1500'

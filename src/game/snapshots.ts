@@ -1,3 +1,4 @@
+import {SAVE_LIMITS} from './limits'
 import {interpretation,supportedInterpretation} from './interpretations'
 import { validateComboInputs } from './combos'
 import { SLOT_COLORS } from '../content/slotColors'
@@ -17,8 +18,9 @@ const integer = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128
 const angle = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 360
 function check(valid: unknown, id: string, message: string): asserts valid { if (!valid) throw new CalculationError(id, id + ": " + message) }
+const UPGRADE_CAP_ENTRIES = Object.freeze(Object.entries(SPIN_UPGRADE_CAPS))
 export function validateSpinUpgrades(value: unknown): asserts value is SpinUpgrades {
-  check(object(value) && Object.keys(value).length === Object.keys(SPIN_UPGRADE_CAPS).length && Object.entries(SPIN_UPGRADE_CAPS).every(([id, max]) => integer(value[id]) && value[id] <= max), 'SPIN_UPGRADES', 'Invalid saved calculation upgrade inputs.')
+  check(object(value) && Object.keys(value).length === UPGRADE_CAP_ENTRIES.length && UPGRADE_CAP_ENTRIES.every(([id, max]) => integer(value[id]) && value[id] <= max), 'SPIN_UPGRADES', 'Invalid saved calculation upgrade inputs.')
 }
 export function snapshotUpgrades(value: SpinUpgrades): SpinUpgrades {
   return { [UPGRADE.tastyPies]: value[UPGRADE.tastyPies], [UPGRADE.scrumptiousPies]: value[UPGRADE.scrumptiousPies], [UPGRADE.economicBoom]: value[UPGRADE.economicBoom], [UPGRADE.fasterWheels]: value[UPGRADE.fasterWheels], [UPGRADE.luckyWheels]: value[UPGRADE.luckyWheels], [UPGRADE.powerWheels]: value[UPGRADE.powerWheels] }
@@ -41,7 +43,7 @@ export function validateSpinSnapshot(spin: Spin): void {
   check(main?.operation === 'none' || main?.operation === 'resource', 'LANDING_MAIN', 'Invalid main resource operation.')
   if (main.operation === 'resource') check(main.currency === spin.mainCurrency, 'LANDING_TARGET', 'Invalid main currency.')
   for (const l of spin.landings) {
-    check(object(l) && text(l.wheelId) && text(l.wheelDefinitionId) && text(l.wheelName) && text(l.wheelColor) && integer(l.wheelLevel) && l.wheelLevel >= (spin.calculationVersion === 5 ? 1 : 0) && text(l.slotName) && integer(l.positionCount) && l.positionCount > 0 && l.positionCount <= 10000 && integer(l.index) && l.index < l.positionCount && angle(l.from) && angle(l.to) && typeof l.travel === 'number' && Number.isFinite(l.travel) && CURRENCIES.some(c=>c===l.currency) && isAmount(l.value) && isAmount(l.base), 'LANDING_SCHEMA', 'Invalid landing snapshot.')
+    check(object(l) && text(l.wheelId) && text(l.wheelDefinitionId) && text(l.wheelName) && text(l.wheelColor) && integer(l.wheelLevel) && l.wheelLevel >= (spin.calculationVersion === 5 ? 1 : 0) && text(l.slotName) && integer(l.positionCount) && l.positionCount > 0 && l.positionCount <= SAVE_LIMITS.positions && integer(l.index) && l.index < l.positionCount && angle(l.from) && angle(l.to) && typeof l.travel === 'number' && Number.isFinite(l.travel) && CURRENCIES.some(c=>c===l.currency) && isAmount(l.value) && isAmount(l.base), 'LANDING_SCHEMA', 'Invalid landing snapshot.')
     check(landedIndex(l.to, l.positionCount) === l.index && l.travel >= SPIN_RULES_V1.fullTurns * 360 && l.travel < (SPIN_RULES_V1.fullTurns + 1) * 360 && Math.abs(normalize(l.from + l.travel) - l.to) < 1e-7, 'LANDING_GEOMETRY', 'Landing and actual travel disagree.')
     check(object(l.critical) && integer(l.critical.chance) && sameCritical(l.critical, policy.critical(l.wheelId,l.wheelLevel,spin.upgrades,l.critical.roll,l.slotId!==null)), 'CRITICAL_RESULT', 'Critical rolls and their calculation disagree.')
     if (spin.calculationVersion >= 7) check(validItemRating(l.wheelQuality) && validItemRating(l.wheelPurity) && ['Resource', 'Support', 'Modifier'].includes(l.wheelType!) && (l.slotId === null ? l.slotQuality === 0 && l.slotPurity === 0 : validItemRating(l.slotQuality) && validItemRating(l.slotPurity)), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity or wheel type.')

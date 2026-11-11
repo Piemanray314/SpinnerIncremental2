@@ -14,18 +14,20 @@ function letters(group: number): string {
 const smallNames = ['million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion', 'undecillion', 'duodecillion', 'tredecillion', 'quattuordecillion', 'quindecillion', 'sexdecillion', 'septendecillion', 'octodecillion', 'novemdecillion'] as const
 const tens = [['', ''], ['deci', 'N'], ['viginti', 'MS'], ['triginta', 'NS'], ['quadraginta', 'NS'], ['quinquaginta', 'NS'], ['sexaginta', 'N'], ['septuaginta', 'N'], ['octoginta', 'MX'], ['nonaginta', '']] as const
 const hundreds = [['', ''], ['centi', 'NX'], ['ducenti', 'N'], ['trecenti', 'NS'], ['quadringenti', 'NS'], ['quingenti', 'NS'], ['sescenti', 'N'], ['septingenti', 'N'], ['octingenti', 'MX'], ['nongenti', '']] as const
+const simpleOnes=['','un','duo','','quattuor','quin','','','octo',''] as const
 function smallIllion(n: number): string {
   if (n < 20) return smallNames[n - 1]
   const one = n % 10, ten = Math.floor(n / 10) % 10, hundred = Math.floor(n / 100)
   const flags: string = (ten ? tens[ten] : hundreds[hundred])[1]
-  const ones = ['', 'un', 'duo', flags.includes('S') ? 'tres' : 'tre', 'quattuor', 'quin', flags.includes('S') ? 'ses' : flags.includes('X') ? 'sex' : 'se', flags.includes('M') ? 'septem' : flags.includes('N') ? 'septen' : 'septe', 'octo', flags.includes('M') ? 'novem' : flags.includes('N') ? 'noven' : 'nove']
-  return (ones[one] + tens[ten][0] + hundreds[hundred][0]).replace(/[ai]$/, '') + 'illion'
+  const prefix=one===3?(flags.includes('S')?'tres':'tre'):one===6?(flags.includes('S')?'ses':flags.includes('X')?'sex':'se'):one===7?(flags.includes('M')?'septem':flags.includes('N')?'septen':'septe'):one===9?(flags.includes('M')?'novem':flags.includes('N')?'noven':'nove'):simpleOnes[one]
+  return (prefix + tens[ten][0] + hundreds[hundred][0]).replace(/[ai]$/, '') + 'illion'
 }
 export function shortScaleName(group: number): string {
   if (!Number.isSafeInteger(group) || group < 1) throw new RangeError('Invalid short-scale group.')
   if (group === 1) return 'Thousand'
   const chunks: number[] = []
-  for (let n = group - 1; n > 0; n = Math.floor(n / 1000)) chunks.unshift(n % 1000)
+  for (let n = group - 1; n > 0; n = Math.floor(n / 1000)) chunks.push(n % 1000)
+  chunks.reverse()
   const name = chunks.map((n, i) => {
     const full = n === 0 ? 'nillion' : smallIllion(n)
     return i === chunks.length - 1 ? full : full.slice(0, -6) + 'illi'

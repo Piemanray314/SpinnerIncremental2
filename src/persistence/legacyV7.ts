@@ -1,3 +1,5 @@
+import {emptyInactiveWheels} from '../game/wheelContents'
+import {saveValidation} from './schema'
 import {legacyFeedEarnings} from '../game/feedEarnings'
 import {freshPrestige} from '../game/muffins'
 import {GUI_SCALE} from '../content/guiScale'
@@ -77,7 +79,7 @@ function readTrace(raw: unknown): Trace {
   const children = list(r.children, 2, readTrace)
   requireCheck(children.length === (op === 'value' ? 0 : 2), 'TRACE_ARITY', 'Invalid calculation operands.')
   requireCheck(typeof r.term === 'string' && Object.hasOwn(TERMS, r.term), 'TRACE_TERM', 'Unknown calculation meaning.')
-  return { term: r.term as TraceTerm, op, label: text(r.label), source: text(r.source), currency: choice(r.currency, CURRENCIES), target: choice(r.target, ['slot', 'reward', 'global', 'travel']), unit: choice(r.unit, [...CURRENCIES, 'factor', 'degrees', 'count']), value: decodeAmount(r.value), children }
+  return { term: r.term as TraceTerm, label: text(r.label), source: text(r.source), currency: choice(r.currency, CURRENCIES), target: choice(r.target, ['slot', 'reward', 'global', 'travel']), unit: choice(r.unit, [...CURRENCIES, 'factor', 'degrees', 'count']), value: decodeAmount(r.value), ...(op==='value'?{op,children:[] as const}:{op,children:[children[0],children[1]] as const}) }
 }
 function readCritical(raw: unknown): CriticalResult { const r = object(raw); return { chance: number(r.chance), roll: number(r.roll), hits: number(r.hits), calculation: readTrace(r.calculation) } }
 function readLanding(raw: unknown): Landing {
@@ -128,14 +130,15 @@ export function decodeLegacySave(raw: unknown, policy: RulesPolicy = RULES_POLIC
     const legacy = r.version === 6
     requireCheck(legacy || r.version === 7, 'SAVE_VERSION', 'This save version is not supported.')
     const revision = number(r.revision)
-    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 19 : 18), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
+    requireCheck(Number.isSafeInteger(revision) && revision >= 0 && revision <= Number.MAX_SAFE_INTEGER - (legacy ? 20 : 19), 'MIGRATION_COUNTER', 'The previous save revision cannot advance safely.')
     requireCheck((r.settled === 0) === (r.last === null), 'SPIN_HISTORY', 'Missing previous completed spin.')
-    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), hideMaxed: true, version: 24, muffins:'0',lifetimeMuffins:'0',prestige:freshPrestige(), guiScale:GUI_SCALE.default, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(0), slotcha: freshSlotcha(), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 16 : 15),
+    const state: GameState = { numberFormat: r.numberFormat === undefined ? 'standard' : choice(r.numberFormat, NUMBER_FORMATS), notifications: legacy ? freshNotifications() : readNotifications(r.notifications), showNotifications: legacy ? true : boolean(r.showNotifications), automatic: legacy ? false : boolean(r.automatic), hideMaxed: true, version: 26, dragAndDrop:true, confirmScrapping:true,slotRescueReadyAt:0, muffins:'0',lifetimeMuffins:'0',prestige:freshPrestige(), guiScale:GUI_SCALE.default, wheelScrapUnlocked:false, guide:freshGuide(), playtime:freshPlaytime(0), slotcha: freshSlotcha(), tuning: text(r.tuning), rulesRevision: text(r.rulesRevision), upgradeSpending: readSpending(r.upgradeSpending, legacy), creditedRefunds: legacy && r.creditedRefunds === undefined && r.rulesRevision === 'rules-1' ? {} : readCosts(r.creditedRefunds), revision: revision + (legacy ? 18 : 17),
       pies: decodeAmount(r.pies), rotations: decodeAmount(r.rotations), lifetimePies: decodeAmount(r.lifetimePies), lifetimeRotations: decodeAmount(r.lifetimeRotations), scraps: '0', lifetimeScraps: '0',
       slots: list(r.slots, 256, s => readSlot(s, legacy)), wheels: list(r.wheels, 64, w => readWheel(w, legacy)), inventory: list(r.inventory, 256, text), loadout: readLoadout(r.loadout), upgrades: readUpgrades(r.upgrades, legacy),
       nextSlot: number(r.nextSlot), accepted: number(r.accepted), settled: number(r.settled), pending: readSpin(r.pending), last: readSpin(r.last),
       reducedMotion: boolean(r.reducedMotion), showWheelResults: boolean(r.showWheelResults), diagnostics: list(r.diagnostics, 20, readDiagnostic) }
     state.prestige.earned=legacyFeedEarnings(state)
-    return { ...migrateRules(expandLegacyFrames(reconcileCapacity(validateBeforeCapacityUpdate(protectLegacyItems(state),state.rulesRevision))), policy), last: null }
+    const validated=migrateRules(expandLegacyFrames(reconcileCapacity(validateBeforeCapacityUpdate(protectLegacyItems(state),state.rulesRevision))),policy,saveValidation(true).state)
+    return saveValidation().state({...emptyInactiveWheels(validated),last:null},validated.rulesRevision)
   } catch (error) { if (error instanceof SaveProblem) throw error; throw new SaveProblem('SAVE_SHAPE', 'The local save contains an invalid snapshot or numeric value.') }
 }

@@ -1,6 +1,6 @@
 import {muffinIds,muffinPrice} from './muffins'
 import { UPGRADE } from '../content/upgradeIds'
-import { UPGRADES } from '../content/upgrades'
+import { UPGRADE_BY_ID } from '../content/upgrades'
 import type { UpgradeDefinition } from '../content/upgrades'
 import { assertNever, ConfigurationError, NumericRangeError, requireConfiguration } from './errors'
 import { priceCosts, validatePrice } from './prices'
@@ -13,6 +13,8 @@ import { individualPrices } from './individualPrices'
 import { quoteSlotLevels } from './individualQuotes'
 import { maxSlotLevel } from './entities'
 import { TUNING } from '../content/tuning'
+const FACTORIALS = [1]
+for (let n = 1; n <= 19; n++) FACTORIALS.push(FACTORIALS[n - 1] * n)
 
 export const slotPrestige = (slot: SlotInstance) => Math.floor((slot.level - 1) / TUNING.levelsPerTier)
 export const canPrestigeSlot = (slot: SlotInstance) => slot.level % TUNING.levelsPerTier === 0 && slot.level < maxSlotLevel(slot)
@@ -60,7 +62,7 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
       switch (rule) {
         case 'muffin':throw new ConfigurationError('PRICE_KIND','Muffin price dispatch failed.')
         case 'rating-cap':value=decimal(2).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
-        case 'rating-min':value=decimal(5).times(Array.from({length:level},(_,i)=>i+1).reduce((a,b)=>a*b,1)).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
+        case 'rating-min':value=decimal(5).times(FACTORIALS[level]).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
         case 'rng':value=decimal(level).pow(2).div(4).times(decimal('1.1').pow(level)).floor().clamp(1,Infinity);currency='scraps';break
         case 'autospin':value=decimal('1e6').times(decimal(10).pow(level));currency='pies';break
         case 'bargain':value=decimal('1e6').times(decimal(100).pow(level));currency='pies';break
@@ -82,7 +84,7 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
   return price
 }
 export function globalCost(id: UpgradeId, level: number): Price {
-  const definition = UPGRADES.find(u => u.id === id)
+  const definition = UPGRADE_BY_ID.get(id)
   if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade: ' + id)
   return upgradeCost(definition, level)
 }
@@ -115,8 +117,11 @@ export function quotePurchase(state: Partial<Record<Currency, string>>, from: nu
       if(previous)return previous
       const price=costAt(level);prices.set(level,price);return price
     }
+    const totals = new Map<number, Costs>()
     const affordable = (count: number) => {
-      try { return canAfford(state, consecutiveCosts(from, count, priceAt, options)) }
+      const cached = totals.get(count)
+      if (cached) return canAfford(state, cached)
+      try { const total = consecutiveCosts(from, count, priceAt, options); totals.set(count, total); return canAfford(state, total) }
       catch (error) { if (error instanceof NumericRangeError) return false; throw error }
     }
     let low = 0, high = 1
@@ -127,7 +132,7 @@ export function quotePurchase(state: Partial<Record<Currency, string>>, from: nu
       if (affordable(mid)) low = mid
       else high = mid
     }
-    const costs = low ? consecutiveCosts(from, low, priceAt, options) : priceCosts(priceAt(from))
+    const costs = low ? totals.get(low)! : priceCosts(priceAt(from))
     return { count: low, costs, from, to: from + low, capped: false, free: Object.keys(costs).length === 0 }
   } catch (error) {
     if (error instanceof ConfigurationError) return { count: 0, costs: {}, from, to: from, capped: false, unavailable: 'configuration', problem: { checkId: error.checkId, detail: error.message } }

@@ -7,7 +7,13 @@ import { minus, plus } from '../game/numbers'
 import { requireCheck, SaveProblem } from './errors'
 import { validateSave } from './schema'
 
-export function migrationPath(from: string, policy: RulesPolicy): readonly PriceMigration[] {
+const currentPaths=new Map<string,readonly PriceMigration[]>()
+export function migrationPath(from:string,policy:RulesPolicy):readonly PriceMigration[]{
+ if(policy!==RULES_POLICY)return checkedMigrationPath(from,policy)
+ const cached=currentPaths.get(from);if(cached)return cached
+ const path=Object.freeze(checkedMigrationPath(from,policy));currentPaths.set(from,path);return path
+}
+function checkedMigrationPath(from: string, policy: RulesPolicy): PriceMigration[] {
   const validId = (v: string) => typeof v === 'string' && v.length > 0 && v.length <= 128
   requireCheck(validId(policy.current) && policy.migrations.length <= 64, 'MIGRATION_POLICY', 'Invalid rules migration configuration.')
   const sources = new Set<string>(), targets = new Set<string>()
@@ -37,9 +43,9 @@ export function migrationPath(from: string, policy: RulesPolicy): readonly Price
   }
   return path
 }
-export function migrateRules(input: GameState, policy: RulesPolicy = RULES_POLICY): GameState {
+export function migrateRules(input: GameState, policy: RulesPolicy = RULES_POLICY, validate = validateSave): GameState {
   const path = migrationPath(input.rulesRevision, policy)
-  let state = validateSave(input, input.rulesRevision)
+  let state = validate(input, input.rulesRevision)
   for (const step of path) {
     const next = structuredClone(state)
     for (const id of step.refundUpgrades) {
@@ -54,7 +60,7 @@ export function migrateRules(input: GameState, policy: RulesPolicy = RULES_POLIC
     requireCheck(next.revision < Number.MAX_SAFE_INTEGER, 'MIGRATION_COUNTER', 'The save revision cannot advance safely.')
     next.rulesRevision = step.to; next.revision++
     // Lifetimes and accepted/history snapshots are deliberately unchanged.
-    state = validateSave(next, step.to)
+    state = validate(next, step.to)
   }
-  return validateSave(state, policy.current)
+  return state
 }

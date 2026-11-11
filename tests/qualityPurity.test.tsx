@@ -61,7 +61,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(24); expect(state.revision).toBe(v8.pending.revision + 18)
+    expect(state.version).toBe(freshState().version); expect(state.revision).toBe(v8.pending.revision + 20)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)
@@ -99,8 +99,8 @@ describe('preserved schema-8 progress and frozen accepted interpretation', () =>
 })
 
 describe('Build focus and common item previews', () => {
-  it('selects the mounted slot and its inactive owned wheel without activating or moving either', () => {
-    const state = fullBuild(); state.loadout.supportWheelIds = []
+  it('selects the mounted slot and its equipped wheel without moving either', () => {
+    const state = fullBuild()
     const before = structuredClone(state), selection = { kind: 'slot' as const, id: 's6' }
     expect(buildFocus(state, selection)).toMatchObject({ kind: 'slot', wheelId: 'add', position: 0, inventoryId: 's6' })
     const html = renderToStaticMarkup(<BuildEditor state={state} disabled={false} action={() => {}} openItem={() => {}} selection={selection} />)
@@ -164,7 +164,7 @@ describe('atomic rating/preference checkpoint migration and local diagnostics', 
     const malformed = encodeSave(freshState()); malformed.slots[0].q = 21
     await records(factory, store => { store.put(malformed, 'current'); store.put(encodeSave(decodeSave(v8.pending)), 'backup') })
     try {
-      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version:24 } })
+      expect(await repository.load()).toMatchObject({ kind: 'recovery', checkId: 'ITEM_QUALITY_PURITY', backup: { version:freshState().version } })
       expect(await record(factory, 'current')).toEqual(malformed)
       expect(await record(factory, 'integrity-diagnostic')).toEqual({ checkId: 'ITEM_QUALITY_PURITY', context: 'Local item inconsistency; no account flag or cheating conclusion.' })
       await repository.recover()

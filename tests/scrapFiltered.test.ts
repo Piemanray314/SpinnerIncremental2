@@ -40,7 +40,7 @@ describe('filtered slot disposal',()=>{
  })
  it('shows the requested confirmation copy and Yes/No controls',()=>{
   const html=renderToStaticMarkup(createElement(ScrapFilteredDialog,{disabled:false,problem:null,cancel:()=>{},confirm:()=>{}}))
-  expect(html).toContain('Are you sure you want to scrap all?');expect(html).toContain('This will scrap all currently filtered items that are not currently equipped.')
+  expect(html).toContain('Are you sure you want to scrap');expect(html).toContain('The following slots will be scrapped:')
   expect(html).toContain('>Yes</button>');expect(html).toContain('>No</button>');expect(html).toContain('scrap-filtered-dialog')
  })
 })

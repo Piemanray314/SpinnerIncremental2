@@ -11,7 +11,7 @@ import {encodeSave} from '../src/persistence/codec'
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals()})
 describe('inventory projection caches',()=>{
   it('reuses numeric slot values across notification/balance snapshots and invalidates economic inputs',()=>{
-    const state=freshState(),before=encodeSave(state),read=createSlotValueCache(),spy=vi.spyOn(trace,'slotValue')
+    const state=freshState(),before=encodeSave(state),read=createSlotValueCache(),spy=vi.spyOn(trace,'slotCalculation')
     expect(read(state,'effective')('s1')).toBe('1')
     const seen=structuredClone(state);seen.notifications.inventorySlots=[];seen.pies='100'
     expect(read(seen,'effective')('s1')).toBe('1');expect(spy).toHaveBeenCalledOnce()
@@ -51,9 +51,10 @@ describe('inventory projection caches',()=>{
       expect(quote.one).toEqual(canPrestigeSlot(changed)?slotPrestigeQuote(state,changed):slotLevelQuote(state,changed,1))
       expect(quote.max).toEqual(slotLevelQuote(state,changed,'max'))
     }
-    const wheel=state.wheels[0],quote=read(state,wheel,'wheel')
-    expect(quote.max).toEqual(quotePurchase(state,wheel.level,Number.MAX_SAFE_INTEGER,'max',level=>wheelCost(level,wheel),{monotone:true}))
-    expect(read(structuredClone(state),{...wheel,name:'Other'},'wheel')).toBe(quote)
+    const wheelState={...state,rotations:'1000000'},wheel=state.wheels[0],quote=read(wheelState,wheel,'wheel')
+    expect(quote.max.count).toBeGreaterThan(0)
+    expect(quote.max).toEqual(quotePurchase(wheelState,wheel.level,Number.MAX_SAFE_INTEGER,'max',level=>wheelCost(level,wheel),{monotone:true}))
+    expect(read(structuredClone(wheelState),{...wheel,name:'Other'},'wheel')).toBe(quote)
   })
   it('calculates each pure level price once while retaining exact cumulative pricing',()=>{
     const price=vi.fn((level:number)=>({pies:String(level+1)}))

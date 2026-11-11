@@ -1,9 +1,11 @@
+import type {Trace} from '../src/game/types'
+import {compactTrace} from './fixtures/traces'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { acceptSpin, freshState, settleSpin } from '../src/game/engine'
-import { categoryOf, compactTrace, findTrace, selectedTrace, selectionFor } from '../src/game/explanation'
+import { categoryOf, findTrace, selectedTrace, selectionFor } from '../src/game/explanation'
 import { slotCalculation } from '../src/game/trace'
 import { expression } from '../src/presentation/calculations'
 import { fullBuild , payingRandom } from './fixtures/build'
@@ -70,7 +72,7 @@ describe('grouped explanations and progressive glossary', () => {
     expect(categoryOf(base)).toBe('base')
     expect(selectedTrace(spin, key)?.value).toBe('3')
     expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('9.908333333333333333333333333333333333333')
-    spin.rotations.children.reverse() // Isolated rendering fixture, never paid/saved.
+    spin.rotations.children=[...spin.rotations.children].reverse() as [Trace,Trace] // Isolated rendering fixture, never paid/saved.
     expect(selectedTrace(spin, { scope: 'reward', term: 'travel.rotations' })?.value).toBe('9.908333333333333333333333333333333333333')
     const html = renderToStaticMarkup(createElement(Breakdown, { spin }))
     expect(html).not.toContain('misleading'); expect(html).toContain('Expand Wheel Travel')

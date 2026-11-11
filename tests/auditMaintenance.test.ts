@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { IDBFactory } from 'fake-indexeddb'
+import { IDBFactory,IDBKeyRange } from 'fake-indexeddb'
 import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { consistencyChecks } from '../src/game/consistency'
 import { encodeSave, decodeSave } from '../src/persistence/codec'
@@ -19,7 +19,7 @@ import { nextRevision } from '../src/game/revision'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { fullBuild, payingRandom } from './fixtures/build'
 import type { CloudEnv } from '../server/cloud/types'
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {vi.restoreAllMocks();vi.unstubAllGlobals()})
 describe('conservative report timestamps', () => {
   it('accepts legacy, old offline and clock-change reports, including the future grace boundary', () => {
     for (const value of [undefined, 0, 1, 10000, 10000 + MAX_FUTURE_REPORT_MS])
@@ -212,6 +212,7 @@ describe('persisted explicit cloud requests', () => {
       await f.write('pre-local-recovery:4', { current: { version: 999 } })
       await new Promise<void>((resolve, reject) => {
         const tx = f.db.transaction('saves', 'readwrite')
+        vi.stubGlobal('IDBKeyRange',IDBKeyRange)
         pruneRedundantArchives(tx.objectStore('saves'))
         tx.oncomplete = () => resolve()
         tx.onabort = () => reject(tx.error)

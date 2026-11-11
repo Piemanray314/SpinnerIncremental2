@@ -28,15 +28,17 @@ const grouped = (value: string, grouping: boolean) => {
 }
 const scaled = (value: Decimal) => value.e >= 6 || value.e < -6
 const exactText = (value: Decimal, grouping: boolean) => scaled(value) ? value.toExponential() : grouped(value.toFixed(), grouping)
-export function presentNumber(value: Numeric, options: FormatOptions = {}): NumberPresentation {
-  const n = decimal(value)
+export const presentNumber=(value:Numeric,options:FormatOptions={}):NumberPresentation=>presentDecimal(decimal(value),options)
+// Internal presentation path; Decimal operations below are non-mutating.
+export function presentDecimal(n:Decimal, options: FormatOptions = {}): NumberPresentation {
   if (!n.isFinite()) throw new RangeError('A finite numeric value is required for presentation.')
   const display = options.display ?? 'compact', grouping = options.grouping ?? true
   const digits = options.significantDigits ?? (display === 'detailed' ? 12 : 3)
   const places = options.decimalPlaces ?? (display === 'detailed' ? 6 : 0)
   if (!Number.isInteger(digits) || digits < 1 || digits > 40 || !Number.isInteger(places) || places < 0 || places > 40) throw new RangeError('Presentation precision must be within the supported 40 digits.')
-  const exact = exactText(n, grouping)
-  if (display === 'exact') return { text: exact, exact, rounded: false }
+  let cachedExact:string|undefined
+  const exact = () => cachedExact ??= exactText(n, grouping)
+  if (display === 'exact') return { text: exact(), exact: exact(), rounded: false }
   let shown = options.rounding === 'significant' || scaled(n) ? n.toSignificantDigits(digits, D.ROUND_HALF_UP) : n.toDecimalPlaces(places, D.ROUND_HALF_UP)
   // Preserve nonzero magnitudes and distinguish fractional values from exact ±1.
   if (options.rounding !== 'significant' && (!n.isZero() && shown.isZero() || !options.allowRoundedOne && !n.abs().eq(1) && shown.abs().eq(1))) {
@@ -44,7 +46,7 @@ export function presentNumber(value: Numeric, options: FormatOptions = {}): Numb
     if (!n.abs().eq(1) && shown.abs().eq(1)) shown = n
   }
   const text = scaled(shown) ? (options.notation ?? DEFAULT_NOTATION).format(new D(shown), digits) : grouped(shown.toFixed(), grouping)
-  return { text: options.rounding === 'significant' && !n.abs().eq(1) && shown.abs().eq(1) ? '≈' + text : text, exact, rounded: !shown.eq(n) }
+  return { text: options.rounding === 'significant' && !n.abs().eq(1) && shown.abs().eq(1) ? '≈' + text : text, get exact(){return exact()}, rounded: !shown.eq(n) }
 }
 export const formatNumber = (value: Numeric, options: FormatOptions = {}) => presentNumber(value, options).text
 export const formatMultiplier = (value: Numeric, options: FormatOptions = {}) => '×' + formatNumber(value, { ...EFFECT_FORMAT, ...options })
@@ -53,10 +55,10 @@ export const formatPercentage = (value: Numeric, options: FormatOptions = {}) =>
 export function formatDuration(milliseconds: Numeric, options: FormatOptions & { readonly style?: 'long' | 'short' } = {}): string {
   const seconds = decimal(milliseconds).div(1000)
   if (!seconds.isFinite() || seconds.isNegative()) throw new RangeError('A finite nonnegative duration is required.')
-  const text = formatNumber(seconds.toString(), { ...EFFECT_FORMAT, ...options })
+  const text = presentDecimal(seconds, { ...EFFECT_FORMAT, ...options }).text
   return options.style === 'short' ? text + 's' : text + (seconds.eq(1) ? ' second' : ' seconds')
 }
 
 export const breakdownOptions = (value: Numeric): FormatOptions => ({ rounding: 'significant', significantDigits: decimal(value).abs().lt('1e6') ? 6 : 3, grouping: false })
 export const rewardOptions = (value: Numeric): FormatOptions => decimal(value).abs().gte(1) ? { decimalPlaces: 0, allowRoundedOne: true } : breakdownOptions(value)
-export const wheelLabelOptions = (value: Numeric): FormatOptions => decimal(value).abs().gt(99) ? { decimalPlaces: 0, grouping: false } : decimal(value).abs().gt(9) ? { decimalPlaces: 1, grouping: false } : { rounding: 'significant', significantDigits: 3, grouping: false }
+export const wheelLabelOptions = (value: Numeric): FormatOptions => {const n=decimal(value).abs();return n.gt(99)?{decimalPlaces:0,grouping:false}:n.gt(9)?{decimalPlaces:1,grouping:false}:{rounding:'significant',significantDigits:3,grouping:false}}

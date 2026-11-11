@@ -17,17 +17,17 @@ export function wheelDefinition(wheel: Pick<WheelInstance, 'definitionId'>) {
   if (!Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId)) throw new ConfigurationError('WHEEL_DEFINITION', 'Unknown wheel definition.')
   return WHEEL_DEFINITIONS[wheel.definitionId]
 }
-export function getSlot(state: GameState, id: string) {
+export function getSlot(state: Pick<GameState,'slots'>, id: string) {
   const slot = state.slots.find(s => s.id === id)
   if (!slot) throw new RuleRejection('Select an owned slot.')
   return slot
 }
-export function getWheel(state: GameState, id: string) {
+export function getWheel(state: Pick<GameState,'wheels'>, id: string) {
   const wheel = state.wheels.find(w => w.id === id)
   if (!wheel) throw new RuleRejection('Select an owned wheel.')
   return wheel
 }
-export const activeWheels = (state: GameState) => [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].map(id => getWheel(state, id))
+export const activeWheels = (state: Pick<GameState,'wheels'|'loadout'>) => [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].map(id => getWheel(state, id))
 export const slotType = (slot: Pick<SlotInstance, 'definitionId'>): ItemType => {
   return effectType(slotDefinition(slot).effect.type)
 }
@@ -49,9 +49,10 @@ export function slotCapacity(slot: SlotInstance): number {
 export const usedCapacity = (state: GameState, wheel: WheelInstance) => wheel.slots.reduce<number>((total, id) => total + (id === null ? 0 : slotCapacity(getSlot(state, id))), 0)
 export function slotPlacement(state: GameState, id: string) {
   const wheel = state.wheels.find(w => w.slots.includes(id))
-  return wheel ? 'Equipped in ' + (activeWheels(state).some(w => w.id === wheel.id) ? 'Active Wheel: ' : 'Wheel: ') + wheelName(wheel) : 'Not Equipped'
+  return wheel ? 'Equipped in ' + wheelName(wheel) : 'Not Equipped'
 }
 export function replacementProblem(state: GameState, wheel: WheelInstance, position: number, slotId: string) {
+  if (!activeWheels(state).some(active=>active.id===wheel.id)) return 'Equip this wheel before adding slots.'
   if (!Number.isInteger(position) || position < 0 || position >= wheel.slots.length) return 'Select a wheel position.'
   if (!state.inventory.includes(slotId)) return 'Select an available inventory slot.'
   const definition = wheelDefinition(wheel), slot = getSlot(state, slotId)

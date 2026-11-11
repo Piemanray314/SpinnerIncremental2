@@ -1,6 +1,8 @@
+import {validatedRecords} from './validatedRecords'
+import { openSaveDatabase } from './database'
 import { needsUpgradeCatalogUpdate } from './upgradeCatalog'
 import {pruneRedundantArchives} from './archiveRetention'
-import {PRESERVING_ARCHIVES} from './sourceFormats'
+import {PRESERVING_ARCHIVES,preservingSource} from './sourceFormats'
 import { frameRepairPlan } from './frameRepair'
 import { CHECKPOINT_RECENT, CHECKPOINT_OLDER, CHECKPOINT_INTERVAL_MS, readCheckpoint, rebaseCheckpoints } from './checkpoints'
 import { freshState } from '../game/engine'
@@ -23,29 +25,32 @@ export type Loaded =
 
 export class SaveRepository {
   private db: IDBDatabase | null = null
+  private opening: Promise<void> | null = null
+  private connectionGeneration = 0
   private factory: IDBFactory | undefined
   private name: string
   private policy: RulesPolicy
+  private readonly records=validatedRecords((raw:unknown)=>this.decode(raw),state=>state.revision)
+  private storedRevision=(raw:unknown)=>this.policy===RULES_POLICY?this.records.revision(raw):this.decode(raw).revision
   private policyChecked = false
   private now:()=>number
   constructor(factory: IDBFactory | undefined, name = 'spinner-incremental-local', policy: RulesPolicy = RULES_POLICY, now:()=>number=()=>Date.now()) { this.now=now; this.factory = factory; this.name = name; this.policy = policy }
   private decode = (raw: unknown) => decodeSave(raw, this.policy)
   private encode = (state: GameState) => encodeSave(state, this.policy)
-  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && ([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,22,23].includes((raw as { version: number }).version) || (raw as GameState).version === 24 && ((raw as GameState).rulesRevision !== this.policy.current || needsUpgradeCatalogUpdate(raw))) }
+  private needsMigration(raw: unknown) { return typeof raw === 'object' && raw !== null && (preservingSource((raw as {version:unknown}).version) || (raw as GameState).version === 26 && ((raw as GameState).rulesRevision !== this.policy.current || needsUpgradeCatalogUpdate(raw))) }
   async open() {
     if (!this.policyChecked) { migrationPath(this.policy.current, this.policy); this.policyChecked = true }
     if (this.db) return
+    if (this.opening) return this.opening
     if (!this.factory) throw new Error('Local storage is unavailable.')
-    this.db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = this.factory!.open(this.name, 1)
-      request.onupgradeneeded = () => request.result.createObjectStore('saves')
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error('Another tab is holding an older save connection. Close it and retry.'))
-      request.onsuccess = () => {
-        request.result.onversionchange = () => { request.result.close(); this.db = null }
-        resolve(request.result)
-      }
+    const generation = this.connectionGeneration
+    const opening = openSaveDatabase(this.factory, { name: this.name, create: true, blocked: 'Another tab is holding an older save connection. Close it and retry.' }).then(db => {
+      if (generation !== this.connectionGeneration) { db.close(); throw new Error('The save connection was closed. Retry the action.') }
+      db.onversionchange = () => { db.close(); if (this.db === db) this.db = null }
+      this.db = db
     })
+    this.opening = opening
+    try { await opening } finally { if (this.opening === opening) this.opening = null }
   }
   private async readRecords(): Promise<{ current: unknown; backup: unknown; recent: unknown; older: unknown }> {
     await this.open()
@@ -90,16 +95,33 @@ export class SaveRepository {
   private retainCheckpoint(store: IDBObjectStore, save: unknown, recent: unknown, older: unknown) {
     const now = this.now()
     if (!Number.isSafeInteger(now) || now < 0) return
-    // No history decoding on animation updates, and only inspect old payloads
-    // on a write when a checkpoint rotation is actually due.
-    if (record(recent) && Number.isSafeInteger(recent.capturedAt) && Number(recent.capturedAt) >= 0 && now - Number(recent.capturedAt) < CHECKPOINT_INTERVAL_MS) return
-    let previous: ReturnType<typeof readCheckpoint> = null
-    try { previous = readCheckpoint(recent, this.decode) } catch (error) { if (!(error instanceof SaveProblem)) throw error; if (protectedFailure(error)) return }
-    try { readCheckpoint(older, this.decode) } catch (error) { if (!(error instanceof SaveProblem)) throw error; if (protectedFailure(error)) return }
-    // Keep snapshots spaced apart rather than replacing every checkpoint with
-    // consecutive autosaves. Rotation is atomic with the already-validated save.
-    if (previous) store.put(previous.envelope, CHECKPOINT_OLDER)
-    store.put({ version: 1, capturedAt: now, save }, CHECKPOINT_RECENT)
+    if (record(recent) && Number.isSafeInteger(recent.capturedAt) && Number(recent.capturedAt) >= 0) {
+      const age = now - Number(recent.capturedAt)
+      if (age >= 0 && age < CHECKPOINT_INTERVAL_MS) return
+    }
+    let previous: ReturnType<typeof readCheckpoint> = null, recentUnreadable = false, olderUnreadable = false
+    try { previous = readCheckpoint(recent, this.decode) } catch (error) {
+      if (!(error instanceof SaveProblem)) throw error
+      if (protectedFailure(error)) return
+      recentUnreadable = true
+    }
+    try { readCheckpoint(older, this.decode) } catch (error) {
+      if (!(error instanceof SaveProblem)) throw error
+      if (protectedFailure(error)) return
+      olderUnreadable = true
+    }
+    const point = { version: 1, capturedAt: now, save }
+    if (previous && now < previous.envelope.capturedAt) {
+      store.add({ recent, older }, 'pre-clock-checkpoint-rebase:' + crypto.randomUUID())
+      store.put(point, CHECKPOINT_RECENT); store.put(point, CHECKPOINT_OLDER)
+      return
+    }
+    if (recentUnreadable) store.add(recent, 'unreadable-checkpoint-recent:' + crypto.randomUUID())
+    if (previous) {
+      if (olderUnreadable) store.add(older, 'unreadable-checkpoint-older:' + crypto.randomUUID())
+      store.put(previous.envelope, CHECKPOINT_OLDER)
+    }
+    store.put(point, CHECKPOINT_RECENT)
   }
   async repairFrames(): Promise<void> {
     await this.open()
@@ -114,7 +136,7 @@ export class SaveRepository {
           const repaired = this.encode(plan.current), recovery = this.encode(plan.backup)
           const archiveKey = 'pre-support-frame-repair:' + this.now() + ':' + plan.current.revision
           store.add({ current: current.result, backup: backup.result }, archiveKey)
-          rebaseCheckpoints(store, repaired, this.now(), archiveKey)
+          rebaseCheckpoints(store, repaired, this.now(), archiveKey,error=>{failure=error})
           store.put(repaired, 'current'); store.put(recovery, 'backup')
           pruneRedundantArchives(store)
         } catch (error) { failure = error; tx.abort() }
@@ -126,25 +148,25 @@ export class SaveRepository {
   private async migrateRecords(): Promise<GameState> {
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
-      const current = store.get('current'), backup = store.get('backup'), archives=PRESERVING_ARCHIVES.map(plan=>({plan,request:store.get(plan.key)}))
-      let state: GameState, failure: unknown
-      archives[archives.length-1].request.onsuccess = () => {
-        try {
-          state = this.decode(current.result)
-          let recovery = state
-          try { if (backup.result !== undefined) recovery = this.decode(backup.result) } catch (error) { if (protectedFailure(error)) throw error }
-          if (!this.needsMigration(current.result) && !this.needsMigration(backup.result)) return
-          const pair={current:current.result,backup:backup.result}
-          if ([current.result,backup.result].some(needsUpgradeCatalogUpdate)) store.add(pair, 'pre-upgrade-catalog:' + crypto.randomUUID())
-          const versions=[current.result,backup.result].map(raw=>Number((raw as {version?:number})?.version))
-          // v13/v14 historically used their dedicated archives; keep their keys.
-          for(const {plan,request} of archives){
-            const needed=plan.before<=15?versions.includes(plan.before-1):versions.some(version=>version<plan.before)
-            if(needed&&request.result===undefined)store.put(pair,plan.key)
-          }
-          if(!versions.includes(13)&&!versions.includes(14))store.put(pair,'pre-rules-migration')
-          store.put(this.encode(state), 'current'); store.put(this.encode(recovery), 'backup')
-        } catch (error) { failure = error; tx.abort() }
+      const current=store.get('current'),backup=store.get('backup')
+      let state:GameState,failure:unknown
+      backup.onsuccess=()=>{
+       try{
+        state=this.decode(current.result)
+        let recovery=state
+        try{if(backup.result!==undefined)recovery=this.decode(backup.result)}catch(error){if(protectedFailure(error))throw error}
+        if(!this.needsMigration(current.result)&&!this.needsMigration(backup.result))return
+        const pair={current:current.result,backup:backup.result},versions=[current.result,backup.result].map(raw=>Number((raw as {version?:number})?.version))
+        const archives=PRESERVING_ARCHIVES.filter(plan=>plan.before<=15?versions.includes(plan.before-1):versions.some(version=>version<plan.before)).map(plan=>({plan,request:store.get(plan.key)}))
+        const write=()=>{try{
+         if([current.result,backup.result].some(needsUpgradeCatalogUpdate))store.add(pair,'pre-upgrade-catalog:'+crypto.randomUUID())
+         for(const {plan,request} of archives)if(request.result===undefined)store.put(pair,plan.key)
+         if(!versions.includes(13)&&!versions.includes(14))store.put(pair,'pre-rules-migration')
+         store.put(this.encode(state),'current');store.put(this.encode(recovery),'backup')
+        }catch(error){failure=error;tx.abort()}}
+        if(archives.length)archives[archives.length-1].request.onsuccess=write
+        else write()
+       }catch(error){failure=error;tx.abort()}
       }
       tx.oncomplete = () => resolve(state)
       tx.onabort = () => reject(failure ?? tx.error ?? new Error('The rules update could not be saved. Original records were preserved.'))
@@ -175,7 +197,7 @@ export class SaveRepository {
           state.rulesRevision = this.policy.current
           const wire = this.encode(state)
           if (archive.result === undefined) store.put({ current: current.result, backup: backup.result }, 'pre-guide-reset-v13')
-          rebaseCheckpoints(store, wire, this.now(), 'pre-guide-reset-v13')
+          rebaseCheckpoints(store, wire, this.now(), 'pre-guide-reset-v13',error=>{failure=error})
           store.put(wire, 'current'); store.put(wire, 'backup')
           pruneRedundantArchives(store)
         } catch (error) { failure = error; tx.abort() }
@@ -186,7 +208,8 @@ export class SaveRepository {
   }
   async save(next: GameState, expectedRevision: number | null): Promise<void> {
     const wire = this.encode(next)
-    this.decode(wire) // Refuse an unreadable serialized result before any checkpoint is overwritten.
+    const readable=this.decode(wire) // Public writer round-trip remains a strict independent boundary.
+    if(this.policy===RULES_POLICY)this.records.remember(wire,readable)
     await this.open()
     return new Promise((resolve, reject) => {
       const tx = this.db!.transaction('saves', 'readwrite'), store = tx.objectStore('saves')
@@ -197,12 +220,15 @@ export class SaveRepository {
         try {
           if (request.result === undefined && (backup.result !== undefined || recent.result !== undefined || older.result !== undefined)) throw new RevisionConflict('Reload to recover the existing checkpoint before creating progress.')
           if (this.needsMigration(request.result) || this.needsMigration(backup.result)) throw new RevisionConflict('Reload to finish the rules update before saving.')
-          try { if (backup.result !== undefined) this.decode(backup.result) } catch (error) { if (protectedFailure(error)) throw error }
-          const previous = request.result === undefined ? null : this.decode(request.result)
-          if ((previous?.revision ?? null) !== expectedRevision) throw new RevisionConflict('The save changed in another tab. Reload before continuing.')
-          if (previous && next.revision !== previous.revision + 1) throw new CalculationError('SAVE_REVISION', 'Save revision did not advance exactly once.')
-          this.retainCheckpoint(store, previous ? request.result : wire, recent.result, older.result)
-          store.put(previous ? request.result : wire, 'backup')
+          try { if (backup.result !== undefined) this.storedRevision(backup.result) } catch (error) {
+            if (!(error instanceof SaveProblem) || protectedFailure(error)) throw error
+            store.add(backup.result, 'unreadable-rolling-backup:' + crypto.randomUUID())
+          }
+          const previousRevision = request.result === undefined ? null : this.storedRevision(request.result)
+          if (previousRevision !== expectedRevision) throw new RevisionConflict('The save changed in another tab. Reload before continuing.')
+          if (previousRevision!==null && next.revision !== previousRevision + 1) throw new CalculationError('SAVE_REVISION', 'Save revision did not advance exactly once.')
+          this.retainCheckpoint(store, previousRevision!==null ? request.result : wire, recent.result, older.result)
+          store.put(previousRevision!==null ? request.result : wire, 'backup')
           store.put(wire, 'current')
         } catch (error) { failure = error; tx.abort() }
       }
@@ -231,7 +257,7 @@ export class SaveRepository {
           const wire = this.encode(restored)
           const archiveKey = 'pre-local-recovery:' + this.now() + ':' + restored.revision
           store.add({ current: current.result, backup: backup.result }, archiveKey)
-          rebaseCheckpoints(store, wire, this.now(), archiveKey)
+          rebaseCheckpoints(store, wire, this.now(), archiveKey,error=>{failure=error})
           store.put(wire, 'current'); store.put(wire, 'backup')
         } catch (error) { failure = error; tx.abort() }
       }
@@ -239,5 +265,5 @@ export class SaveRepository {
       tx.onabort = () => reject(failure ?? tx.error ?? new Error('Could not restore the recovery point.'))
     })
   }
-  close() { this.db?.close(); this.db = null }
+  close() { this.records.clear();this.connectionGeneration++; this.db?.close(); this.db = null; this.opening = null }
 }

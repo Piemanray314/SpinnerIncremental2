@@ -1,5 +1,5 @@
 import { assertNever, ConfigurationError } from './errors'
-import type { Currency, EffectKind, ItemType, SlotEffect } from './types'
+import type { Currency, SpinCurrency, EffectKind, ItemType, SlotEffect } from './types'
 
 export function effectType(kind: EffectKind): ItemType {
   switch (kind) {
@@ -23,4 +23,9 @@ export function effectCurrency(effect: SlotEffect, main: Currency): Currency {
     case 'modifier': return main // Reserved preview only; reward dispatch rejects it.
     default: return assertNever(effect, 'Effect currency')
   }
+}
+
+export function spinCurrency(currency:Currency):SpinCurrency{
+ if(currency==='muffins')throw new ConfigurationError('EFFECT_UNSUPPORTED','Muffins are not a spin resource.')
+ return currency
 }

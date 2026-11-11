@@ -1,18 +1,6 @@
+import {CLOUD_ACTIONS,cloudRoute} from './routes'
+import {LEADERBOARD_STATS,LEADERBOARD_LIMIT} from '../../src/services/leaderboardTypes'
 import type { CloudEnv } from './types'
-const ACTIONS = [
-  'session',
-  'login',
-  'callback',
-  'logout',
-  'save',
-  'load',
-  'profile',
-  'leaderboards',
-  'reset-challenge',
-  'reset-verify',
-  'reset-ack',
-  'reset',
-]
 export function requestMetric(
   env: CloudEnv,
   request: Request,
@@ -20,9 +8,9 @@ export function requestMetric(
   elapsed: number,
 ): void {
   if (env.CLOUD_METRICS !== '1') return
-  const route = new URL(request.url).pathname.replace(/\/$/, '').slice('/api/cloud/'.length)
+  const route = cloudRoute(request)
   console.info('Spinner cloud metric', {
-    action: ACTIONS.includes(route) ? route : 'unknown',
+    action: (CLOUD_ACTIONS as readonly string[]).includes(route) ? route : 'unknown',
     status: response.status,
     elapsedMs: Math.max(0, Math.round(elapsed)),
   })
@@ -31,6 +19,6 @@ export function leaderboardMetric(env: CloudEnv, hit: boolean, rows: number): vo
   if (env.CLOUD_METRICS === '1')
     console.info('Spinner leaderboard metric', {
       cacheHit: hit,
-      rows: Math.max(0, Math.min(300, rows)),
+      rows: Math.max(0, Math.min(LEADERBOARD_STATS.length * LEADERBOARD_LIMIT, rows)),
     })
 }

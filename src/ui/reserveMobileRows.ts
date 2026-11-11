@@ -6,8 +6,8 @@ export function reserveMobileRows(list: HTMLElement,watch?:CollectionWatch): () 
   const measure = () => {
     if(stopped)return
     if (!mobile.matches) { list.style.removeProperty('--minimum-two-rows'); return }
-    const allRows = [...list.querySelectorAll<HTMLElement>('.item-row')]
-    const rows = allRows.slice(0, 2)
+    const allRows = list.querySelectorAll<HTMLElement>('.item-row')
+    const rows = Array.from({length:Math.min(2,allRows.length)},(_,index)=>allRows[index])
     const style = getComputedStyle(list)
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
     const heights = rows.map(row => {
@@ -26,13 +26,14 @@ export function reserveMobileRows(list: HTMLElement,watch?:CollectionWatch): () 
     const height = Math.ceil(Math.max(240, padding + extent)) + 'px'
     if (list.style.getPropertyValue('--minimum-two-rows') !== height) list.style.setProperty('--minimum-two-rows', height)
   }
-  if(watch){const unwatch=watch(measure);mobile.addEventListener('change',measure);return()=>{stopped=true;unwatch();mobile.removeEventListener('change',measure);list.style.removeProperty('--minimum-two-rows')}}
+  if(watch){const unwatch=watch(measure,{scroll:false});mobile.addEventListener('change',measure);return()=>{stopped=true;unwatch();mobile.removeEventListener('change',measure);list.style.removeProperty('--minimum-two-rows')}}
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
   const refresh = () => {
     size?.disconnect()
     if (mobile.matches) {
       size?.observe(list)
-      for (const row of [...list.querySelectorAll<HTMLElement>('.item-row')].slice(0, 2)) size?.observe(row)
+      const rows=list.querySelectorAll<HTMLElement>('.item-row')
+      for(let index=0;index<Math.min(2,rows.length);index++)size?.observe(rows[index])
     }
     measure()
   }

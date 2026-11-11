@@ -1,5 +1,5 @@
 import type { SlotchaRoll } from './slotchaTypes'
-export const slotchaPause = (roll: SlotchaRoll) => roll.version===1 ? 0 : roll.pauseMs
+const slotchaPause = (roll: SlotchaRoll) => roll.version===1 ? 0 : roll.pauseMs
 export const slotchaDuration = (roll: SlotchaRoll) => 4*(roll.stageMs+slotchaPause(roll))
 export function slotchaPhase(roll: SlotchaRoll,elapsed: number) {
   const pause=slotchaPause(roll),step=roll.stageMs+pause,time=Math.max(0,elapsed)

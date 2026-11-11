@@ -108,7 +108,7 @@ describe('durable four-stage acquisition and playable rolled bases',()=>{
   })
   it('preserves existing schema-9 bases, payments and accepted payouts without another reset',()=>{
     const old=decodeSave(v9.pending)
-    expect(old.version).toBe(24);expect(old.revision).toBe(v9.pending.revision+17)
+    expect(old.version).toBe(freshState().version);expect(old.revision).toBe(v9.pending.revision+19)
     expect(old.slots.map(s=>s.baseValue)).toEqual(['1','3','1','3','1','2','2'])
     expect(old.slotcha).toMatchObject({accepted:0,settled:0,pending:null})
     expect(old.pending?.pies.value).toBe('31.4496');expect(settleSpin(old,3000).pies).toBe('31.4496')

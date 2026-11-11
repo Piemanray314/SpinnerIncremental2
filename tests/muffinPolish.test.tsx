@@ -25,13 +25,13 @@ describe('feeding follow-up',()=>{
  })
  it('applies global feed factors before final Raisin and freezes them in current accepted spins',()=>{
   const s=ready();s.upgrades[UPGRADE.raisinMuffin]=31;const base=acceptSpin(s,0,random);s.prestige.feeds=1;const n=acceptSpin(s,0,random)
-  const beforeRaisin=base.pending!.pies.children[0].value;expect(n.pending!.pies.value).toBe(amount(decimal(beforeRaisin).times(4).pow('1.031')));expect(n.pending!.rotations.value).toBe(amount(decimal(base.pending!.rotations.value).times(2)));expect(n.pending!.feeds).toBe(1)
+  const beforeRaisin=base.pending!.pies.children[0]!.value;expect(n.pending!.pies.value).toBe(amount(decimal(beforeRaisin).times(4).pow('1.031')));expect(n.pending!.rotations.value).toBe(amount(decimal(base.pending!.rotations.value).times(2)));expect(n.pending!.feeds).toBe(1)
   n.prestige.feeds=5;expect(decodeSave(encodeSave(n)).pending).toEqual(n.pending);expect(feedMultipliers(5)).toEqual({pies:'36',rotations:'6',muffins:'1.05'})
  })
  it('migrates schema23 once, derives known earnings, and preserves accepted Play16 without feed multipliers',()=>{
   const s=ready();s.prestige.feeds=2;s.upgrades[UPGRADE.spinningForSlots]=1;const accepted=acceptSpin(s,1000,random),spin=accepted.pending!;spin.calculationVersion=16;delete spin.feeds;Object.assign(spin,calculateMuffinRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations,spin.muffins))
   const raw=encodeSave(accepted) as unknown as Record<string,unknown>;raw.version=23;delete (raw.prestige as Record<string,unknown>).earned
-  const n=decodeSave(raw);expect(n.version).toBe(24);expect(n.revision).toBe(accepted.revision+1);expect(n.pending).toEqual(spin);expect(n.prestige.earned).toEqual(legacyFeedEarnings(s));expect(decodeSave(encodeSave(n))).toEqual(n)
+  const n=decodeSave(raw);expect(n.version).toBe(freshState().version);expect(n.revision).toBe(accepted.revision+3);expect(n.pending).toEqual(spin);expect(n.prestige.earned).toEqual(legacyFeedEarnings(s));expect(decodeSave(encodeSave(n))).toEqual(n)
  })
  it('preserves the Slotcha unlock and its actual payment through feeds; records starter and muffin earnings',()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.upgradeSpending[UPGRADE.spinningForSlots]={pies:'10000'};const gain=feedGain(s),n=feedProgress(s,1000,random,true)

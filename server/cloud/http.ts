@@ -1,3 +1,5 @@
+import {requestAddress} from './routes'
+const UTF8_ENCODER=new TextEncoder(),UTF8_DECODER=new TextDecoder('utf-8',{fatal:true})
 import type { CloudEnv } from './types'
 export class CloudError extends Error {
   readonly code: string; readonly status: number; readonly retryAt?: number
@@ -15,7 +17,7 @@ export function origin(env: CloudEnv): string | null {
 export const configured = (env: CloudEnv) => !!(env.SPINNER_DB && origin(env) && /^\d{17,20}$/.test(env.DISCORD_CLIENT_ID ?? '') && env.DISCORD_CLIENT_SECRET && /^\d{17,20}$/.test(env.OWNER_DISCORD_ID ?? ''))
 export function sameOrigin(request: Request, env: CloudEnv) {
   const expected = origin(env)
-  if (!expected || new URL(request.url).origin !== expected) throw new CloudError('origin', 403, 'Use the configured game address for cloud progress.')
+  if (!expected || requestAddress(request).origin !== expected) throw new CloudError('origin', 403, 'Use the configured game address for cloud progress.')
   if (request.method === 'POST' && (request.headers.get('Origin') !== expected || request.headers.get('X-Spinner-Request') !== '1')) throw new CloudError('csrf', 403, 'Refresh the game before trying again.')
 }
 export async function readJson(request: Request, limit: number): Promise<unknown> {
@@ -28,11 +30,11 @@ export async function readJson(request: Request, limit: number): Promise<unknown
   finally { reader.releaseLock() }
   const bytes = new Uint8Array(length); let offset = 0
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
-  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
+  try { return JSON.parse(UTF8_DECODER.decode(bytes)) }
   catch { throw new CloudError('input', 400, 'The cloud request is not valid JSON.') }
 }
 export const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('')
-export async function hash(text: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), n => n.toString(16).padStart(2, '0')).join('') }
+export async function hash(text: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', UTF8_ENCODER.encode(text))), n => n.toString(16).padStart(2, '0')).join('') }
 export function cookies(request: Request): Record<string, string> {
   return Object.fromEntries((request.headers.get('Cookie') ?? '').split(';').map(c => c.trim().split('=')).filter(pair => pair.length === 2))
 }

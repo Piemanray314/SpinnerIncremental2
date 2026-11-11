@@ -13,6 +13,8 @@ import { validateSave } from '../src/persistence/schema'
 import { SaveRepository } from '../src/persistence/repository'
 import { fullBuild , payingRandom } from './fixtures/build'
 
+// A private mutable content fixture simulates a future release; production catalogs stay frozen.
+vi.mock('../src/content/catalog',async()=>{const actual=await vi.importActual<typeof import('../src/content/catalog')>('../src/content/catalog');return {...actual,SLOT_DEFINITIONS:structuredClone(actual.SLOT_DEFINITIONS)}})
 afterEach(() => vi.restoreAllMocks())
 const policy: RulesPolicy = { current: 'rules-5', migrations: [{ from: 'rules-4', to: 'rules-5', refundUpgrades: [UPGRADE.tastyPies, UPGRADE.fasterWheels] }] }
 function rich() { const state = freshState(); state.guide.step=10; state.pies = state.lifetimePies = '1000'; state.rotations = state.lifetimeRotations = '1000'; state.wheels[0].level = 1; state.wheels[0].priceRevision='wheel-5'; state.wheels[0].lastUpgradeCost = '300'; return state }
@@ -174,7 +176,7 @@ describe('separate current state and frozen accepted/history interpretation', ()
       s => { s.last!.landings[0].calculation.source = 'unknown' },
       s => { s.last!.landings[0].calculation.unit = 'degrees' },
       s => { s.last!.pies.value = '999' },
-      s => { s.last!.rotations.children[0].op = 'power' },
+      s => { s.last!.rotations.children[0]!.op = 'power' },
     ]
     for (const change of changes) { const state = structuredClone(valid); change(state); expect(() => validateSave(state)).toThrow() }
     const wire = encodeSave(acceptSpin(fullBuild(), 0, payingRandom())); Object.assign(wire.pending!, { v: 99 })
