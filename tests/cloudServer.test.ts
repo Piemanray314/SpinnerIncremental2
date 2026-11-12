@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import {settleAndClaim} from './slotchaHelpers'
 import {settleSlotcha} from '../src/game/slotcha'
 import {claimSlotcha} from '../src/game/slotchaChoice'
@@ -50,20 +51,22 @@ describe('Cloudflare D1 snapshot API', () => {
       expect(f.row().payload).toBeNull(); expect(f.deps.fetch).not.toHaveBeenCalled()
     } finally { f.close() }
   })
-  it('atomically saves canonical pending inputs with a shared one-hour cooldown and idempotent retry', async () => {
+  it('atomically saves canonical pending inputs with a shared one-minute cooldown and idempotent retry', async () => {
     const f = await fixture()
     try {
       const state = acceptSpin(freshState(), 1000, () => .3), input = { ...f.op(), snapshot: encodeSave(state) }
       const saved = await f.call('save', input); expect(saved.status).toBe(200)
       const receipt = await saved.json() as CloudReceipt
-      expect(receipt.account).toMatchObject({ revision: 1, nextAllowedAt: 10000 + CLOUD_COOLDOWN_MS })
+      expect(receipt.account).toMatchObject({ revision: 1, nextAllowedAt: 70000 })
       expect(decodeSave(JSON.parse(String(f.row().payload)))).toEqual(state)
       expect(JSON.parse(String(f.row().payload))).not.toHaveProperty('last')
       const before = f.row()
       expect((await f.call('save', input)).status).toBe(200); expect(f.row()).toEqual(before)
       expect((await f.call('load', f.op(1))).status).toBe(429); expect(f.row()).toEqual(before)
       expect((await f.call('save', { ...input, snapshot: encodeSave(freshState()) })).status).toBe(409)
-      f.advance(CLOUD_COOLDOWN_MS)
+      f.advance(59999)
+      expect((await f.call('load', f.op(1))).status).toBe(429)
+      f.advance(1)
       const loadInput = f.op(1), loaded = await f.call('load', loadInput); expect(loaded.status).toBe(200)
       const download = await loaded.json() as CloudReceipt
       const done = settleSpin(decodeSave(download.snapshot), 3000)
@@ -214,6 +217,7 @@ describe('approved cloud development reset boundary',()=>{
    expect((await f.call('save',{...f.op(),snapshot:previous})).status).toBe(422)
    await f.db.prepare('UPDATE cloud_profiles SET payload=?1, cloud_revision=1 WHERE discord_id=?2').bind(raw,user).run()
    expect((await f.call('load',f.op(1))).status).toBe(409);expect(f.row().next_allowed_at).toBe(0);expect(f.row().payload).toBe(raw)
+   expect((await f.call('preview')).status).toBe(200)
    const current=freshState(1000)
    expect((await f.call('save',{...f.op(1),snapshot:encodeSave(current)})).status).toBe(200)
    expect(f.row().backup_payload).toBe(raw);f.advance(CLOUD_COOLDOWN_MS)
@@ -251,4 +255,57 @@ describe('cloud upgrade catalog compatibility',()=>{
    expect((await f.call('load',f.op())).status).toBe(409);expect(f.row().payload).toBe(original);expect(f.row().next_allowed_at).toBe(0)
   }finally{f.close()}
  })
+})
+
+
+describe('cloud comparison and new-device transfers', () => {
+  it('previews current currencies without consuming cooldown or exposing the payload', async () => {
+    const f = await fixture()
+    try {
+      expect(await (await f.call('preview')).json()).toMatchObject({account:{hasSave:false},currencies:null})
+      const state = freshState(); state.pies = state.lifetimePies = '123'; state.scraps = state.lifetimeScraps = '45'
+      expect((await f.call('save',{...f.op(),snapshot:encodeSave(state)})).status).toBe(200)
+      const before = f.row()
+      const preview = await (await f.call('preview')).json()
+      expect(preview).toMatchObject({account:{revision:1,savedAt:10000},currencies:{pies:'123',scraps:'45',rotations:'0',muffins:'0'}})
+      expect(preview).not.toHaveProperty('snapshot'); expect(f.row()).toEqual(before)
+      expect((await f.call('load',f.op(1))).status).toBe(429)
+      expect((await f.call('preview',undefined,{Cookie:''})).status).toBe(401)
+      f.advance(CLOUD_COOLDOWN_MS)
+      expect((await f.call('save',{...f.op(1),snapshot:encodeSave(state)})).status).toBe(200)
+      expect((await f.call('load',f.op(1))).status).toBe(409)
+    } finally {f.close()}
+  })
+  it.each([true,false])('resets cooldown only without an existing valid session (existing=%s)', async existing => {
+    const f = await fixture()
+    try {
+      const input={...f.op(),snapshot:encodeSave(freshState())}
+      expect((await f.call('save',input)).status).toBe(200)
+      const state='b'.repeat(64)
+      f.deps.fetch=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({access_token:'fixture',token_type:'Bearer'})).mockResolvedValueOnce(Response.json({id:user,username:'Fixture'}))
+      const result=await f.call('callback?state='+state+'&code=fixture',undefined,{Cookie:'__Host-spinner_oauth='+state+(existing?'; __Host-spinner_session='+token:'')})
+      expect(result.status).toBe(303)
+      const opaque=/__Host-spinner_session=([a-f0-9]{64})/.exec(result.headers.get('Set-Cookie')!)![1]
+      const headers={Cookie:'__Host-spinner_session='+opaque}
+      expect((await (await f.call('session',undefined,headers)).json()).account.nextAllowedAt).toBe(existing?10000+CLOUD_COOLDOWN_MS:0)
+      expect((await f.call('load',f.op(1),headers)).status).toBe(existing?429:200)
+      expect(f.row().payload).toBe(JSON.stringify(input.snapshot))
+    } finally {f.close()}
+  })
+})
+
+
+it('shortens existing cloud cooldowns to one minute without changing saved progress or retries', async () => {
+  const f = await fixture()
+  try {
+    expect((await f.call('save', {...f.op(), snapshot: encodeSave(freshState())})).status).toBe(200)
+    f.sqlite.prepare('UPDATE cloud_profiles SET next_allowed_at = ? WHERE discord_id = ?').run(3610000, user)
+    const before = f.row()
+    f.sqlite.exec(readFileSync(new URL('../migrations/0007_cloud_cooldown_minute.sql', import.meta.url), 'utf8'))
+    expect(f.row()).toEqual({...before, next_allowed_at: 70000})
+    f.advance(59999)
+    expect((await f.call('load', f.op(1))).status).toBe(429)
+    f.advance(1)
+    expect((await f.call('load', f.op(1))).status).toBe(200)
+  } finally { f.close() }
 })

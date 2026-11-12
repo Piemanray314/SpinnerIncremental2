@@ -5,7 +5,7 @@ import { leaderboardSnapshot, submitLeaderboard } from './leaderboards'
 import type { CloudDependencies, CloudEnv } from './types'
 import { callback, identity, login, logout, profile } from './auth'
 import { CloudError, configured, json, sameOrigin } from './http'
-import { info, saveOrLoad } from './saves'
+import { info, previewCloud, saveOrLoad } from './saves'
 import { renamePlayer } from './players'
 import { cloudFailureCategory } from './diagnostics'
 async function processCloud(request: Request, env: CloudEnv, dependencies: CloudDependencies = { fetch: (input, init) => globalThis.fetch(input, init), now: Date.now }): Promise<Response> {
@@ -17,7 +17,7 @@ async function processCloud(request: Request, env: CloudEnv, dependencies: Cloud
     if (RESET_ACTIONS.includes(route)) { sameOrigin(request, env); if (request.method !== 'POST') return json({ error: { code: 'method', message: 'Use POST for progress reset.' } }, 405); return await resetRequest(request, env, dependencies, route) }
     if (!configured(env)) return route === 'session' ? json({ available: false }) : json({ error: { code: 'unavailable', message: 'Cloud saving is not configured on this deployment.' } }, 503)
     sameOrigin(request, env)
-    if (route === 'leaderboards' ? !['GET','POST'].includes(request.method) : ['session', 'login', 'callback'].includes(route) ? request.method !== 'GET' : request.method !== 'POST') return json({ error: { code: 'method', message: 'Unsupported cloud request method.' } }, 405)
+    if (route === 'leaderboards' ? !['GET','POST'].includes(request.method) : ['preview', 'session', 'login', 'callback'].includes(route) ? request.method !== 'GET' : request.method !== 'POST') return json({ error: { code: 'method', message: 'Unsupported cloud request method.' } }, 405)
     if (route === 'login') return login(env)
     if (route === 'callback') return await callback(request, env, dependencies)
     if (route === 'logout') return await logout(request, env)
@@ -25,6 +25,7 @@ async function processCloud(request: Request, env: CloudEnv, dependencies: Cloud
     const account = await identity(request, env, dependencies)
     if (route === 'session') return json({ available: true, account: account ? info(await profile(env, account), env, dependencies.now()) : null })
     if (!account) throw new CloudError('authentication', 401, 'Sign in with Discord to use cloud progress.')
+    if (route === 'preview') return await previewCloud(env, account, dependencies.now())
     if (route === 'leaderboards') return await submitLeaderboard(request,env,account,dependencies.now())
     if (route === 'profile') return json({ account: info(await renamePlayer(request, env, account, dependencies.now()), env, dependencies.now()) })
     if (route === 'save' || route === 'load') return await saveOrLoad(request, env, dependencies, account, route)

@@ -1,4 +1,4 @@
-export const CLOUD_ACTIONS=Object.freeze(['session','login','callback','logout','save','load','profile','leaderboards','reset-challenge','reset-verify','reset-ack','reset'] as const)
+export const CLOUD_ACTIONS=Object.freeze(['preview','session','login','callback','logout','save','load','profile','leaderboards','reset-challenge','reset-verify','reset-ack','reset'] as const)
 export const RESET_ACTIONS:readonly string[]=Object.freeze(['reset-challenge','reset-verify','reset-ack','reset'])
 export const cloudRoute=(request:Request)=>requestAddress(request).pathname.replace(/\/$/,'').slice('/api/cloud/'.length)
 

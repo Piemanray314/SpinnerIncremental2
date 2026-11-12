@@ -14,7 +14,7 @@ import type { Action, GameState } from './types'
 // durable revision/commit boundary for every action.
 const SETTINGS_ACTIONS = [
   'feed-animation','finish-feed-animation','automation',
-  'spin-results','confirm-scrapping','drag-and-drop',
+  'spin-results','confirm-scrapping','drag-and-drop','confirm-wheel-replacement',
   'hide-quest-highlights',
   'seen-quest',
   'seen-upgrade',
@@ -49,6 +49,7 @@ const addTargets = (state: GameState, targets: readonly (typeof GUIDE_DESTINATIO
 }
 export function settingsAction(state: GameState, action: SettingsAction): GameState {
   switch (action.type) {
+    case 'confirm-wheel-replacement':return change(state,{confirmWheelReplacement:action.enabled})
     case 'drag-and-drop':
       if(typeof action.enabled!=='boolean')throw new RuleRejection('Choose enabled or disabled.')
       return change(state,{dragAndDrop:action.enabled})

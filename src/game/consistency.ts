@@ -9,7 +9,7 @@ import { LIFETIME_KEYS } from '../game/currencies'
 export function assertPendingOwnership(state: GameState): void {
   const spin = state.pending
   if (!spin || spin.calculationVersion < 13) return
-  const ids = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds]
+  const ids = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].filter((id):id is string=>id!==null)
   if (
     spin.landings.length !== ids.length ||
     spin.landings.some((l, i) => {

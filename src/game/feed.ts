@@ -52,7 +52,7 @@ export function autoBuy(state:GameState,now:number,random:()=>number,devLocal=fa
  const attempt=(action:Parameters<typeof transact>[1])=>{try{next=transact(next,action,random)}catch(e){if(!(e instanceof RuleRejection))throw e}}
  const ids=[state.loadout.mainWheelId,...state.loadout.supportWheelIds]
  const wheels=new Map(state.wheels.map(wheel=>[wheel.id,wheel]))
- ids.forEach((id,i)=>{if(!a.prestige[i]&&!a.levels[i])return;for(const slotId of wheels.get(id)!.slots){if(!slotId)continue;if(a.prestige[i]&&canPrestigeSlot(next.slots.find(slot=>slot.id===slotId)!))attempt({type:'prestige-slot',slotId});if(a.levels[i])attempt({type:'upgrade-slot',slotId,mode:'max'})}})
+ ids.forEach((id,i)=>{if(id===null||!a.prestige[i]&&!a.levels[i])return;for(const slotId of wheels.get(id)!.slots){if(!slotId)continue;if(a.prestige[i]&&canPrestigeSlot(next.slots.find(slot=>slot.id===slotId)!))attempt({type:'prestige-slot',slotId});if(a.levels[i])attempt({type:'upgrade-slot',slotId,mode:'max'})}})
  if(a.slotcha){try{if(next.slotcha.offer)next=claimSlotcha(next,now);else if(!next.slotcha.pending)next=acceptSlotcha(next,now,random,{devLocal})}catch(e){if(!(e instanceof RuleRejection))throw e}}
  return next===state?state:{...next,revision:nextRevision(state.revision)}
 }

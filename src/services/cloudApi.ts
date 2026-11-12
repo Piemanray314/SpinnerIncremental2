@@ -1,3 +1,4 @@
+import { isAmount } from '../game/numbers'
 import {observeAccountClock} from './accountClock'
 import type { GameState } from '../game/types'
 import { encodeSave } from '../persistence/codec'
@@ -38,3 +39,13 @@ export function cloudSave(input: CloudOperation, state: GameState, signal: Abort
 }
 export const cloudLoad = (input: CloudOperation, signal: AbortSignal) => receipt(cloudCall('load', signal, { ...input, reportedAt: Date.now() }), input.accountId)
 export const changePlayerName = (accountId: string, name: string, signal: AbortSignal) => receipt(cloudCall('profile', signal, { accountId, name }), accountId)
+
+export async function cloudPreview(accountId: string, signal: AbortSignal): Promise<import('./cloudTypes').CloudPreview> {
+  const value = await cloudCall('preview', signal)
+  if (!record(value)) throw new CloudRequestError('protocol', 'Cloud comparison could not load.')
+  const account = readCloudAccount(value.account)
+  if (account.accountId !== accountId) throw new CloudRequestError('account_changed', 'The signed-in account changed. Refresh cloud status.')
+  const currencies = value.currencies
+  if (account.hasSave ? !record(currencies) || ['pies', 'rotations', 'scraps', 'muffins'].some(key => !isAmount(currencies[key])) : currencies !== null) throw new CloudRequestError('protocol', 'Cloud comparison could not load.')
+  return { account, currencies: currencies as import('./cloudTypes').CloudPreview['currencies'] }
+}

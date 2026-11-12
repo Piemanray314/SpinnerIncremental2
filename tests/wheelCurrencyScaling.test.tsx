@@ -45,7 +45,7 @@ describe('currency-specific non-support wheel scaling',()=>{
   Object.assign(old,calculateWithCombos(old.landings,old.comboUpgrades!,old.comboRotations));validateSpinSnapshot(old)
   expect(old.rotations.value).toBe('11.125') // old 2×2² + physical 3.125
   const raw={...sourceRecords(encodeSave(accepted)),version:16};delete (raw as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
-  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+10)
+  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+11)
   expect(settleSpin(loaded,3000).lifetimeRotations).toBe('10011.125');expect(loaded.wheels[0].level).toBe(2)
  })
  it('rejects unknown future calculations and clearly labels both resource production factors',()=>{

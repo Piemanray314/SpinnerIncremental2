@@ -4,7 +4,8 @@ import {addPassiveMuffins} from '../game/muffins'
 import {autoSpinIntervalMs} from '../game/automation'
 import {nextRevision} from '../game/revision'
 import {consistencyChecks} from '../game/consistency'
-import { claimSlotcha, rerollSlotcha } from '../game/slotchaChoice'
+import { claimSlotcha, claimAndScrapSlotcha, rerollSlotcha } from '../game/slotchaChoice'
+import type {SlotchaChoice,SlotchaScrapRequest} from '../game/slotchaChoice'
 import { slotchaGiftFits } from '../game/slotchaGift'
 import { projectPlaytime, withPlaytime } from '../game/playtime'
 import { slotchaDuration } from '../game/slotchaTiming'
@@ -183,12 +184,12 @@ export class GameController {
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
-  async chooseSlot(choice:'claim'|'reroll') {
-    if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
-    this.running=true;this.publish({busy:true,saved:false,message:choice==='claim'?'Saving claimed slot…':'Saving reroll…'})
+  async chooseSlot(choice:SlotchaChoice,scrap?:SlotchaScrapRequest) {
+    if(this.view.mode!=='active'||this.view.busy||!this.view.state||choice==='scrap'&&!scrap)return
+    this.running=true;this.publish({busy:true,saved:false,message:choice==='reroll'?'Saving reroll…':choice==='scrap'?'Saving scrapped result…':'Saving claimed slot…'})
     let phase:FailureContext='action'
     try {
-      const next=choice==='claim'?claimSlotcha(this.view.state,this.clock.wall()):rerollSlotcha(this.view.state,this.clock.wall(),this.random)
+      const next=choice==='reroll'?rerollSlotcha(this.view.state,this.clock.wall(),this.random):choice==='scrap'?claimAndScrapSlotcha(this.view.state,this.clock.wall(),scrap!):claimSlotcha(this.view.state,this.clock.wall())
       phase='storage';await this.commit(next,false,choice==='reroll')
       return choice==='claim'?next.slotcha.lastSlotId:undefined
     }catch(error){this.handleFailure(error,phase)}finally{this.running=false}

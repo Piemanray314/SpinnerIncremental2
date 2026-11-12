@@ -82,7 +82,7 @@ describe('Slotcha upgrades and Scrap income',()=>{
   const s=ready();const old={...generateSlotcha(4,1000,()=>.3),version:5 as const,attempt:0,paidScraps:'0',paidRotations:'1304'}
   s.slotcha={...s.slotcha,freeUsed:1,paidAttempts:3,accepted:4,settled:3,lastSlotId:'s5',offer:old};const wire=encodeSave(s)
   Object.assign(wire,{version:19});for(const id of UPGRADE_IDS)if(!V15_UPGRADE_IDS.some(v=>v===id)){delete (wire.upgrades as Record<string,unknown>)[id];delete (wire.upgradeSpending as Record<string,unknown>)[id]}
-  const loaded=decodeSave(wire);expect(loaded.version).toBe(freshState().version);expect(loaded.revision).toBe(s.revision+7);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
+  const loaded=decodeSave(wire);expect(loaded.version).toBe(freshState().version);expect(loaded.revision).toBe(s.revision+8);expect(loaded.slotcha.offer).toEqual(old);expect(loaded.slots).toEqual(s.slots);expect(loaded.upgrades[UPGRADE.highQuality]).toBe(0)
   const rerolled=rerollSlotcha(loaded,20000,()=>.3);expect(rerolled.slotcha.pending).toMatchObject({version:5,paidRotations:'1304'})
   expect(decodeSave(encodeSave(rerolled)).slotcha.pending).toEqual(rerolled.slotcha.pending)
  })
@@ -99,7 +99,7 @@ it('archives both source19 checkpoints atomically, refuses newer backups, and re
   await write('backup',raw);const put=IDBObjectStore.prototype.put,spy=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('fixture disk failure');return put.call(this,value,key)})
   try{await expect(repo.load()).rejects.toThrow('fixture disk failure')}finally{spy.mockRestore()}
   expect(await read('current')).toEqual(raw);expect(await read('backup')).toEqual(raw);expect(await read('pre-slotcha-upgrades-v20')).toBeUndefined()
-  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:freshState().version,revision:raw.revision+7}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
+  const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:freshState().version,revision:raw.revision+8}});expect(await read('pre-slotcha-upgrades-v20')).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)
  }finally{db.close();repo.close()}
 })
 

@@ -17,7 +17,7 @@ describe('confirmed GUI scale preference',()=>{
  })
  it('preserves a schema17 accepted spin and defaults only its new preference',()=>{
   const s=acceptFormat11(freshState(),1000,()=>.3),wire={...sourceRecords(encodeSave(s)),version:17};delete(wire as {guiScale?:number}).guiScale
-  const loaded=decodeSave(wire);expect(loaded.guiScale).toBe(85);expect(loaded.revision).toBe(s.revision+9);expect(loaded.pending).toEqual(s.pending);expect({...loaded,revision:s.revision}).toEqual({...s,wheels:s.wheels.map(w=>({...w,priceRevision:'wheel-5'}))})
+  const loaded=decodeSave(wire);expect(loaded.guiScale).toBe(85);expect(loaded.revision).toBe(s.revision+10);expect(loaded.pending).toEqual(s.pending);expect({...loaded,revision:s.revision}).toEqual({...s,wheels:s.wheels.map(w=>({...w,priceRevision:'wheel-5'}))})
   expect(()=>decodeSave({...wire,version:freshState().version+1})).toThrow('newer')
  })
  it('shows a bounded slider and a separate disabled-until-changed Confirm button',()=>{

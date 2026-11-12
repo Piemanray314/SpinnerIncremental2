@@ -11,7 +11,10 @@ import { priceCosts, validatePrice } from './prices'
 import { createRolledSlot, generateSlotcha,generateCurrentSlotcha,generateMuffinSlotcha, generateNamedSlotcha } from './slotcha'
 import { slotchaRerollPrice } from './slotchaPricing'
 import { validateSlotcha } from './slotchaValidation'
+import {scrapItem,scrapConfirmation} from './scrapping'
 import type { GameState } from './types'
+export type SlotchaChoice='claim'|'reroll'|'scrap'
+export interface SlotchaScrapRequest {offerId:number;attempt:number;startedAt:number;confirmedCount?:number}
 export function rerollSlotcha(state: GameState, now:number, random:()=>number):GameState {
   if(state.prestige.animation)throw new RuleRejection('Feeding is in progress.')
   validateSlotcha(state.slotcha)
@@ -26,6 +29,14 @@ export function rerollSlotcha(state: GameState, now:number, random:()=>number):G
   return { ...state, revision:nextRevision(state.revision), scraps:minus(state.scraps,price.scraps!), slotcha:{...state.slotcha,offer:null,pending} }
 }
 export function claimSlotcha(state:GameState,now:number):GameState {
+  return claimResult(state,now)
+}
+export function claimAndScrapSlotcha(state:GameState,now:number,request:SlotchaScrapRequest):GameState {
+  const offer=state.slotcha.offer
+  if(!hasSlotchaChoices(offer)||offer.id!==request.offerId||offer.attempt!==request.attempt||offer.startedAt!==request.startedAt)throw new RuleRejection('The slot roll changed. Review the result again.')
+  return claimResult(state,now,request)
+}
+function claimResult(state:GameState,now:number,scrap?:SlotchaScrapRequest):GameState {
   validateSlotcha(state.slotcha)
   const offer=state.slotcha.offer
   if (!offer || !hasSlotchaChoices(offer) || !state.upgrades[UPGRADE.spinningForSlots]) throw new RuleRejection('Finish a slot roll before claiming.')
@@ -34,6 +45,10 @@ export function claimSlotcha(state:GameState,now:number):GameState {
   const next=economicDraft(state),slot=createRolledSlot('s'+next.nextSlot++,offer)
   next.slots.push(slot);next.inventory.push(slot.id);notifyOwned(next,[slot.id],[])
   next.slotcha={...next.slotcha,offer:null,settled:offer.id,lastSlotId:slot.id,readyAt:offer.cooldownMs?now+offer.cooldownMs:0}
+  if(scrap){
+    if(next.confirmScrapping&&scrap.confirmedCount!==scrapConfirmation(next,'slot',slot.id).count)throw new RuleRejection('Your collection changed. Confirm before scrapping this result.')
+    scrapItem(next,'slot',slot.id,scrap.confirmedCount)
+  }
   next.revision=nextRevision(next.revision)
   return advanceGuide(next)
 }

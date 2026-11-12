@@ -19,6 +19,7 @@ export function upgradeCurrentEffect(state:GameState,id:UpgradeId,options:Format
   case UPGRADE.bananaMuffin:return formatNumber(1+level,options)+' Free Slotchas per Feed'
   case UPGRADE.raisinMuffin:return '^'+formatNumber(amount(decimal(1).plus(decimal(level).times('.001'))),options)+' Final Earned Pies'
   case UPGRADE.lemonMuffin:return '+'+formatNumber(amount(decimal(level).times('.1')),options)+' Pies / +'+formatNumber(amount(decimal(level).times('.01')),options)+' Rotations & Multiplier / +'+formatNumber(amount(decimal(level).times('.05')),options)+' Addition / +'+formatNumber(amount(decimal(level).times('.001')),options)+' Scrap Base'
+  case UPGRADE.jumboMuffin:return '+'+formatNumber(level,options)+' Capacity on All Wheels'
   case UPGRADE.fairnessMuffin:return level?'Equal Type Weights':'Original Type Weights'
 
   case UPGRADE.autospinInterval:return formatDuration(autoSpinIntervalMs(state))+' Between Spins'

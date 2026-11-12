@@ -63,15 +63,19 @@ describe('Slotcha gifts and claim boundary',()=>{
   const wire=encodeSave(ready());for(const mutate of [(w:typeof wire)=>{w.slotcha.pending=w.slotcha.offer},(w:typeof wire)=>{w.slotcha.offer!.j=2},(w:typeof wire)=>{w.slotcha.offer!.k=['1',0]},(w:typeof wire)=>{w.slotcha.offer!.base.i=99},(w:typeof wire)=>{w.slotcha.accepted=0}]){const bad=structuredClone(wire);mutate(bad);expect(()=>decodeSave(bad)).toThrow()}
   const future=structuredClone(wire);Object.assign(future.slotcha.offer!,{v:9});expect(()=>decodeSave(future)).toThrow('newer');Object.assign(future,{upgrades:{future:1}});expect(()=>decodeSave(future)).toThrow('newer')
  })
- it('shows Claim and a currency-formatted Reroll quote in place of Purchase',()=>{
+ it('shows two rows of paired claim destinations and disposal/reroll choices',()=>{
   const state=ready(),view={state,mode:'active',busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]} as View
   const html=renderToStaticMarkup(<Slotcha view={view} elapsed={()=>0} reduced rollSlot={()=>{}} chooseSlot={()=>{}} />)
-  expect(html).toContain('Claim</button>');expect(html).toContain('Reroll? 1 scrap');expect(html).not.toContain('Purchase Slot:');expect(html).toContain('Unclaimed:')
+  const rows=[...html.matchAll(/<div class="slotcha-choice">(.*?)<\/div>/g)].map(match=>match[1])
+  expect(rows).toHaveLength(2);for(const row of rows)expect(row.match(/<button/g)).toHaveLength(2)
+  expect(rows[0]).toContain('Claim and Upgrade');expect(rows[0]).toContain('Claim and Equip')
+  expect(rows[1]).toContain('Reroll? 1 scrap');expect(rows[1]).toContain('Claim and scrap')
+  expect(html).not.toContain('>Claim</button>');expect(html).not.toContain('Purchase Slot:');expect(html).toContain('Unclaimed:')
  })
 })
 describe('preserving schema 15 and durable choices',()=>{
  it('archives both originals, preserves progress, and never re-migrates',async()=>{
-  const x=await storage(),wire=source15();try{await x.write('current',wire);await x.write('backup',wire);const result=await x.repo.load();expect(result).toMatchObject({kind:'ready',state:{version:freshState().version,revision:wire.revision+11,slotcha:{offer:null,giftGranted:false}}});expect(await x.read('pre-slotcha-choices-v16')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(result)}finally{x.repo.close();x.db.close()}
+  const x=await storage(),wire=source15();try{await x.write('current',wire);await x.write('backup',wire);const result=await x.repo.load();expect(result).toMatchObject({kind:'ready',state:{version:freshState().version,revision:wire.revision+12,slotcha:{offer:null,giftGranted:false}}});expect(await x.read('pre-slotcha-choices-v16')).toEqual({current:wire,backup:wire});expect(await x.repo.load()).toEqual(result)}finally{x.repo.close();x.db.close()}
  })
  it('rolls migration writes back and protects a newer backup',async()=>{
   const x=await storage(),wire=source15();try{await x.write('current',wire);await x.write('backup',wire);const put=IDBObjectStore.prototype.put,spy=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('Disk fixture');return put.call(this,value,key)});try{await expect(x.repo.load()).rejects.toThrow('Disk fixture')}finally{spy.mockRestore()};expect(await x.read('current')).toEqual(wire);expect(await x.read('pre-slotcha-choices-v16')).toBeUndefined();await x.write('backup',{...wire,version:freshState().version+1});expect(await x.repo.load()).toMatchObject({kind:'blocked'});expect(await x.read('current')).toEqual(wire)}finally{x.repo.close();x.db.close()}

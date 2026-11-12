@@ -156,9 +156,10 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
   boundInput(input)
   const s = saveValidation().state(input, policy.current)
   return {
-    version: 26,
+    version: 27,
     muffins:encodeAmount(s.muffins),lifetimeMuffins:encodeAmount(s.lifetimeMuffins),prestige:encodePrestige(s.prestige),
     dragAndDrop:s.dragAndDrop,
+    confirmWheelReplacement:s.confirmWheelReplacement,
     guiScale: s.guiScale,
     wheelScrapUnlocked: s.wheelScrapUnlocked,
     confirmScrapping:s.confirmScrapping,slotRescueReadyAt:s.slotRescueReadyAt,
@@ -270,7 +271,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
           'This calculation needs a newer version of the game. Original records were preserved.',
         )
     }
-    if (typeof raw.version === 'number' && raw.version > 26)
+    if (typeof raw.version === 'number' && raw.version > 27)
       throw new SaveProblem(
         'SAVE_NEWER',
         'This save needs a newer version of the game. It has been left untouched.',
@@ -327,7 +328,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const normalizedUpgrades = catalog.upgrades
     validateUpgrades(normalizedUpgrades)
     // Old schema migrations already advance once; same-schema catalog additions do too.
-    const catalogStep = Number(r.version) === 26 && catalog.expanded ? 1 : 0
+    const catalogStep = Number(r.version) === 27 && catalog.expanded ? 1 : 0
     const loadout = object(r.loadout)
     requireCheck(
       Number.isSafeInteger(r.revision) &&
@@ -339,8 +340,9 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const validation = saveValidation(Number(r.version)<26)
     const playtime = oldState ? null : object(r.playtime)
     const state: GameState = {
-      version: 26,
+      version: 27,
       dragAndDrop:Number(r.version)<26?true:boolean(r.dragAndDrop),
+      confirmWheelReplacement:Number(r.version)<27?true:boolean(r.confirmWheelReplacement),
       confirmScrapping:Number(r.version)<25?true:boolean(r.confirmScrapping),slotRescueReadyAt:Number(r.version)<25?0:number(r.slotRescueReadyAt),
       muffins:Number(r.version)<23?'0':decodeAmount(r.muffins),lifetimeMuffins:Number(r.version)<23?'0':decodeAmount(r.lifetimeMuffins),prestige:Number(r.version)<23?freshPrestige():readPrestige(r.prestige,Number(r.version)<24),
       guiScale: Number(r.version) < 18 ? GUI_SCALE.default : number(r.guiScale),
@@ -370,7 +372,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
       inventory: list(r.inventory, 256, text),
       loadout: {
         mainWheelId: text(loadout.mainWheelId),
-        supportWheelIds: list(loadout.supportWheelIds, 63, text),
+        supportWheelIds: list(loadout.supportWheelIds, 63, id=>Number(r.version)>=27&&id===null?null:text(id)),
       },
       upgrades: normalizedUpgrades,
       upgradeSpending: catalog.upgradeSpending,

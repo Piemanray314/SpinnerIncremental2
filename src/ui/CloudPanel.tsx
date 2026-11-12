@@ -1,3 +1,6 @@
+import { CloudCompareDialog } from './CloudCompareDialog'
+import type { CloudPreview } from '../services/cloudTypes'
+import type { GameState } from '../game/types'
 import {exclusiveProgress} from '../runtime/exclusiveProgress'
 import {accountNow} from '../services/accountClock'
 import {
@@ -10,7 +13,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { restoreFromCloud } from '../runtime/cloudLoad'
 import { replaceCloudCheckpoint } from '../persistence/cloudRestore'
 import { RevisionConflict, SaveProblem } from '../persistence/errors'
-import { cloudLoad, cloudSave, CloudRequestError } from '../services/cloudApi'
+import { cloudLoad, cloudSave, cloudPreview, CloudRequestError } from '../services/cloudApi'
 import type { CloudInfo } from '../services/cloudTypes'
 import { useCloudAccount } from './useCloudAccount'
 import type { View } from '../runtime/controller'
@@ -20,13 +23,14 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
   const { session, refresh: refreshAccount, updateAccount, clearAccount } = useCloudAccount()
   const [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState<'save' | 'load' | null>(null),
+  const [confirm, setConfirm] = useState<{kind:'save'|'load';local:GameState;capturedAt:number|null;cloud:CloudPreview;trigger:HTMLElement}|null>(null),
     [clock, setClock] = useState(0),
     [retryState, setRetryState] = useState<{accountId:string|undefined;kind:'save'|'load'}|null>(null)
   const lifetime = useRef<AbortController | null>(null),
     running = useRef(false),
     attempt = useRef<Attempt | null>(null)
   const account: CloudInfo | null = session?.available ? session.account : null
+  const accountId = account?.accountId
   useEffect(() => {
     const life = new AbortController()
     lifetime.current = life
@@ -36,8 +40,9 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       cancel()
       window.removeEventListener('pagehide', cancel)
     }
-  }, [])
-  const accountId = account?.accountId
+  }, [accountId])
+  const currentAccount = useRef(account?.accountId)
+  useEffect(() => { currentAccount.current = accountId }, [accountId])
   const retry=retryState?.accountId===accountId?retryState?.kind??null:null
   const setRetry=useCallback((kind:'save'|'load'|null)=>setRetryState(kind?{accountId,kind}:null),[accountId])
   useEffect(() => {
@@ -98,7 +103,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       }
     } finally {
       running.current = false
-      if (!life.signal.aborted) {
+      if (!life.signal.aborted || lifetime.current !== life) {
         setBusy(false)
         setClock(accountNow(account))
       }
@@ -120,10 +125,10 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
     if (!attempt.current || attempt.current.kind !== kind)
       attempt.current = {
         kind,
-        state: current.state,
+        state: confirm?.kind === kind ? confirm.local : current.state,
         input: {
           accountId: account.accountId,
-          expectedRevision: account.revision,
+          expectedRevision: confirm?.cloud.account.revision ?? account.revision,
           requestId: crypto.randomUUID(),
         },
       }
@@ -173,6 +178,24 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
       }
     })
   }
+  const begin = async (kind:'save'|'load', signal:AbortSignal, trigger:HTMLElement) => {
+    if (!account) return
+    const preview = await cloudPreview(account.accountId, signal)
+    if (signal.aborted || currentAccount.current !== account.accountId) return
+    updateAccount(preview.account)
+    if (!preview.account.ownerExempt && preview.account.nextAllowedAt > accountNow(preview.account) && retry !== kind)
+      throw new CloudRequestError('cooldown', 'Cloud Save and Cloud Load share a one-minute cooldown.')
+    const current = runtime.snapshot()
+    if (current.mode !== 'active' || current.busy || !current.saved || !current.state)
+      throw new RevisionConflict('Wait for this tab to be active and finish saving.')
+    if (kind === 'save' && !preview.account.hasSave && retry !== kind) {
+      // Use the freshly checked revision even when another device removed the save.
+      attempt.current = {kind, state: current.state, input: {accountId: account.accountId, expectedRevision: preview.account.revision, requestId: crypto.randomUUID()}}
+      await execute(kind, signal)
+      return
+    }
+    setConfirm({kind, local: retry === kind && attempt.current ? attempt.current.state : current.state, capturedAt: retry === kind ? null : Date.now(), cloud: preview, trigger})
+  }
   if (!session)
     return (
       <section className="cloud-panel">
@@ -188,7 +211,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
         </p>
         {session.error && (
           <button disabled={busy} onClick={() => void run(refresh)}>
-            Retry Cloud Status
+            Reset Cloud Status
           </button>
         )}
       </section>
@@ -224,7 +247,7 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
           <div className="cloud-actions">
             <button
               disabled={disabled || retry === 'load' || (cooldown && retry !== 'save')}
-              onClick={() => setConfirm('save')}
+              onClick={e => { const trigger=e.currentTarget; void run(signal => begin('save', signal, trigger)) }}
             >
               {retry === 'save' ? 'Retry Cloud Save' : 'Cloud Save'}
             </button>
@@ -232,30 +255,13 @@ export function CloudPanel({ view, openSettings }: { view: View; openSettings():
               disabled={
                 disabled || retry === 'save' || !account.hasSave || (cooldown && retry !== 'load')
               }
-              onClick={() => setConfirm('load')}
+              onClick={e => { const trigger=e.currentTarget; void run(signal => begin('load', signal, trigger)) }}
             >
               {retry === 'load' ? 'Retry Cloud Load' : 'Cloud Load'}
             </button>
           </div>
-          {confirm && (
-            <div role="group" aria-label="Confirm Cloud Action">
-              <p>
-                {retry === confirm
-                  ? 'Retry the same cloud request? A retried save uses its original snapshot.'
-                  : confirm === 'load'
-                    ? 'Replace local progress with this cloud save? Current local checkpoints will be archived.'
-                    : 'Save current local progress to this account? The previous cloud snapshot will be kept as a backup.'}
-              </p>
-              <button
-                disabled={disabled}
-                onClick={() => void run((signal) => execute(confirm, signal))}
-              >
-                Confirm Cloud {confirm === 'save' ? 'Save' : 'Load'}
-              </button>
-              <button disabled={busy} onClick={() => setConfirm(null)}>
-                Cancel
-              </button>
-            </div>
+          {confirm && confirm.cloud.account.accountId === accountId && (
+            <CloudCompareDialog kind={confirm.kind} local={confirm.local} capturedAt={confirm.capturedAt} cloud={confirm.cloud} trigger={confirm.trigger} busy={disabled} confirm={() => void run(signal => execute(confirm.kind, signal))} cancel={() => setConfirm(null)} />
           )}
           <div className="cloud-actions">
             <button disabled={busy} onClick={() => void run(refresh)}>

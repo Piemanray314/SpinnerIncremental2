@@ -13,11 +13,12 @@ import {createSlot} from '../src/game/entities'
 import {fullBuild} from './fixtures/build'
 const count=(html:string,mark:string)=>(html.match(new RegExp('data-slot-mark="'+mark.replace('+','\\+')+'"','g'))??[]).length
 const rotation={type:'resource',currency:'rotations',value:'.1'}as const
-const marks=['R','+','×']as const
-function state(){const s=fullBuild(),slot=createSlot('s8','rotation');slot.name='Any Name';s.slots.push(slot);s.inventory.push(slot.id);s.nextSlot=9;return s}
+const marks=['R','S','+','×']as const
+function state(){const s=fullBuild(),slot=createSlot('s8','rotation'),scrap=createSlot('s9','scrap');slot.name='Any Name';scrap.name='Any Other Name';s.slots.push(slot,scrap);s.inventory.push(slot.id,'s2');s.wheels[0].slots[1]=scrap.id;s.nextSlot=10;return s}
 describe('type-driven slot marks',()=>{
- it('marks rotations/addition/multiplication, leaving pies, empty and future modifiers unmarked',()=>{
+ it('marks rotations/scraps/addition/multiplication, leaving pies, empty and future modifiers unmarked',()=>{
   expect(slotTypeMark(rotation)).toBe('R');expect(slotTypeMark({type:'add',target:'main',value:'2'})).toBe('+');expect(slotTypeMark({type:'multiply',target:'main',value:'2'})).toBe('×')
+  expect(slotTypeMark({type:'resource',currency:'scraps',value:'.015'})).toBe('S')
   expect(slotTypeMark({type:'resource',currency:'pies',value:'2'})).toBeNull();expect(slotTypeMark({type:'modifier',value:'1'})).toBeNull();expect(slotTypeMark(null)).toBeNull()
  })
  it('keeps centered icon marks above the shape, retains metadata and gives black slots light ink',()=>{

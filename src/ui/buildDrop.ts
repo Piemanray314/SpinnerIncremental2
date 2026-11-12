@@ -3,9 +3,11 @@ import {equippedScrapProblem} from '../game/scrapping'
 import {slotMoveProblem} from '../game/slotMoves'
 import {spinEditProblem} from '../game/actionRules'
 import type {Action,GameState} from '../game/types'
+import {supportCapacity} from '../game/progression'
+import {wheelDefinition} from '../game/entities'
 
 export type BuildDragItem={kind:'slot';id:string;from?:{wheelId:string;position:number}}|{kind:'wheel';id:string;from?:never}
-export type BuildDropTarget={wheelId:string;position:number|null;kind?:'wheel'}|{kind:'inventory'}|{kind:'scrap'}
+export type BuildDropTarget={wheelId:string;position:number|null;kind?:'wheel'}|{kind:'empty';position:number}|{kind:'inventory'}|{kind:'scrap'}
 export function planBuildDrop(state:GameState,item:BuildDragItem,target:BuildDropTarget,disabled=false):{action:Action|null;problem:string|null}{
  const reject=(problem:string)=>({action:null,problem}),nothing={action:null,problem:null}
  if(disabled)return reject('Build is unavailable right now.')
@@ -22,6 +24,11 @@ export function planBuildDrop(state:GameState,item:BuildDragItem,target:BuildDro
   const problem=equippedScrapProblem(state,item.from.wheelId,item.from.position,item.id)
   if(problem)return reject(problem)
   action={type:'scrap-equipped',...item.from,slotId:item.id}
+ }else if(target.kind==='empty'){
+  const wheel=item.kind==='wheel'?state.wheels.find(w=>w.id===item.id):null
+  if(!wheel||!wheelDefinition(wheel).roles.includes('support')||activeWheels(state).some(w=>w.id===wheel.id))return reject('Choose an unequipped support wheel.')
+  if(!Number.isInteger(target.position)||target.position<1||target.position>supportCapacity(state.upgrades)||state.loadout.supportWheelIds[target.position-1])return reject('Select an empty unlocked wheel position.')
+  action={type:'add-wheel',wheelId:wheel.id,position:target.position-1}
  }else{
  const wheel=state.wheels.find(w=>w.id===target.wheelId)
  if(!wheel||!activeWheels(state).some(w=>w.id===wheel.id))return reject('Select an equipped wheel.')

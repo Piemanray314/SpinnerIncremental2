@@ -18,7 +18,7 @@ describe('schema17 pending non-pie transition',()=>{
    try{await expect(x.repo.load()).rejects.toThrow('migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(raw);expect(await x.read('pre-resource-scaling-v18')).toBeUndefined()
    const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing transition')
-   expect(loaded.state).toMatchObject({version:freshState().version,guiScale:85,revision:accepted.revision+9,pending:{calculationVersion:11}});expect(loaded.state.pending).toEqual(accepted.pending)
+   expect(loaded.state).toMatchObject({version:freshState().version,guiScale:85,revision:accepted.revision+10,pending:{calculationVersion:11}});expect(loaded.state.pending).toEqual(accepted.pending)
    expect(await x.read('pre-resource-scaling-v18')).toEqual({current:raw,backup:raw});expect(await x.repo.load()).toEqual(loaded)
    const backup=await x.read('backup');await x.write('backup',{...raw,version:freshState().version+1});expect((await x.repo.load()).kind).toBe('blocked');await x.write('backup',backup)
    const broken=encodeSave(loaded.state);broken.slots[0].q=99;await x.write('current',broken);expect((await x.repo.load()).kind).toBe('recovery');await x.repo.recover()

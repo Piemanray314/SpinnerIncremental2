@@ -33,7 +33,7 @@ export interface WheelCombo {color:SlotColor|null;count:number}
 export interface ComboInputs {unlocked:boolean;strongo:number;congo:number;scaling:number}
 export interface ComboResult {previous:WheelCombo;color:SlotColor|null;count:number;calculation:Trace}
 export interface WheelInstance {readonly scrapProtected: boolean; combo:WheelCombo; id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' | 'wheel-4' | 'wheel-5' | 'wheel-6' }
-export interface Loadout { mainWheelId: string; supportWheelIds: string[] }
+export interface Loadout { mainWheelId: string; supportWheelIds: (string|null)[] }
 export { UPGRADE_IDS } from '../content/upgradeIds'
 export type { UpgradeId } from '../content/upgradeIds'
 export type GlobalUpgrades = Record<UpgradeId, number>
@@ -76,7 +76,7 @@ export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 26; dragAndDrop:boolean; guiScale:number; confirmScrapping:boolean; slotRescueReadyAt:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 27; dragAndDrop:boolean; confirmWheelReplacement:boolean; guiScale:number; confirmScrapping:boolean; slotRescueReadyAt:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   muffins:Amount; lifetimeMuffins:Amount; prestige:PrestigeState;
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
@@ -88,6 +88,7 @@ export interface GameState {
 export type Action =
     | {type:'drag-and-drop';enabled:boolean}
     | {type:'confirm-scrapping';enabled:boolean}
+    | {type:'confirm-wheel-replacement';enabled:boolean}
     | {type:'rescue-slots';now:number}
     | {type:'scrap-equipped';wheelId:string;position:number;slotId:string;confirmedCount?:number}
   | {type:'feed-animation';enabled:boolean}
@@ -115,9 +116,9 @@ export type Action =
   | { type: 'remove-slot'; wheelId: string; position: number; slotId?:string }
   | { type:'move-slot'; wheelId:string; position:number; slotId:string; targetWheelId:string; targetPosition:number }
   | { type: 'reorder'; wheelId: string; direction: -1 | 1 }
-  | { type: 'swap-wheel'; activeWheelId: string; selectedWheelId: string }
+  | { type: 'swap-wheel'; activeWheelId: string; selectedWheelId: string; confirmedSlots?:(string|null)[] }
   | { type: 'remove-wheel'; wheelId: string }
-  | { type: 'add-wheel'; wheelId: string }
+  | { type: 'add-wheel'; wheelId: string; position?:number }
   | { type: 'reduced-motion'; enabled: boolean }
   | { type: 'wheel-results'; enabled: boolean }
   | { type: 'notifications'; enabled: boolean }

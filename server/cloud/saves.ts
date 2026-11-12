@@ -9,7 +9,7 @@ import { CloudError, hash, json, readJson } from './http'
 import { readProfile as profile, readProfileMetadata } from './players'
 import { checkReportedAt } from './timestamps'
 import { NAME_CHANGE_MS } from '../../src/services/playerProfile'
-export const CLOUD_COOLDOWN_MS = 60 * 60 * 1000
+export const CLOUD_COOLDOWN_MS = 60 * 1000
 let catalogChecked = false
 const UTF8_ENCODER=new TextEncoder()
 const size = (s: string) => UTF8_ENCODER.encode(s).length
@@ -20,9 +20,10 @@ function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
   try {
     if (!catalogChecked) { validateRuntimeCatalog(); catalogChecked = true }
     if(isDevelopmentSave(raw)&&!archiveOnly)throw new CloudError(stored?'stored_state':'invalid_save',stored?409:422,'This snapshot predates the development guide reset. Start fresh locally and use Cloud Save to replace it. The old record is preserved.')
-    const canonical = encodeSave(archiveOnly?decodeArchivedSave(raw):decodeSave(raw)), payload = JSON.stringify(canonical)
+    const state = archiveOnly ? decodeArchivedSave(raw) : decodeSave(raw)
+    const canonical = encodeSave(state), payload = JSON.stringify(canonical)
     if (size(payload) > CLOUD_MAX_BYTES) throw new CloudError('size', 413, 'This save is too large for cloud storage.')
-    return { canonical, payload }
+    return { canonical, payload, state }
   } catch (error) {
     if (error instanceof CloudError) throw error
     if (error instanceof SaveProblem) throw new CloudError(stored ? 'stored_state' : 'invalid_save', stored ? 409 : 422, stored ? 'This cloud save cannot be loaded by this version. Existing progress was preserved.' : 'This save could not be validated. Cloud progress is unchanged.')
@@ -50,7 +51,7 @@ function replay(row: Profile, input: CloudOperation, kind: 'save' | 'load', dige
 }
 function allowed(row: Profile, input: CloudOperation, env: CloudEnv, now: number) {
   if (row.cloud_revision !== input.expectedRevision) throw new CloudError('conflict', 409, 'Cloud progress changed on another device. Refresh cloud status before trying again.')
-  if (row.discord_id !== env.OWNER_DISCORD_ID && row.next_allowed_at > now) throw new CloudError('cooldown', 429, 'Cloud Save and Cloud Load share a one-hour cooldown.', row.next_allowed_at)
+  if (row.discord_id !== env.OWNER_DISCORD_ID && row.next_allowed_at > now) throw new CloudError('cooldown', 429, 'Cloud Save and Cloud Load share a one-minute cooldown.', row.next_allowed_at)
 }
 export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDependencies, account: string, kind: 'save' | 'load') {
   const input = operation(await readJson(request, CLOUD_MAX_BYTES + 4096), account, deps.now())
@@ -79,4 +80,11 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
   }
   const latest = await readProfileMetadata(env, account)
   return json({ account: info({ ...updated, player_id: latest.player_id, player_name: latest.player_name, avatar_url: latest.avatar_url, name_changed_at: latest.name_changed_at }, env, deps.now()), ...(loaded ? { snapshot: loaded.canonical } : {}) })
+}
+
+// Read-only comparison; never claims a load cooldown or exposes the saved payload.
+export async function previewCloud(env: CloudEnv, account: string, now: number) {
+  const row = await profile(env, account)
+  const state = row.payload === null ? null : storedSnapshot(row, true).state
+  return json({ account: info(row, env, now), currencies: state ? { pies: state.pies, rotations: state.rotations, scraps: state.scraps, muffins: state.muffins } : null })
 }

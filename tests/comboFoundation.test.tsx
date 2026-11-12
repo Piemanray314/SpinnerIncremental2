@@ -37,7 +37,7 @@ describe('approved combo and level rules',()=>{
  it('grants one slot in each 5/6-position frame and adds capacity by 1,1,2,2,3,3',()=>{
   const s=supports();expect(s.wheels[1].slots).toEqual(['s6',null,null,null,null]);expect(s.wheels[2].slots).toEqual(['s7',null,null,null,null,null])
   expect([0,1,2,3,4,5,6].map(capacityBonusAtLevel)).toEqual([0,1,2,4,6,9,12])
-  expect(wheelCapacity(s.wheels[1])).toBe(5);s.wheels[1].level=3;expect(wheelCapacity(s.wheels[1])).toBe(9)
+  expect(wheelCapacity(s.wheels[1],s)).toBe(5);s.wheels[1].level=3;expect(wheelCapacity(s.wheels[1],s)).toBe(9)
   s.slots[4].quality=3;s.slots[4].purity=2;expect(replacementProblem(s,s.wheels[0],0,'s5')).toContain('capacity');s.wheels[0].level=2;expect(replacementProblem(s,s.wheels[0],0,'s5')).toBeNull()
  })
  it('counts the second matching color as Combo 1 and caps only the effective count',()=>{
@@ -68,7 +68,7 @@ describe('approved combo and level rules',()=>{
   s=transact(s,{type:'reorder',wheelId:'add',direction:1});expect(s.wheels[1].combo.count).toBe(1)
   s=transact(s,{type:'swap-wheel',activeWheelId:'add',selectedWheelId:'multiply'});expect(s.wheels.every(w=>w.combo.count===1)).toBe(true)
   s=transact(s,{type:'remove-wheel',wheelId:'add'});expect(s.wheels[1].combo).toEqual(freshCombo());expect(s.wheels[2].combo.count).toBe(1)
-  s=transact(s,{type:'swap-wheel',activeWheelId:'multiply',selectedWheelId:'add'});expect(s.wheels[2].combo).toEqual(freshCombo())
+  s=transact(s,{type:'swap-wheel',activeWheelId:'multiply',selectedWheelId:'add',confirmedSlots:s.wheels.find(w=>w.id==='multiply')!.slots});expect(s.wheels[2].combo).toEqual(freshCombo())
  })
  it('round-trips combo history/accepted results and refuses inconsistent saved histories',()=>{
   const s=acceptSpin(spin(supports()),1000,paying()),wire=encodeSave(s)
@@ -79,11 +79,11 @@ describe('approved combo and level rules',()=>{
 
 describe('schema-13 preserving frame/payment transition',()=>{
  it('preserves balances, purchased levels/payments and accepted 3x-critical outcomes while expanding frames',()=>{
-  const s=decodeSave(v13.pending);expect(s.version).toBe(freshState().version);expect(s.revision).toBe(v13.pending.revision+15);expect(s.pending!.pies.value).toBe('262.44')
+  const s=decodeSave(v13.pending);expect(s.version).toBe(freshState().version);expect(s.revision).toBe(v13.pending.revision+16);expect(s.pending!.pies.value).toBe('262.44')
   expect(s.wheels[1].slots).toEqual(['s6',null,null,null,null]);expect(s.wheels[2].slots).toHaveLength(6);expect(s.wheels.every(w=>w.combo.count===0)).toBe(true)
   expect(s.pies).toBe('1e+10000');expect(settleSpin(s,3000).last!.pies.value).toBe('262.44')
   expect(renderToStaticMarkup(<WheelView state={s} wheel={s.wheels[1]} />)).toContain('Basic Support: +2.4')
-  const priced=decodeSave(v13.priced);expect(priced.wheels[1].lastUpgradeCost).toBe('300');expect(priced.wheels[1].priceRevision).toBe('wheel-3');expect(wheelCapacity(priced.wheels[1])).toBe(6)
+  const priced=decodeSave(v13.priced);expect(priced.wheels[1].lastUpgradeCost).toBe('300');expect(priced.wheels[1].priceRevision).toBe('wheel-3');expect(wheelCapacity(priced.wheels[1],priced)).toBe(6)
   expect(decodeSave(encodeSave(s))).toEqual(s)
  })
  it('rejects forged old frame sizes, future headers and repeated application of the source transition',()=>{

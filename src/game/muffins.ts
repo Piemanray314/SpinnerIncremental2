@@ -36,6 +36,7 @@ export function muffinPrice(id:UpgradeId,x:number):Costs {
  case UPGRADE.raisinMuffin:value=decimal(10).times(decimal('1.1').pow(x));break
  case UPGRADE.lemonMuffin:value=decimal('1.15').pow(x);break
  case UPGRADE.fairnessMuffin:value=decimal(100);break
+ case UPGRADE.jumboMuffin:value=decimal(100).times(decimal(10).pow(x));break
  default:throw new RuleRejection('Unknown muffin flavor.')
  }
  return {muffins:amount(value.floor())}

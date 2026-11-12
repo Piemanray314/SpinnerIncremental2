@@ -1,3 +1,4 @@
+import { UPGRADE } from '../content/upgradeIds'
 import { freshCombo } from './combos'
 import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
 import { SLOT_COLORS } from '../content/slotColors'
@@ -27,7 +28,7 @@ export function getWheel(state: Pick<GameState,'wheels'>, id: string) {
   if (!wheel) throw new RuleRejection('Select an owned wheel.')
   return wheel
 }
-export const activeWheels = (state: Pick<GameState,'wheels'|'loadout'>) => [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].map(id => getWheel(state, id))
+export const activeWheels = (state: Pick<GameState,'wheels'|'loadout'>) => [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].filter((id):id is string=>id!==null).map(id => getWheel(state, id))
 export const slotType = (slot: Pick<SlotInstance, 'definitionId'>): ItemType => {
   return effectType(slotDefinition(slot).effect.type)
 }
@@ -59,7 +60,7 @@ export function replacementProblem(state: GameState, wheel: WheelInstance, posit
   if (!definition.compatibleTypes.includes(slotType(slot))) return 'This slot does not fit this wheel.'
   const previousId = wheel.slots[position]
   const previousCost = previousId === null ? 0 : slotCapacity(getSlot(state, previousId))
-  if (usedCapacity(state, wheel) - previousCost + slotCapacity(slot) > wheelCapacity(wheel)) return 'This replacement would exceed wheel capacity.'
+  if (usedCapacity(state, wheel) - previousCost + slotCapacity(slot) > wheelCapacity(wheel,state)) return 'This replacement would exceed wheel capacity.'
   return null
 }
 export function wheelSwapProblem(state: GameState, activeId: string, selectedId: string) {
@@ -75,4 +76,4 @@ export function wheelSwapProblem(state: GameState, activeId: string, selectedId:
 
 export const slotColor = (slot: SlotInstance) => SLOT_COLORS[slot.color]
 
-export function wheelCapacity(wheel:WheelInstance):number{const total=wheelDefinition(wheel).maxCapacity+capacityBonusAtLevel(wheel.level);if(!Number.isSafeInteger(total))throw new NumericRangeError();return total}
+export function wheelCapacity(wheel:WheelInstance,state:Pick<GameState,'upgrades'>):number{const total=wheelDefinition(wheel).maxCapacity+capacityBonusAtLevel(wheel.level)+state.upgrades[UPGRADE.jumboMuffin];if(!Number.isSafeInteger(total))throw new NumericRangeError();return total}

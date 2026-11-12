@@ -31,9 +31,9 @@ function purchasedCatalog() {
 }
 function earlierCatalog() {
   const wire = encodeSave(transact(funded(), { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }))
-  wire.upgradeCatalog = wire.upgradeCatalog.filter(id => id !== UPGRADE.autospinInterval)
-  delete (wire.upgrades as Partial<typeof wire.upgrades>)[UPGRADE.autospinInterval]
-  delete (wire.upgradeSpending as Partial<typeof wire.upgradeSpending>)[UPGRADE.autospinInterval]
+  wire.upgradeCatalog = wire.upgradeCatalog.filter(id => id !== UPGRADE.jumboMuffin)
+  delete (wire.upgrades as Partial<typeof wire.upgrades>)[UPGRADE.jumboMuffin]
+  delete (wire.upgradeSpending as Partial<typeof wire.upgradeSpending>)[UPGRADE.jumboMuffin]
   return wire
 }
 async function storage() {
@@ -73,8 +73,8 @@ describe('upgrade-ID catalog manifests', () => {
     expect(loaded.revision).toBe(wire.revision + 1)
     expect(loaded.upgrades[UPGRADE.tastyPies]).toBe(1)
     expect(loaded.upgradeSpending[UPGRADE.tastyPies]).toEqual({ pies: '5' })
-    expect(loaded.upgrades[UPGRADE.autospinInterval]).toBe(0)
-    expect(loaded.upgradeSpending[UPGRADE.autospinInterval]).toEqual({})
+    expect(loaded.upgrades[UPGRADE.jumboMuffin]).toBe(0)
+    expect(loaded.upgradeSpending[UPGRADE.jumboMuffin]).toEqual({})
     expect(loaded.pies).toBe(decodeSave(encodeSave(transact(funded(), { type: 'buy-global', upgradeId: UPGRADE.tastyPies, mode: 1 }))).pies)
     expect(decodeSave(encodeSave(loaded))).toEqual(loaded)
   })
@@ -92,19 +92,19 @@ describe('upgrade-ID catalog manifests', () => {
   })
   it('does not default a missing saved level or payment, or silently discard an extra record', () => {
     const original = encodeSave(purchasedCatalog())
-    const level = structuredClone(original); delete (level.upgrades as Partial<typeof level.upgrades>)[UPGRADE.autospinInterval]
+    const level = structuredClone(original); delete (level.upgrades as Partial<typeof level.upgrades>)[UPGRADE.jumboMuffin]
     expect(() => decodeSave(level)).toThrow('missing its level')
-    const payment = structuredClone(original); delete (payment.upgradeSpending as Partial<typeof payment.upgradeSpending>)[UPGRADE.autospinInterval]
+    const payment = structuredClone(original); delete (payment.upgradeSpending as Partial<typeof payment.upgradeSpending>)[UPGRADE.jumboMuffin]
     expect(() => decodeSave(payment)).toThrow('missing its actual spending')
     const extra = structuredClone(original); Object.assign(extra.upgrades, { '001999': 1 })
     expect(() => decodeSave(extra)).toThrow()
   })
-  it.each([-1, .5, 19, NaN])('rejects invalid purchased levels instead of clamping or resetting %s', level => {
-    const wire = encodeSave(purchasedCatalog()); wire.upgrades[UPGRADE.autospinInterval] = level
+  it.each([-1, .5, 51, NaN])('rejects invalid purchased levels instead of clamping or resetting %s', level => {
+    const wire = encodeSave(purchasedCatalog()); wire.upgrades[UPGRADE.jumboMuffin] = level
     expect(() => decodeSave(wire)).toThrow('Invalid global upgrade levels')
   })
   it('checks seen upgrade metadata against the saved catalog too', () => {
-    const wire = earlierCatalog(); wire.guide.seenUpgrades = { [UPGRADE.autospinInterval]: 12 }
+    const wire = earlierCatalog(); wire.guide.seenUpgrades = { [UPGRADE.jumboMuffin]: 12 }
     expect(() => decodeSave(wire)).toThrow()
   })
   it('protects snapshots with unknown permanent IDs, including a newer backup', async () => {
@@ -126,7 +126,7 @@ describe('upgrade-ID catalog manifests', () => {
     expect(Object.keys(raw.upgrades as object)).toHaveLength(V21_UPGRADE_IDS.length)
     try {
       await f.writePair(raw); const loaded = await f.repository.load()
-      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 5 } })
+      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 6 } })
       expect(await f.read('pre-upgrade-manifest-v22')).toEqual({ current: raw, backup: raw })
       expect(await f.repository.load()).toEqual(loaded)
     } finally { f.close() }
@@ -145,13 +145,13 @@ describe('upgrade-ID catalog manifests', () => {
       const [a, b] = await Promise.all([f.repository.load(), f.repository.load()]); expect(a).toEqual(b)
       const archives = (await f.keys()).filter(k => String(k).startsWith('pre-upgrade-catalog:'))
       expect(archives).toHaveLength(1); expect(await f.read(String(archives[0]))).toEqual({ current: raw, backup: raw })
-      expect((await f.read('current') as StoredState).upgradeCatalog).toContain(UPGRADE.autospinInterval)
+      expect((await f.read('current') as StoredState).upgradeCatalog).toContain(UPGRADE.jumboMuffin)
       expect(await f.repository.load()).toEqual(a)
     } finally { f.close() }
   })
   it('does not overwrite a damaged same-schema snapshot with zeroed upgrades', async () => {
     const f = await storage(), current = encodeSave(purchasedCatalog()), broken = structuredClone(current)
-    delete (broken.upgrades as Partial<typeof broken.upgrades>)[UPGRADE.autospinInterval]
+    delete (broken.upgrades as Partial<typeof broken.upgrades>)[UPGRADE.jumboMuffin]
     try {
       await f.writePair(broken, current)
       expect(await f.repository.load()).toMatchObject({ kind: 'recovery', checkId: 'UPGRADE_SCHEMA', backup: purchasedCatalog() })

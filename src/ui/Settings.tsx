@@ -18,6 +18,7 @@ export function Settings({ state, disabled, action }: { state: GameState; disabl
       <h2>General Settings</h2>
       <GuiScaleSettings key={state.guiScale} value={state.guiScale} disabled={disabled} confirm={percent=>action({type:'gui-scale',percent})} />
       <div className="number-display"><span>Number Display</span><button aria-label={'Number Display: ' + state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)} disabled={disabled} onClick={() => action({ type: 'number-format', mode: NUMBER_FORMATS[(NUMBER_FORMATS.indexOf(state.numberFormat) + 1) % NUMBER_FORMATS.length] })}>{state.numberFormat[0].toUpperCase() + state.numberFormat.slice(1)}</button></div>
+      <label className="checkbox"><input type="checkbox" checked={state.confirmWheelReplacement} disabled={disabled} onChange={e=>action({type:'confirm-wheel-replacement',enabled:e.target.checked})}/> Confirm Before Replacing a Wheel</label>
       <label className="checkbox"><input type="checkbox" checked={state.dragAndDrop} disabled={disabled} onChange={e=>action({type:'drag-and-drop',enabled:e.target.checked})} /> Enable Drag and Drop in Build</label>
       <label className="checkbox"><input type="checkbox" checked={state.reducedMotion} disabled={disabled} onChange={e => action({ type: 'reduced-motion', enabled: e.target.checked })} /> Reduce Wheel Motion</label>
       <p>Your system’s reduced-motion preference is also respected. Timing and rewards stay the same.</p>

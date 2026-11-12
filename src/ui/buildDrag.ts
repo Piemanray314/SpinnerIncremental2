@@ -2,7 +2,7 @@ import {planBuildDrop} from './buildDrop'
 import type {BuildDragItem,BuildDropTarget} from './buildDrop'
 import type {Action,GameState} from '../game/types'
 
-export interface BuildDragOptions {state:GameState;disabled:boolean;action:(action:Action)=>void;dropped:(item:BuildDragItem,target:BuildDropTarget)=>void}
+export interface BuildDragOptions {state:GameState;disabled:boolean;action:(action:Action)=>boolean|void;dropped:(item:BuildDragItem,target:BuildDropTarget)=>void}
 // One delegated gesture, one floating thumbnail. Pointer movement never enters
 // React state, collection projection, title fitting or the game/save pipeline.
 export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
@@ -12,6 +12,7 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
  const notices=new Map<HTMLElement,number>()
  const announce=doc.createElement('span');announce.className='build-drag-announcement';announce.setAttribute('role','status');announce.setAttribute('aria-live','polite');root.append(announce)
  const clear=()=>{
+  root.removeAttribute('data-build-drag-kind')
   if(frame!==undefined)win.cancelAnimationFrame(frame);frame=undefined
   if(gesture){gesture.row.removeAttribute('data-build-dragging');gesture.target?.removeAttribute('data-build-hover');gesture.wheel?.removeAttribute('data-build-hover');gesture.sector?.closest('svg')?.querySelector('[data-build-hover-overlay]')?.removeAttribute('href');gesture.ghost?.remove();if(root.hasPointerCapture?.(gesture.pointer))root.releasePointerCapture(gesture.pointer)}
   gesture=null
@@ -31,8 +32,8 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
   const inventory=node.closest('.inventory-browser')
   if(inventory)return {element:inventory,target:{kind:'inventory'},wheel:null,sector:null}
   if(!area||!wheel)return null
-  const sector=node.closest('[data-build-position]'),onWheel=!!node.closest('[data-build-wheel]')
-  return {element:sector??(onWheel?wheel:area),target:onWheel?{wheelId:wheel.getAttribute('data-build-wheel')!,position:sector?Number(sector.getAttribute('data-build-position')):null}:null,wheel,sector}
+  const sector=gesture?.item.kind==='wheel'?null:node.closest('[data-build-position]'),onWheel=!!node.closest('[data-build-wheel]'),empty=wheel.getAttribute('data-build-empty-position')
+  return {element:sector??(onWheel?wheel:area),target:onWheel?empty!==null?{kind:'empty',position:Number(empty)}:{wheelId:wheel.getAttribute('data-build-wheel')!,position:sector?Number(sector.getAttribute('data-build-position')):null}:null,wheel,sector}
  }
  const scrollAt=(x:number,y:number)=>{
   const edge=48,delta=y<edge?-12:y>win.innerHeight-edge?12:0
@@ -62,7 +63,7 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
   if(found&&changed){
    const plan=found.target?planBuildDrop(options.state,current.item,found.target,options.disabled):null,status=plan&&!plan.problem?'valid':'invalid'
    found.element.setAttribute('data-build-hover',status)
-   found.wheel?.setAttribute('data-build-hover',found.target&&'wheelId' in found.target?status:'invalid')
+   found.wheel?.setAttribute('data-build-hover',found.target&&('wheelId' in found.target||found.target.kind==='empty')?status:'invalid')
    current.checkedState=options.state;current.checkedDisabled=options.disabled
   }
   if(found?.sector?.id){const overlay=found.sector.closest('svg')?.querySelector('[data-build-hover-overlay]'),href='#'+found.sector.id;if(overlay?.getAttribute('href')!==href)overlay?.setAttribute('href',href)}
@@ -94,7 +95,7 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
    const thumbnail=current.row.querySelector('.item-thumbnail')??root.querySelector('[data-build-thumbnail="'+current.item.id+'"] .item-thumbnail');if(!thumbnail){clear();return}
    const ghost=doc.createElement('div');ghost.className='build-drag-ghost';ghost.setAttribute('aria-hidden','true');ghost.append(thumbnail.cloneNode(true))
    const style=win.getComputedStyle(root);for(const name of ['--panel','--surface','--stroke','--ink'])ghost.style.setProperty(name,style.getPropertyValue(name))
-   doc.body.append(ghost);current.ghost=ghost;current.row.setAttribute('data-build-dragging','true');root.setPointerCapture?.(e.pointerId)
+   doc.body.append(ghost);current.ghost=ghost;current.row.setAttribute('data-build-dragging','true');root.setAttribute('data-build-drag-kind',current.item.kind);root.setPointerCapture?.(e.pointerId)
   }
   e.preventDefault();if(frame===undefined)frame=win.requestAnimationFrame(paint)
  }
@@ -106,7 +107,7 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
   if(!found?.target)return
   const options=read(),plan=planBuildDrop(options.state,item,found.target,options.disabled)
   if(plan.problem){notice(plan.problem,e.clientX,e.clientY);return}
-  if(plan.action){options.action(plan.action);options.dropped(item,found.target)}
+  if(plan.action){const applied=options.action(plan.action);if(applied!==false)options.dropped(item,found.target)}
  }
  const cancel=()=>clear()
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&gesture){e.preventDefault();clear()}}

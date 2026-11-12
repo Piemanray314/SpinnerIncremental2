@@ -93,7 +93,7 @@ describe('preserving schema18 quest transition',()=>{
    try{await expect(x.repo.load()).rejects.toThrow('quest migration fixture')}finally{fault.mockRestore()}
    expect(await x.read('current')).toEqual(raw);expect(await x.read('pre-guide-extension-v19')).toBeUndefined()
    const result=await x.repo.load();if(result.kind!=='ready'||!result.state)throw Error('Missing state')
-   expect(result.state.version).toBe(freshState().version);expect(result.state.revision).toBe(accepted.revision+8);expect(result.state.pending).toEqual(accepted.pending);expect(result.state.guide.seenQuestStep).toBeUndefined()
+   expect(result.state.version).toBe(freshState().version);expect(result.state.revision).toBe(accepted.revision+9);expect(result.state.pending).toEqual(accepted.pending);expect(result.state.guide.seenQuestStep).toBeUndefined()
    expect(result.state.pies).toBe(accepted.pies);expect(result.state.upgradeSpending).toEqual(accepted.upgradeSpending);expect(await x.read('pre-guide-extension-v19')).toEqual({current:raw,backup:raw});expect(await x.repo.load()).toEqual(result)
    const done=settleSpin(result.state,4000);await x.repo.save(done,result.state.revision);const loaded=await x.repo.load();if(loaded.kind!=='ready'||!loaded.state)throw Error('Missing settled state');expect(settleSpin(loaded.state,99999).pies).toBe(done.pies)
    await x.put('current','broken');const recovery=await x.repo.load();expect(recovery.kind).toBe('recovery');await x.repo.recover();const restored=await x.repo.load();expect(restored.kind).toBe('ready')

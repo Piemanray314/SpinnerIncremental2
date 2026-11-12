@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import type { SetStateAction } from 'react'
 import type { CollectionFilters } from './itemFilters'
 import type { buildFocus } from './itemSelection'
-export type BuildMemory = ReturnType<typeof buildFocus> & { request: number; lastSlotSource: 'list-slot' | 'wheel-position'; lastSelected: 'list-slot' | 'wheel-position' | 'list-wheel' }
+export type BuildMemory = ReturnType<typeof buildFocus> & { request: number; buildPosition?:number; lastSlotSource: 'list-slot' | 'wheel-position'; lastSelected: 'list-slot' | 'wheel-position' | 'list-wheel' }
 export interface InventoryMemory { kind: 'slot' | 'wheel'; slotId: string | null; wheelId: string | null; slotRequest: number; wheelRequest: number }
 type CollectionKey = 'Inventory:slot' | 'Inventory:wheel' | 'Build:slot' | 'Build:wheel'
 export type UiMemory = Record<CollectionKey, CollectionFilters> & { inventory: InventoryMemory; build: BuildMemory; itemValues:'base'|'effective'; shopCategory:'Slots'|'Wheels'|'Slotcha'; shopBuyMode:BuyMode; muffinTab:'Feed'|'Milestones'|'Flavors'|'Factory'; muffinBuyMode:BuyMode; automationTab:'Autobuyer'|'Auto-equip'; glossaryTab:string }

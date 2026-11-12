@@ -45,8 +45,9 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true,true,validateSavedSpin,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 26) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 26, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 27) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 27, 'SAVE_VERSION', 'This save version is not supported.')
+  requireCheck(typeof raw.confirmWheelReplacement==='boolean','SAVE_SETTINGS','Invalid wheel replacement confirmation preference.')
   requireCheck(typeof raw.dragAndDrop==='boolean','SAVE_SETTINGS','Invalid drag and drop preference.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
   requireCheck(typeof raw.confirmScrapping==='boolean'&&Number.isSafeInteger(raw.slotRescueReadyAt)&&Number(raw.slotRescueReadyAt)>=0,'SAVE_SETTINGS','Invalid scrap confirmation or rescue cooldown.')
@@ -95,7 +96,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   }
   requireCheck(raw.wheels.every(w=>validComboHistory(w.combo)),'COMBO_HISTORY','Invalid owned wheel combo history.')
   requireCheck(Array.isArray(raw.inventory) && raw.inventory.length <= 256 && raw.inventory.every(text), 'INVENTORY_SCHEMA', 'Invalid inventory references.')
-  requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= SAVE_LIMITS.wheels-1 && raw.loadout.supportWheelIds.every(text), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
+  requireCheck(record(raw.loadout) && text(raw.loadout.mainWheelId) && Array.isArray(raw.loadout.supportWheelIds) && raw.loadout.supportWheelIds.length <= SAVE_LIMITS.wheels-1 && denseArray(raw.loadout.supportWheelIds)&&raw.loadout.supportWheelIds.every(id=>id===null||text(id)), 'LOADOUT_SCHEMA', 'Invalid active wheels.')
   requireCheck(Array.isArray(raw.diagnostics) && raw.diagnostics.length <= 20, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostics.')
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
   try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
@@ -116,15 +117,15 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
     const ids = state.notifications[group], ownedIds = group.endsWith('Slots') ? slotIds : wheelIds
     requireCheck(Array.isArray(ids) && unique(ids) && ids.every(id => ownedIds.has(id)), 'NOTIFICATIONS', 'Invalid unread item references.')
   }
-  const equipped = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds]
+  const equipped = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].filter((id):id is string=>id!==null)
   requireCheck(unique(equipped) && equipped.every(id => wheelIds.has(id)), 'WHEEL_ORDER', 'Invalid wheel loadout.')
   requireCheck(state.loadout.supportWheelIds.length <= supportCapacity(state.upgrades), 'SUPPORT_CAPACITY', 'The active support count exceeds unlocked support positions.')
-  requireCheck(wheelDefinition(getWheel(state, state.loadout.mainWheelId)).roles.includes('main') && state.loadout.supportWheelIds.every(id => wheelDefinition(getWheel(state, id)).roles.includes('support')), 'WHEEL_ROLE', 'A frame does not support this active role.')
+  requireCheck(wheelDefinition(getWheel(state, state.loadout.mainWheelId)).roles.includes('main') && state.loadout.supportWheelIds.every(id => id===null||wheelDefinition(getWheel(state, id)).roles.includes('support')), 'WHEEL_ROLE', 'A frame does not support this active role.')
   requireCheck(allowInactiveSlots||state.wheels.every(w=>equipped.includes(w.id)||w.slots.every(id=>id===null)),'INACTIVE_WHEEL_SLOTS','Unequipped wheels cannot retain mounted slots.')
   for (const wheel of state.wheels) {
     const frame = wheelDefinition(wheel)
     requireCheck(wheel.slots.every(id => id === null || frame.compatibleTypes.includes(slotType(getSlot(state, id)))), 'SLOT_COMPATIBILITY', 'A slot does not fit its wheel.')
-    requireCheck(capacityAt(state, wheel) <= (oldFrames?(wheel.definitionId==='pie-frame'?4:1):wheelCapacity(wheel)), 'WHEEL_CAPACITY', 'A wheel exceeds its capacity.')
+    requireCheck(capacityAt(state, wheel) <= (oldFrames?(wheel.definitionId==='pie-frame'?4:1):wheelCapacity(wheel,state)), 'WHEEL_CAPACITY', 'A wheel exceeds its capacity.')
     let validLevel = false
     try { validLevel = wheel.lastUpgradeCost === expectedWheelPayment(wheel) && decimal(wheel.lastUpgradeCost).lte(state.lifetimeRotations) } catch { /* bounded numeric range */ }
     requireCheck(validLevel, 'WHEEL_LEVEL_COST', 'A purchased wheel level disagrees with its cost or lifetime rotations. This local inconsistency does not prove cheating.')

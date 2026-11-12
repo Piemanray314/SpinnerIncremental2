@@ -8,6 +8,7 @@ export const MUFFIN_FLAVORS = [
  {id:UPGRADE.raisinMuffin,name:'Raisin Muffin',description:'Exponential Growth! Increase the final exponent on earned pies by 0.001.',maxLevel:1000},
  {id:UPGRADE.lemonMuffin,name:'Lemon Muffin',description:'UNACEPPTABLE!! Boost the base values earned in Slotcha!',maxLevel:1000},
  {id:UPGRADE.fairnessMuffin,name:'Fairness Muffin',description:"What? That's not a flavor, right? All slot type weights are now equal in Slotcha.",maxLevel:1},
+ {id:UPGRADE.jumboMuffin,name:'Jumbo Muffin',description:"Woah, that's gotta be like 3 stories tall. Increase capacity on all wheels per level.",maxLevel:50},
 ] as const
 export const MUFFIN_IDS = Object.freeze(MUFFIN_FLAVORS.map(flavor => flavor.id))
 export const FEED_MILESTONES = [

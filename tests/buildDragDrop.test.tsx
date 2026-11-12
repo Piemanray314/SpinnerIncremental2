@@ -18,7 +18,7 @@ vi.mock('../src/ui/AccountSettings',()=>({AccountSettings:()=>null}))
 
 function build(){const s=freshState();s.upgrades[UPGRADE.anotherOne]=1;s.guide.step=12;return s}
 function oldSave(pending=false){
- const s=build();s.wheels.push(createWheel('spare','pie-frame'))
+ const s=build();s.confirmWheelReplacement=false;s.wheels.push(createWheel('spare','pie-frame'))
  const accepted=pending?acceptSpin(s,1000,()=>.3):s
  const raw=encodeSave(accepted) as unknown as Record<string,unknown>
  const wire=raw as unknown as StoredState;wire.inventory=[];wire.wheels[1].s[0]='s5'
@@ -53,7 +53,7 @@ describe('Build drag and drop',()=>{
   expect(planBuildDrop(s,item,target).problem).toContain('does not fit')
  })
  it('swaps to an empty wheel and returns every outgoing slot unchanged',()=>{
-  const s=build();s.wheels.push(createWheel('spare','pie-frame'))
+  const s=build();s.confirmWheelReplacement=false;s.wheels.push(createWheel('spare','pie-frame'))
   const plan=planBuildDrop(s,{kind:'wheel',id:'spare'},{wheelId:'main',position:0}),next=transact(s,plan.action!)
   expect(next.loadout.mainWheelId).toBe('spare');expect(next.wheels.every(w=>w.slots.every(id=>id===null))).toBe(true)
   expect(next.inventory).toEqual(['s5','s1','s2','s3','s4']);expect(next.slots).toEqual(s.slots)
@@ -88,7 +88,7 @@ describe('Build drag and drop',()=>{
 describe('schema26 preserving empty-wheel transition',()=>{
  it('moves old inactive contents after validating them, preserving a pending outcome and every owned item',()=>{
   const {raw,before}=oldSave(true),original=structuredClone(raw),next=decodeSave(raw)
-  expect(next.version).toBe(26);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+1)
+  expect(next.version).toBe(freshState().version);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+2)
   expect(next.inventory).toEqual(['s5']);expect(next.wheels[1].slots.every(id=>id===null)).toBe(true)
   expect(next.slots).toEqual(before.slots);expect(next.pending).toEqual(before.pending);expect(raw).toEqual(original)
   expect(decodeSave(encodeSave(next))).toEqual(next)
@@ -101,7 +101,7 @@ describe('schema26 preserving empty-wheel transition',()=>{
   expect(()=>decodeSave(newWire)).toThrow('Unequipped wheels')
   const fresh=encodeSave(build());delete (fresh as Partial<StoredState>).dragAndDrop
   expect(()=>decodeSave(fresh)).toThrow('setting')
-  expect(()=>decodeSave({...fresh,version:27})).toThrow('newer')
+  expect(()=>decodeSave({...fresh,version:freshState().version+1})).toThrow('newer')
  })
  it('archives current and backup atomically, preserves originals after a failed migration and migrates once',async()=>{
   const factory=new IDBFactory(),name='build-drag',repo=new SaveRepository(factory,name);await repo.open()
@@ -110,7 +110,7 @@ describe('schema26 preserving empty-wheel transition',()=>{
   try{await expect(repo.load()).rejects.toThrow('Disk fixture')}finally{spy.mockRestore()}
   let records=await readStore(factory,name);expect(records.current).toEqual(raw);expect(records['pre-build-drag-v26']).toBeUndefined()
   try{
-   const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:26,dragAndDrop:true}})
+   const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:freshState().version,dragAndDrop:true}})
    records=await readStore(factory,name);expect(records['pre-build-drag-v26']).toEqual({current:raw,backup:raw})
    expect(await repo.load()).toEqual(loaded)
   }finally{repo.close()}

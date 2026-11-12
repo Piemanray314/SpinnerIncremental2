@@ -66,7 +66,7 @@ function GameScreen() {
   const memory=useContext(UiSessionContext)
   const [buildRequest,requestBuild]=useState(0)
   const selection:ItemSelection={kind:inventoryMemory.kind,id:(inventoryMemory.kind==='slot'?inventoryMemory.slotId:inventoryMemory.wheelId)??''}
-  const select=(item:ItemSelection)=>{if(item)setInventoryMemory(previous=>({...previous,kind:item.kind,...(item.kind==='slot'?{slotId:item.id}:{wheelId:item.id})}))}
+  const select=(item:ItemSelection)=>setInventoryMemory(previous=>item?({...previous,kind:item.kind,...(item.kind==='slot'?{slotId:item.id}:{wheelId:item.id})}):({...previous,...(previous.kind==='slot'?{slotId:null}:{wheelId:null})}))
   const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [animationProblems, setAnimationProblems] = useState<Record<string, boolean>>({})
   const onAnimationProblem = useCallback((id: string, failed: boolean) => {
@@ -142,7 +142,7 @@ function GameScreen() {
         {screen === 'Inventory' && <Inventory saving={false} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} focusRequest={buildRequest} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => navigate('Inventory')} />}
-        {screen === 'Slotcha' && <Slotcha wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>setWheelchaMode(previous=>!previous)} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={choice=>void game.chooseSlot(choice)} claimAndOpen={destination=>void claimAndOpen(destination)} action={action} reduced={reduced} />}
+        {screen === 'Slotcha' && <Slotcha wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>setWheelchaMode(previous=>!previous)} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={(choice,scrap)=>void game.chooseSlot(choice,scrap)} claimAndOpen={destination=>void claimAndOpen(destination)} action={action} reduced={reduced} />}
         {screen==='Muffin Monster'&&<MuffinMonster state={state} disabled={disabled} action={action} feed={feed} />}
         {screen==='Automation'&&<Automation state={state} disabled={disabled} action={action} />}
         {screen==='Dimensions'&&<section className="screen"><div className="screen-heading"><h1>{screen}</h1></div><article className="item-detail"><p>Not yet implemented</p></article></section>}

@@ -76,7 +76,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v11.pending.revision+17)
+  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v11.pending.revision+18)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)

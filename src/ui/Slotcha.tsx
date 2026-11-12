@@ -10,6 +10,10 @@ import {canAfford} from '../game/costs'
 import {priceCosts} from '../game/prices'
 import {slotchaRerollPrice} from '../game/slotchaPricing'
 import {createRolledSlot} from '../game/slotcha'
+import type {SlotchaChoice,SlotchaScrapRequest} from '../game/slotchaChoice'
+import {scrapConfirmation,scrapProblem} from '../game/scrapping'
+import type {ScrapWarning} from '../game/scrapping'
+import {ScrapDialog} from './ScrapDialog'
 import {slotchaGiftFits} from '../game/slotchaGift'
 import type {Action} from '../game/types'
 import { useEffect, useState, useMemo } from 'react'
@@ -26,11 +30,12 @@ import { useFormatting } from './useFormatting'
 import { SlotchaWheel } from './SlotchaWheel'
 const idle = { entries: SLOTCHA_TYPES.map(e=>({...e})), index:0, from:0, travel:0, to:0 }
 const names = ['Slot Type', 'Quality', 'Purity', 'Base Value']
-function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action, claimAndOpen }: { view: View; elapsed: () => number; rollSlot: () => void; reduced: boolean; chooseSlot?:(choice:'claim'|'reroll')=>void; action?:(action:Action)=>void;claimAndOpen?:(destination:'Inventory'|'Build')=>void }) {
+function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action, claimAndOpen }: { view: View; elapsed: () => number; rollSlot: () => void; reduced: boolean; chooseSlot?:(choice:SlotchaChoice,scrap?:SlotchaScrapRequest)=>void; action?:(action:Action)=>void;claimAndOpen?:(destination:'Inventory'|'Build')=>void }) {
   const state = view.state!, pending = state.slotcha.pending, offer=state.slotcha.offer
   const { formatNumber, options } = useFormatting()
   const [clock,setClock]=useState(()=>({id:0,segment:0,remaining:Math.max(0,Math.ceil((state.slotcha.readyAt-Date.now())/1000))}))
   const [preview,setPreview]=useState({key:'',stage:3})
+  const [scrapping,setScrapping]=useState<{key:string;name:string;warning:ScrapWarning;request:SlotchaScrapRequest}|null>(null)
   const resultKey=offer?[offer.id,offer.startedAt,hasSlotchaChoices(offer)?offer.attempt:0].join(':'):''
   // A render on navigation seeks the accepted clock; rAF updates only boundaries.
   const phase=pending?slotchaPhase(pending,elapsed()):null
@@ -50,6 +55,11 @@ function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action, 
   const scraps=state.upgrades[UPGRADE.slottingForScraps]>0,fairness=state.upgrades[UPGRADE.fairnessMuffin]>0
   const idleDraw=useMemo(()=>({...idle,entries:muffinSlotchaTypes({scrapsUnlocked:scraps,fairness})}),[scraps,fairness])
   const offered=useMemo(()=>offer?createRolledSlot('preview',offer):null,[offer])
+  const scrapPreview=useMemo(()=>{
+    if(!offered)return null
+    const claimed={...state,slots:[...state.slots,offered],inventory:[...state.inventory,offered.id]}
+    return {warning:scrapConfirmation(claimed,'slot',offered.id),problem:scrapProblem(claimed,'slot',offered.id)}
+  },[state,offered])
   const stage=phase?.stage??(offer&&preview.key===resultKey?preview.stage:offer?3:0),result=pending??offer
   const draw=result?[result.type,result.quality,result.purity,result.base][stage]:idleDraw
   const last=offer?offered:state.slots.find(slot=>slot.id===state.slotcha.lastSlotId)
@@ -61,14 +71,21 @@ function SlotchaContent({ view, elapsed, rollSlot, reduced, chooseSlot, action, 
   const remaining=devLocal||!slotchaHasCooldown(state)?0:clock.remaining, full=state.slots.length>=256
   const rerollPrice=hasSlotchaChoices(offer)?slotchaRerollPrice(offer.attempt):null
   const disabled=view.mode!=='active'||!!state.prestige.animation||!state.upgrades[UPGRADE.spinningForSlots]
+  const confirmProblem=scrapping?(scrapping.key!==resultKey?'The slot roll changed. Review the result again.':scrapPreview?.problem??(scrapPreview?.warning.count!==scrapping.warning.count?'Your collection changed. Review the result again.':null)):null
+  const requestScrap=()=>{
+    if(disabled||view.busy||!hasSlotchaChoices(offer)||!offered||!scrapPreview||scrapPreview.problem)return
+    const request={offerId:offer.id,attempt:offer.attempt,startedAt:offer.startedAt}
+    if(state.confirmScrapping)setScrapping({key:resultKey,name:offered.name,warning:scrapPreview.warning,request})
+    else chooseSlot?.('scrap',request)
+  }
   return <>{!state.upgrades[UPGRADE.spinningForSlots]&&<p>Unlock Spinning for Slots to purchase slots in this feed.</p>}<div className="slotcha-layout">
     <div className="slotcha-machine"><h2>{result ? names[stage] : 'Slot Type'}</h2>{remaining > 0 && !pending ? <div className="slotcha-countdown" role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</div> : <div className="slotcha-wheel-stage"><SlotchaWheel roll={draw} labels={labels} stageStart={phase?.start ?? -1} elapsed={elapsed} reduced={reduced} colors={stage===0 ? ['#d2b895','#bbbdb5','#86b198','#8eb3c9'] : undefined} />{offer&&<><button className="slotcha-preview-arrow previous" aria-label="Previous Wheel Result" disabled={stage===0} onClick={()=>setPreview({key:resultKey,stage:stage-1})}>←</button><button className="slotcha-preview-arrow next" aria-label="Next Wheel Result" disabled={stage===3} onClick={()=>setPreview({key:resultKey,stage:stage+1})}>→</button></>}</div>}
-      {offer ? <><div className="slotcha-choice"><button disabled={disabled} onClick={()=>chooseSlot?.('claim')}>Claim</button><button disabled={disabled||!rerollPrice||!canAfford(state,priceCosts(rerollPrice))} onClick={()=>chooseSlot?.('reroll')}>Reroll? {rerollPrice&&formatCosts(rerollPrice,options)}</button></div>{claimAndOpen&&<div className="slotcha-choice"><button disabled={disabled||view.busy} onClick={()=>claimAndOpen('Inventory')}>Claim and Upgrade</button><button disabled={disabled||view.busy} onClick={()=>claimAndOpen('Build')}>Claim and Equip</button></div>}</> : <button className="slotcha-purchase" disabled={disabled || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+(price.free?'Free ('+freeRemaining+' left)':formatCosts(price,options))}<GuideBadge state={state} target="slotcha:purchase" /></button>}
+      {offer ? <><div className="slotcha-choice"><button disabled={disabled||view.busy||!claimAndOpen} onClick={()=>claimAndOpen?.('Inventory')}>Claim and Upgrade</button><button disabled={disabled||view.busy||!claimAndOpen} onClick={()=>claimAndOpen?.('Build')}>Claim and Equip</button></div><div className="slotcha-choice"><button disabled={disabled||!chooseSlot||!rerollPrice||!canAfford(state,priceCosts(rerollPrice))} onClick={()=>chooseSlot?.('reroll')}>Reroll? {rerollPrice&&formatCosts(rerollPrice,options)}</button><button disabled={disabled||view.busy||!chooseSlot||!scrapPreview||!!scrapPreview.problem} title={scrapPreview?.problem??undefined} onClick={requestScrap}>Claim and scrap</button></div></> : <button className="slotcha-purchase" disabled={disabled || !!pending || remaining>0 || full || !affordable} onClick={rollSlot}>{pending ? 'Rolling…' : full ? 'Inventory Full' : 'Purchase Slot: '+(price.free?'Free ('+freeRemaining+' left)':formatCosts(price,options))}<GuideBadge state={state} target="slotcha:purchase" /></button>}
       {!state.slotcha.giftGranted&&!!state.upgrades[UPGRADE.spinningForSlots]&&<div className="slotcha-gift"><p>Your four starter slots are waiting. Make room for four slots.</p><button disabled={disabled||!slotchaGiftFits(state)} onClick={()=>action?.({type:'claim-slotcha-gift'})}>Claim Starter Slots</button></div>}
       <LocalDevPanel view={view} mode="slotcha" />
     </div>
     <aside className="slotcha-details" aria-label="Slot Roll Results"><dl>{names.map((name,i)=><div key={name} className={pending && stage===i ? 'current-parameter' : ''}><dt>{name}</dt><dd data-testid={'slotcha-result-'+i}>{pending && phase!.completed<=i ? '—' : values[i]}</dd></div>)}</dl><p className="slotcha-status" role="status">{pending ? phase!.finished ? 'Saving Your Result…' : (phase!.holding?'Landed: ':'Rolling ')+names[stage]+' ('+(stage+1)+'/4)' : offer ? 'Unclaimed: '+last!.name : last ? 'Added to Inventory: '+last.name : 'Roll a New Slot'}</p></aside>
-  </div></>
+  </div>{scrapping&&<ScrapDialog warning={scrapping.warning} names={[scrapping.name]} problem={confirmProblem} disabled={disabled||view.busy} cancel={()=>setScrapping(null)} confirm={()=>{if(disabled||view.busy||confirmProblem)return;chooseSlot?.('scrap',{...scrapping.request,confirmedCount:scrapping.warning.count});setScrapping(null)}}/>}</>
 }
 
 export function Slotcha({wheelcha=false,toggleMode,...props}:Parameters<typeof SlotchaContent>[0]&{wheelcha?:boolean;toggleMode?:()=>void}){

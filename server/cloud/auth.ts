@@ -30,9 +30,12 @@ export async function callback(request: Request, env: CloudEnv, deps: CloudDepen
   const session = randomToken(), now = deps.now()
   const avatar = discordAvatar(me.id, 'avatar' in me ? me.avatar : null, 'discriminator' in me ? me.discriminator : '0')
   const previous = cookies(request)[cookieName(env, 'session')]
+  // A fresh authenticated browser session must be able to transfer progress immediately.
+  const sameDevice = await identity(request, env, deps) === me.id
   await env.SPINNER_DB!.batch([
     env.SPINNER_DB!.prepare('INSERT INTO cloud_profiles (discord_id, display_name) VALUES (?1, ?2) ON CONFLICT(discord_id) DO UPDATE SET display_name = excluded.display_name').bind(me.id, displayName),
     ...playerStatements(env, me.id, avatar),
+    ...(!sameDevice ? [env.SPINNER_DB!.prepare('UPDATE cloud_profiles SET next_allowed_at = 0 WHERE discord_id = ?1').bind(me.id)] : []),
     env.SPINNER_DB!.prepare('DELETE FROM cloud_sessions WHERE expires_at <= ?1 OR token_hash = ?2').bind(now, previous && /^[a-f0-9]{64}$/.test(previous) ? await hash(previous) : ''),
     env.SPINNER_DB!.prepare('INSERT INTO cloud_sessions (token_hash, discord_id, expires_at) VALUES (?1, ?2, ?3)').bind(await hash(session), me.id, now + SESSION_SECONDS * 1000),
   ])

@@ -19,7 +19,7 @@ export function ratingMatches(value:number,selected:number|null,condition: Ratin
 }
 
 export interface CollectionFilters {
-  sort: 'Name' | 'Value' | 'Capacity' | 'Level' | 'Recent'; descending: boolean; view?: 'List' | 'Grid'; buildWheelId?: string
+  sort: 'Name' | 'Value' | 'Capacity' | 'Level' | 'Recent'; descending: boolean; view?: 'List' | 'Grid'; expanded?:boolean; buildWheelId?: string
   placement: 'All Owned' | 'Available' | 'Equipped' | `wheel:${string}`; type: 'All Types' | ItemType
   color: SlotColor | null; quality: number | null; purity: number | null
   condition: RatingCondition; subtype: SlotSubtype | null; revealRequest?: number
@@ -54,6 +54,6 @@ export function buildSlotDefaults(filters:CollectionFilters,context?:{id:string;
   return {...filters,buildWheelId:context.id,type:context.type,subtype:filters.subtype&&subtypeOptions(context.type).includes(filters.subtype)?filters.subtype:null}
 }
 
-export function placementChoices(ids:readonly string[]):CollectionFilters['placement'][] {return ['All Owned','Available','Equipped',...ids.map(id=>`wheel:${id}` as const)]}
-export function nextPlacement(current:CollectionFilters['placement'],ids:readonly string[]):CollectionFilters['placement'] {const choices=placementChoices(ids);return choices[(Math.max(0,choices.indexOf(current))+1)%choices.length]}
-export function placementLabel(current:CollectionFilters['placement'],ids:readonly string[]):string {if(!current.startsWith('wheel:'))return current;const index=ids.findIndex(id=>'wheel:'+id===current);return index<0?'All Owned':'Wheel '+(index+1)}
+export function placementChoices(ids:readonly (string|null)[]):CollectionFilters['placement'][] {return ['All Owned','Available','Equipped',...ids.filter((id):id is string=>id!==null).map(id=>`wheel:${id}` as const)]}
+export function nextPlacement(current:CollectionFilters['placement'],ids:readonly (string|null)[]):CollectionFilters['placement'] {const choices=placementChoices(ids);return choices[(Math.max(0,choices.indexOf(current))+1)%choices.length]}
+export function placementLabel(current:CollectionFilters['placement'],ids:readonly (string|null)[]):string {if(!current.startsWith('wheel:'))return current;const index=ids.findIndex(id=>'wheel:'+id===current);return index<0?'All Owned':'Wheel '+(index+1)}

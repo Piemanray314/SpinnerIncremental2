@@ -1,6 +1,6 @@
 import { V13_UPGRADE_IDS, V14_UPGRADE_IDS, V15_UPGRADE_IDS,V20_UPGRADE_IDS, V21_UPGRADE_IDS } from '../content/upgradeIds'
 import { SaveProblem } from './errors'
-export const preservingSource=(version:unknown)=>Number.isInteger(version)&&Number(version)>=6&&Number(version)<26
+export const preservingSource=(version:unknown)=>Number.isInteger(version)&&Number(version)>=6&&Number(version)<27
 const MANIFEST_PLAY_FORMAT = 18
 const MANIFEST_SLOTCHA_FORMAT = 8
 // Upper accepted format at each source checkpoint. These are compatibility
@@ -31,14 +31,15 @@ export const PRESERVING_ARCHIVES = [
   {before:24,key:'pre-feed-earnings-v24'},
   {before:25,key:'pre-slot-safety-v25'},
   {before:26,key:'pre-build-drag-v26'},
+  {before:27,key:'pre-wheel-positions-v27'},
 ] as const
 // Historical field capabilities are isolated from the latest writer and validator.
 export function sourceFormat(version: unknown) {
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 8 || version > 26)
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 8 || version > 27)
     throw new SaveProblem('SAVE_VERSION', 'Unsupported save schema or encoding.')
   return {
     version,
-    steps: 26 - version,
+    steps: 27 - version,
     legacy: version === 8,
     previous: version <= 9,
     capacityUpdate: version <= 10,

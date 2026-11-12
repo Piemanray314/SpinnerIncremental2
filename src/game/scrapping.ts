@@ -36,7 +36,7 @@ export function scrapWarning(state:GameState,kind:ScrapKind,id:string):ScrapWarn
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
     case 'slot': return amount(decimal(slotCapacity(getSlot(state,id))).plus(state.upgrades[UPGRADE.blueberryMuffin]))
-    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id))).div(2).plus(state.upgrades[UPGRADE.blueberryMuffin]))
+    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id),state)).div(2).plus(state.upgrades[UPGRADE.blueberryMuffin]))
     default: return assertNever(kind,'Scrap kind')
   }
 }

@@ -8,7 +8,7 @@ type Quotes={one:PurchaseQuote;max:PurchaseQuote}
 // unchanged item reuse quotes; balances and every pricing/cap input invalidate.
 export function createInventoryQuotes(){
   const cache=new Map<string,Quotes>()
-  return (state:GameState,item:SlotInstance|WheelInstance,kind:'slot'|'wheel'):Quotes=>{
+  return (state:Pick<GameState,'pies'|'rotations'|'scraps'|'muffins'>,item:SlotInstance|WheelInstance,kind:'slot'|'wheel'):Quotes=>{
     const key=JSON.stringify([kind,item.definitionId,item.level,item.quality,item.purity,'tier' in item?item.tier:null,'baseValue' in item?item.baseValue:null,...CURRENCIES.map(currency=>state[currency])])
     const previous=cache.get(key)
     if(previous)return previous

@@ -60,7 +60,7 @@ export function orderSlots(
   )
 }
 export function orderWheels(
-  state: Pick<GameState,'wheels'>,
+  state: Pick<GameState,'wheels'|'upgrades'>,
   visible: WheelInstance[],
   f: Pick<CollectionFilters, 'sort' | 'descending'>,
 ): WheelInstance[] {
@@ -76,7 +76,7 @@ export function orderWheels(
           return w.level
         case 'Capacity':
         case 'Value':
-          return wheelCapacity(w)
+          return wheelCapacity(w,state)
         case 'Recent':
           return 0
         default:

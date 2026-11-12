@@ -4,7 +4,7 @@ export const UPGRADE = Object.freeze({
   tastyPies: '000000', scrumptiousPies: '000001', economicBoom: '000002', spinningForSlots: '000003', comboRotations: '000004', slottingForScraps:'000005',
   anotherOne: '001000', multipliers: '001001', additionalWheelSlot: '001002',
   fasterWheels: '001003', luckyWheels: '001004', powerWheels: '001005', infiniteEnergyGlitch: '001006', comboGamer:'001007', strongoCombo:'001008', comboCongo:'001009', scalingCombo:'001010', autospinInterval:'001011',
-  regularMuffin:'003000',chocolateMuffin:'003001',appleMuffin:'003002',blueberryMuffin:'003003',bananaMuffin:'003004',raisinMuffin:'003005',lemonMuffin:'003006',fairnessMuffin:'003007',
+  regularMuffin:'003000',chocolateMuffin:'003001',appleMuffin:'003002',blueberryMuffin:'003003',bananaMuffin:'003004',raisinMuffin:'003005',lemonMuffin:'003006',fairnessMuffin:'003007',jumboMuffin:'003008',
   highQuality:'002000',qualityCheck:'002001',pristine:'002002',cleansing:'002003',rngManipulation:'002004',bargain:'002005',
 } as const)
 export type UpgradeId = typeof UPGRADE[keyof typeof UPGRADE]

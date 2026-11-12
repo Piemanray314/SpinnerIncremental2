@@ -15,7 +15,7 @@ export function slotMoveProblem(state:GameState,move:SlotMove):string|null{
  if(!wheelDefinition(target).compatibleTypes.includes(slotType(slot))||other&&!wheelDefinition(source).compatibleTypes.includes(slotType(other)))return 'This slot does not fit this wheel.'
  if(source.id!==target.id){
   const cost=slotCapacity(slot),otherCost=other?slotCapacity(other):0
-  if(usedCapacity(state,target)-otherCost+cost>wheelCapacity(target)||usedCapacity(state,source)-cost+otherCost>wheelCapacity(source))return 'Not enough capacity.'
+  if(usedCapacity(state,target)-otherCost+cost>wheelCapacity(target,state)||usedCapacity(state,source)-cost+otherCost>wheelCapacity(source,state))return 'Not enough capacity.'
  }
  return null
 }

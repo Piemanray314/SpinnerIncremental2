@@ -8,7 +8,7 @@ import { restoreFromCloud } from '../src/runtime/cloudLoad'
 import type { CloudLoadRuntime } from '../src/runtime/cloudLoad'
 import type { CloudReceipt } from '../src/services/cloudTypes'
 import { SaveRepository } from '../src/persistence/repository'
-import { cloudLoad, cloudSave, cloudSession } from '../src/services/cloudApi'
+import { cloudLoad, cloudSave, cloudSession, cloudPreview } from '../src/services/cloudApi'
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const signal = () => new AbortController().signal
 const info = { accountId: '123456789012345678', displayName: 'Fixture', playerId: 2, avatarUrl: 'https://cdn.discordapp.com/embed/avatars/0.png', nextNameChangeAt: 0, hasSave: true, revision: 1, savedAt: 1000, nextAllowedAt: 3601000, ownerExempt: false }
@@ -118,5 +118,19 @@ describe('explicit cloud client protocol', () => {
     await expect(cloudSession(signal())).rejects.toMatchObject({ code: 'cooldown', retryAt: 99 })
     fetch.mockResolvedValueOnce(new Response(JSON.stringify({ available: true, account: { ...info, revision: -1 } }), { headers: { 'Content-Type': 'application/json' } }))
     await expect(cloudSession(signal())).rejects.toMatchObject({ code: 'protocol' })
+  })
+})
+
+
+describe('read-only cloud comparison client', () => {
+  it('requests preview separately from load and rejects mismatched accounts or invalid balances', async () => {
+    const currencies={pies:'1',rotations:'2',scraps:'3',muffins:'4'}
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({account:info,currencies})).mockResolvedValueOnce(Response.json({account:{...info,accountId:'223456789012345678'},currencies})).mockResolvedValueOnce(Response.json({account:info,currencies:{...currencies,pies:'NaN'}}))
+    vi.stubGlobal('fetch',fetcher)
+    expect(await cloudPreview(info.accountId,signal())).toEqual({account:info,currencies})
+    expect(fetcher.mock.calls[0][0]).toBe('/api/cloud/preview')
+    expect(fetcher.mock.calls[0][1]?.method).toBe('GET')
+    await expect(cloudPreview(info.accountId,signal())).rejects.toMatchObject({code:'account_changed'})
+    await expect(cloudPreview(info.accountId,signal())).rejects.toMatchObject({code:'protocol'})
   })
 })

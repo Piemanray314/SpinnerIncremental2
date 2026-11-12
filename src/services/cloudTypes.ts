@@ -9,3 +9,5 @@ export interface CloudInfo {
 export type CloudSession = { available: false; error?: string } | { available: true; account: CloudInfo | null }
 export interface CloudReceipt { account: CloudInfo; snapshot?: unknown }
 export interface CloudOperation { accountId: string; expectedRevision: number; requestId: string }
+
+export interface CloudPreview { account: CloudInfo; currencies: Pick<import('../game/types').GameState, 'pies' | 'rotations' | 'scraps' | 'muffins'> | null }

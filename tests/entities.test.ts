@@ -77,7 +77,7 @@ describe('entity identities, names and owned placements', () => {
   it('replaces equipped wheels and returns outgoing slots to inventory', () => {
     const s = freshState()
     s.wheels.push(createWheel('other-main', 'pie-frame'))
-    const next = transact(s, { type: 'swap-wheel', activeWheelId: 'main', selectedWheelId: 'other-main' })
+    const next = transact(s, { type: 'swap-wheel', activeWheelId: 'main', selectedWheelId: 'other-main', confirmedSlots:s.wheels[0].slots })
     expect(next.loadout.mainWheelId).toBe('other-main')
     expect(next.wheels[0].slots).toEqual([null,null,null,null]);expect(next.inventory).toEqual([...s.inventory,'s1','s2','s3','s4'])
     expect(slotPlacement(next, 's1')).toBe('Not Equipped')

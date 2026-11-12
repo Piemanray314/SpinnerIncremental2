@@ -66,7 +66,7 @@ import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trac
 import type { Action, Costs, GameState, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 26, dragAndDrop:true,
+    version: 27, dragAndDrop:true, confirmWheelReplacement:true,
     confirmScrapping:true,slotRescueReadyAt:0,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
@@ -367,21 +367,24 @@ export function transact(state: GameState, action: Action, random?: () => number
         ![-1, 1].includes(action.direction) ||
         index < 0 ||
         destination < 0 ||
-        destination >= order.length
+        destination >= supportCapacity(next.upgrades)
       )
         throw new RuleRejection('Move supports within their row.')
+      while(order.length<=destination)order.push(null)
       ;[order[index], order[destination]] = [order[destination], order[index]]
       break
     }
     case 'swap-wheel': {
       const problem = wheelSwapProblem(next, action.activeWheelId, action.selectedWheelId)
       if (problem) throw new RuleRejection(problem)
+      const outgoing=getWheel(next,action.activeWheelId)
+      if(next.confirmWheelReplacement&&!activeWheels(next).some(w=>w.id===action.selectedWheelId)&&outgoing.slots.some(Boolean)&&(!action.confirmedSlots||action.confirmedSlots.length!==outgoing.slots.length||action.confirmedSlots.some((id,i)=>id!==outgoing.slots[i])))throw new RuleRejection('This will unequip all current slots. Confirm before replacing the wheel.')
       const ids = [next.loadout.mainWheelId, ...next.loadout.supportWheelIds]
       const index = ids.indexOf(action.activeWheelId),
         other = ids.indexOf(action.selectedWheelId)
       ids[index] = action.selectedWheelId
       if (other >= 0) ids[other] = action.activeWheelId
-      next.loadout = { mainWheelId: ids[0], supportWheelIds: ids.slice(1) }
+      next.loadout = { mainWheelId: ids[0]!, supportWheelIds: ids.slice(1) }
       break
     }
     case 'remove-wheel': {
@@ -389,7 +392,8 @@ export function transact(state: GameState, action: Action, random?: () => number
         throw new RuleRejection('The main wheel cannot be removed.')
       const index = next.loadout.supportWheelIds.indexOf(action.wheelId)
       if (index < 0) throw new RuleRejection('Select an active support wheel.')
-      next.loadout.supportWheelIds.splice(index, 1)
+      next.loadout.supportWheelIds[index]=null
+      while(next.loadout.supportWheelIds.at(-1)===null)next.loadout.supportWheelIds.pop()
       break
     }
     case 'add-wheel': {
@@ -399,11 +403,13 @@ export function transact(state: GameState, action: Action, random?: () => number
         activeWheels(next).some((w) => w.id === wheel.id)
       )
         throw new RuleRejection('Select an inactive support wheel.')
-      if (next.loadout.supportWheelIds.length >= supportCapacity(next.upgrades))
+      const empty=next.loadout.supportWheelIds.indexOf(null),position=action.position??(empty>=0?empty:next.loadout.supportWheelIds.length)
+      if (!Number.isInteger(position)||position<0||position>=supportCapacity(next.upgrades)||next.loadout.supportWheelIds[position]!=null)
         throw new RuleRejection(
           'No available support positions. Buy Additional Wheel Slot or remove an active support.',
         )
-      next.loadout.supportWheelIds.push(wheel.id)
+      while(next.loadout.supportWheelIds.length<=position)next.loadout.supportWheelIds.push(null)
+      next.loadout.supportWheelIds[position]=wheel.id
       break
     }
     default:

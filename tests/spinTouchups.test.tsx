@@ -93,7 +93,7 @@ describe('format-9 criticals, combos and flat rotations',()=>{
 describe('schema-14 preserving transition',()=>{
  it('preserves accepted old combos and empty-slot criticals while adding protection and zero new purchases',()=>{
   for(const raw of [v14.occupied,v14.empty]){
-   const state=decodeSave(raw);expect(state.version).toBe(freshState().version);expect(state.revision).toBe(raw.revision+14)
+   const state=decodeSave(raw);expect(state.version).toBe(freshState().version);expect(state.revision).toBe(raw.revision+15)
    expect(state.pending!.calculationVersion).toBe(8);expect(state.pending!.pies.value).toBe(amount(raw.pending.r[0][0]+'e'+raw.pending.r[0][1]))
    expect(state.upgrades[UPGRADE.comboRotations]).toBe(0);expect(state.upgradeSpending[UPGRADE.comboRotations]).toEqual({})
    expect(state.slots.slice(0,6).every(s=>s.scrapProtected)).toBe(true);expect(state.wheels.every(w=>w.scrapProtected)).toBe(true)
