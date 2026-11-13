@@ -1,0 +1,3 @@
+export function ColorFilters({kind,colors,selected,change}:{kind:'Slot'|'Wheel';colors:readonly{value:string;color:string;name:string}[];selected:string|null;change:(color:string|null)=>void}){
+ return <div className="color-filters"><button className={!selected?'chosen':''} onClick={()=>change(null)} aria-label={'Show All '+kind+' Colors'}>All</button>{colors.map(({value,color,name})=><button key={value} className={selected===value?'chosen color-chip':'color-chip'} style={{background:color}} aria-label={'Filter '+kind+' Color '+name} aria-pressed={selected===value} onClick={()=>change(selected===value?null:value)}/>)}</div>
+}

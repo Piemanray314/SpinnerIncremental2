@@ -12,7 +12,7 @@ import { MAX_UPGRADE_CATALOG, readUpgradeCatalog } from '../src/persistence/upgr
 afterEach(() => vi.restoreAllMocks())
 function funded() {
   const state = freshState()
-  state.prestige.feeds=1;state.muffins=state.lifetimeMuffins='1000000000000000'
+  state.prestige.feeds=8;state.muffins=state.lifetimeMuffins='1000000000000000'
   state.guide = { step: 14, welcomeDismissed: true }
   state.pies = state.lifetimePies = '1e+30'
   state.rotations = state.lifetimeRotations = '1e+30'
@@ -121,12 +121,12 @@ describe('upgrade-ID catalog manifests', () => {
   })
   it('migrates schema21 once and archives both purchased originals', async () => {
     const f = await storage(), raw = encodeSave(purchasedCatalog()) as unknown as Record<string, unknown>
-    raw.version = 21; delete raw.upgradeCatalog
+    raw.version = 21;delete raw.wheelcha; delete raw.upgradeCatalog
     raw.guide={step:12,welcomeDismissed:true};raw.upgrades=Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,(raw.upgrades as Record<string,number>)[id]]));raw.upgradeSpending=Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,(raw.upgradeSpending as Record<string,unknown>)[id]]))
     expect(Object.keys(raw.upgrades as object)).toHaveLength(V21_UPGRADE_IDS.length)
     try {
       await f.writePair(raw); const loaded = await f.repository.load()
-      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 6 } })
+      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 8 } })
       expect(await f.read('pre-upgrade-manifest-v22')).toEqual({ current: raw, backup: raw })
       expect(await f.repository.load()).toEqual(loaded)
     } finally { f.close() }

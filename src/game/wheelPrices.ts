@@ -18,16 +18,16 @@ function calculateWheelPayment(wheel: WheelInstance): string {
     case 'wheel-3': return previousWheelPriceAt(wheel.level-1,'1',wheel.quality,wheel.purity)
     case 'wheel-4':return wheelPriceAtV1(wheel.level-1,'1',wheel.quality,wheel.purity)
     case 'wheel-5':return wheelPriceAtV2(wheel.level-1,'1',wheel.quality,wheel.purity)
-    case 'wheel-6':return wheelPriceAt(wheel.level-1,'1',wheel.quality,wheel.purity)
+    case 'wheel-6':return wheelPriceAt(wheel.level-1,'1',wheel.quality,wheel.purity,!!wheel.wheelcha)
     default: return assertNever(wheel.priceRevision, 'Wheel payment interpretation')
   }
 }
 
-export const currentWheelPrice = (level: number, wheel?: WheelInstance) => wheelPriceAt(level, wheel ? wheelDefinition(wheel).baseValue : '1', wheel?.quality ?? 1, wheel?.purity ?? 1)
+export const currentWheelPrice = (level: number, wheel?: WheelInstance) => wheelPriceAt(level, wheel ? wheelDefinition(wheel).baseValue : '1', wheel?.quality ?? 1, wheel?.purity ?? 1,!!wheel?.wheelcha)
 
 const paymentCache=new Map<string,string>()
 export function expectedWheelPayment(wheel:WheelInstance):string{
- const key=JSON.stringify([wheel.priceRevision,wheel.level,wheel.quality,wheel.purity]),cached=paymentCache.get(key)
+ const key=JSON.stringify([wheel.priceRevision,wheel.level,wheel.quality,wheel.purity,!!wheel.wheelcha]),cached=paymentCache.get(key)
  if(cached!==undefined)return cached
  const value=calculateWheelPayment(wheel)
  if(paymentCache.size>=1024)paymentCache.delete(paymentCache.keys().next().value!)

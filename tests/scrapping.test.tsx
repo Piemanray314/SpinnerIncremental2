@@ -41,8 +41,8 @@ describe('Scraps ownership and rewards',()=>{
   expect(state.scraps).toBe('0');expect(state.slots).toHaveLength(7)
  })
  it('rejects active main/support wheels, including empty ones',()=>{
-  const state=fullBuild();state.wheels[1].slots=[null];state.inventory.push('s6')
-  for(const id of ['main','add'])expect(()=>transact(state,{type:'scrap',kind:'wheel',id})).toThrow('Own four wheels')
+  const state=fullBuild();state.prestige.feeds=8;state.wheels[1].slots=[null];state.inventory.push('s6')
+  for(const id of ['main','add'])expect(()=>transact(state,{type:'scrap',kind:'wheel',id})).toThrow('Unequip this wheel')
  })
  it('allows an empty slot inventory and preserves the settled acquisition sequence if its last slot is scrapped',()=>{
   let state=decodeArchivedSave(v11.pending);state.guide.step=10;state=settleSpin(settleSlotcha(state,16000),3000)
@@ -76,7 +76,7 @@ describe('Scraps currency and schema-12 archive interpretation',()=>{
  })
  it('inspects archived schema-11 progress and accepted Play/Slotcha without allowing it to resume through the current reader',()=>{
   const state=decodeArchivedSave(v11.pending)
-  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v11.pending.revision+18)
+  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v11.pending.revision+20)
   expect(state.scraps).toBe('0');expect(state.lifetimeScraps).toBe('0')
   expect(state.slots.map(s=>s.id)).toEqual(v11.pending.slots.map(s=>s.i))
   expect(state.pending?.pies.value).toBe('31.4496');expect(state.slotcha.pending?.version).toBe(2)

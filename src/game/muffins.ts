@@ -24,7 +24,7 @@ export function feedGain(state:Pick<GameState,'prestige'>):Amount {
  const exponent=k.lte(4)?k.times('.5').plus(k.pow(2).times('.15')):decimal('4.4').plus(decimal(170).div(3).times(k.minus(4).div(20).plus(1).pow('.6').minus(1)))
  return amount(decimal(10).pow(exponent).floor().times(muffinGainMultiplier(state.prestige.feeds)))
 }
-export const feedProblem=(state:GameState,gain?:Amount):string|null=>!monsterUnlocked(state)?'Earn a billion lifetime pies to unlock the Muffin Monster.':state.pending||state.slotcha.pending?'Finish the current wheel or Slotcha spin before feeding.':state.prestige.animation?'Feeding is already in progress.':decimal(gain??feedGain(state)).lt(1)?'At least 1 muffin is required to feed.':null
+export const feedProblem=(state:GameState,gain?:Amount):string|null=>!monsterUnlocked(state)?'Earn a billion lifetime pies to unlock the Muffin Monster.':state.wheelcha.pending||state.wheelcha.offer?'Finish and claim the Wheelcha result before feeding.':state.pending||state.slotcha.pending?'Finish the current wheel or Slotcha spin before feeding.':state.prestige.animation?'Feeding is already in progress.':decimal(gain??feedGain(state)).lt(1)?'At least 1 muffin is required to feed.':null
 export function muffinPrice(id:UpgradeId,x:number):Costs {
  let value:ReturnType<typeof decimal>
  switch(id){

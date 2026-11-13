@@ -1,3 +1,4 @@
+import {validateWheelcha} from '../game/wheelcha'
 import {SAVE_LIMITS} from '../game/limits'
 import {validatePrestige} from './prestigeCodec'
 import {assertPendingOwnership} from '../game/consistency'
@@ -9,7 +10,7 @@ import { GUIDE_DESTINATIONS, isGuideDestination } from '../game/guideHints'
 import { LIFETIME_KEYS } from '../game/currencies'
 import { previousUsedCapacity } from './capacityMigration'
 import { validateSlotcha } from '../game/slotchaValidation'
-import { validItemRating } from '../game/itemMath'
+import { validItemRating,validWheelRating } from '../game/itemMath'
 import { UPGRADE, UPGRADE_IDS } from '../content/upgradeIds'
 import { SLOT_DEFINITIONS, WHEEL_DEFINITIONS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
@@ -45,8 +46,8 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true,true,validateSavedSpin,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 27) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 27, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 29) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 29, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(typeof raw.confirmWheelReplacement==='boolean','SAVE_SETTINGS','Invalid wheel replacement confirmation preference.')
   requireCheck(typeof raw.dragAndDrop==='boolean','SAVE_SETTINGS','Invalid drag and drop preference.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
@@ -89,9 +90,10 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(Array.isArray(raw.wheels) && raw.wheels.length >= 1 && raw.wheels.length <= 64, 'FRAME_COUNT', 'Invalid wheel inventory.')
   for (const wheel of raw.wheels) {
     requireCheck(record(wheel)&&typeof wheel.scrapProtected==='boolean','ITEM_PROTECTION','Invalid wheel scrap-protection metadata.')
-    requireCheck(record(wheel) && validItemRating(wheel.quality) && validItemRating(wheel.purity), 'ITEM_QUALITY_PURITY', 'Wheel quality/purity must be integers from 1 to 20. This inconsistency does not prove cheating.')
+    requireCheck(record(wheel) && (wheel.wheelcha?validWheelRating:validItemRating)(wheel.quality) && (wheel.wheelcha?validWheelRating:validItemRating)(wheel.purity), 'ITEM_QUALITY_PURITY', 'Invalid wheel quality/purity. This inconsistency does not prove cheating.')
     requireCheck(record(wheel) && text(wheel.id) && text(wheel.name) && text(wheel.definitionId) && Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId) && denseArray(wheel.slots) && wheel.slots.every(id => id === null || text(id)) && integer(wheel.level) && wheel.level >= 0 && ['wheel-1', 'wheel-2', 'wheel-3', 'wheel-4', 'wheel-5', 'wheel-6'].includes(String(wheel.priceRevision)) && isAmount(wheel.lastUpgradeCost) && angle(wheel.angle), 'FRAME_SCHEMA', 'Invalid wheel frame.')
-    const positions = oldFrames && wheel.definitionId !== 'pie-frame' ? 1 : WHEEL_DEFINITIONS[wheel.definitionId].maxSlots
+    if(wheel.wheelcha!==undefined)requireCheck(record(wheel.wheelcha)&&wheel.definitionId==='add-frame'&&typeof wheel.wheelcha.color==='string'&&Object.hasOwn(SLOT_COLORS,wheel.wheelcha.color)&&integer(wheel.wheelcha.baseCapacity)&&wheel.wheelcha.baseCapacity>=4&&integer(wheel.wheelcha.baseCriticalChance)&&wheel.wheelcha.baseCriticalChance<=900&&wheel.wheelcha.baseCriticalChance%10===0&&wheel.slots.length>=3&&wheel.slots.length<=10,'FRAME_SCHEMA','Invalid acquired wheel stats.')
+    const positions = wheel.wheelcha?wheel.slots.length:oldFrames && wheel.definitionId !== 'pie-frame' ? 1 : WHEEL_DEFINITIONS[wheel.definitionId].maxSlots
     requireCheck(wheel.slots.length === positions, 'FRAME_SCHEMA', 'Invalid wheel frame: ' + wheel.id + ' has ' + wheel.slots.length + ' positions; expected ' + positions + '.')
   }
   requireCheck(raw.wheels.every(w=>validComboHistory(w.combo)),'COMBO_HISTORY','Invalid owned wheel combo history.')
@@ -101,6 +103,10 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
   try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
   const state = (copy ? structuredClone(raw) : raw) as unknown as GameState
+  try{validateWheelcha(state.wheelcha)}catch{throw new SaveProblem('WHEELCHA_SNAPSHOT','Invalid accepted wheel roll.')}
+  requireCheck(state.wheelcha.accepted===0||state.prestige.feeds>=8,'WHEELCHA_UNLOCK','Wheelcha is not unlocked.')
+  requireCheck(state.wheels.length+Number(!!(state.wheelcha.pending||state.wheelcha.offer))<=64,'FRAME_COUNT','Missing reserved wheel capacity.')
+
   requireCheck(state.slotcha.freeUsed<=1+state.upgrades[UPGRADE.bananaMuffin],'SLOTCHA_FREE_COUNT','Free Slotcha usage exceeds its allowance.')
   requireCheck(!state.slotcha.giftGranted || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha gift is not unlocked.')
   requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')
@@ -144,7 +150,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   return state
 }
 function validateSavedSpin(spin: Spin) {
-  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 18) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof spin.calculationVersion === 'number' && spin.calculationVersion > 20) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   try { validateSpinSnapshot(spin) } catch (error) {
     if (error instanceof CalculationError) throw new SaveProblem(error.checkId, error.message)
     throw new SaveProblem('SPIN_SCHEMA', 'The saved calculation is malformed.')

@@ -1,3 +1,5 @@
+import {freshWheelcha} from '../game/wheelchaTypes'
+import {encodeWheelcha,readWheelcha} from './wheelchaCodec'
 import {emptyInactiveWheels} from '../game/wheelContents'
 import {wheelPaymentCode} from '../game/wheelPayments'
 import {legacyFeedEarnings} from '../game/feedEarnings'
@@ -68,6 +70,7 @@ interface StoredSlot {
   c: SlotInstance['color']
 }
 interface StoredWheel {
+  x?:[string,number,number]
   z: boolean
   i: string
   d: string
@@ -102,11 +105,12 @@ export type StoredState = Omit<
   | 'wheels'
   | 'creditedRefunds'
   | 'upgradeSpending'
-  | 'slotcha'
+  | 'wheelcha' | 'slotcha'
 > & {
   muffins:StoredAmount; lifetimeMuffins:StoredAmount; prestige:ReturnType<typeof encodePrestige>
   encoding: 1
   upgradeCatalog: UpgradeId[]
+  wheelcha:ReturnType<typeof encodeWheelcha>
   slotcha: StoredSlotcha
   pies: StoredAmount
   rotations: StoredAmount
@@ -156,7 +160,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
   boundInput(input)
   const s = saveValidation().state(input, policy.current)
   return {
-    version: 27,
+    version: 29,
     muffins:encodeAmount(s.muffins),lifetimeMuffins:encodeAmount(s.lifetimeMuffins),prestige:encodePrestige(s.prestige),
     dragAndDrop:s.dragAndDrop,
     confirmWheelReplacement:s.confirmWheelReplacement,
@@ -166,6 +170,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
     ...(s.spinResultsMode === undefined ? {} : { spinResultsMode: s.spinResultsMode }),
     guide: encodeGuide(s.guide),
     playtime: { ...s.playtime },
+    wheelcha:encodeWheelcha(s.wheelcha),
     slotcha: encodeSlotcha(s.slotcha),
     encoding: 1,
     upgradeCatalog: currentUpgradeCatalog(),
@@ -191,6 +196,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
       c: slot.color,
     })),
     wheels: s.wheels.map((w) => ({
+      ...(w.wheelcha?{x:[w.wheelcha.color,w.wheelcha.baseCapacity,w.wheelcha.baseCriticalChance] as [string,number,number]}:{}),
       z: w.scrapProtected,
       i: w.id,
       d: w.definitionId,
@@ -271,7 +277,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
           'This calculation needs a newer version of the game. Original records were preserved.',
         )
     }
-    if (typeof raw.version === 'number' && raw.version > 27)
+    if (typeof raw.version === 'number' && raw.version > 29)
       throw new SaveProblem(
         'SAVE_NEWER',
         'This save needs a newer version of the game. It has been left untouched.',
@@ -287,6 +293,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     boundInput(raw)
     const r = object(raw)
     const source = sourceFormat(r.version)
+    requireCheck(source.version>=28||r.wheelcha===undefined,'SAVE_NEWER','This wheel roll requires a newer save schema.')
     const {
       legacy,
       previous,
@@ -328,7 +335,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const normalizedUpgrades = catalog.upgrades
     validateUpgrades(normalizedUpgrades)
     // Old schema migrations already advance once; same-schema catalog additions do too.
-    const catalogStep = Number(r.version) === 27 && catalog.expanded ? 1 : 0
+    const catalogStep = Number(r.version) === 29 && catalog.expanded ? 1 : 0
     const loadout = object(r.loadout)
     requireCheck(
       Number.isSafeInteger(r.revision) &&
@@ -340,7 +347,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const validation = saveValidation(Number(r.version)<26)
     const playtime = oldState ? null : object(r.playtime)
     const state: GameState = {
-      version: 27,
+      version: 29,
       dragAndDrop:Number(r.version)<26?true:boolean(r.dragAndDrop),
       confirmWheelReplacement:Number(r.version)<27?true:boolean(r.confirmWheelReplacement),
       confirmScrapping:Number(r.version)<25?true:boolean(r.confirmScrapping),slotRescueReadyAt:Number(r.version)<25?0:number(r.slotRescueReadyAt),
@@ -358,6 +365,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
             activeMs: number(playtime!.activeMs),
             totalMs: number(playtime!.totalMs),
           },
+      wheelcha:Number(r.version)<28?freshWheelcha():readWheelcha(r.wheelcha,Number(r.version)<29?1:2),
       slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, Number(r.version) >= 16,Number(r.version)>=23,Number(r.version)>=24),
       tuning: text(r.tuning),
       rulesRevision: text(r.rulesRevision),

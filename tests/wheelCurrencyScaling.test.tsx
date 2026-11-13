@@ -40,16 +40,16 @@ describe('currency-specific non-support wheel scaling',()=>{
  })
  it('preserves format-10 accepted payouts through schema-16 transition and definition/name changes',()=>{
   const s=ready(),rotation=createSlot('s6','rotation');rotation.baseValue='2';s.slots.push(rotation);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]='s6'
-  const accepted=acceptSpin(s,1000,safeRandom()),old=accepted.pending!;old.calculationVersion=10;delete old.feeds;delete old.muffins
+  const accepted=acceptSpin(s,1000,safeRandom()),old=accepted.pending!;old.calculationVersion=10;for(const landing of old.landings)delete landing.wheelBaseCriticalChance;delete old.feeds;delete old.muffins
   for(const l of old.landings){l.calculation=slotCalculationV3({id:l.slotId!,level:l.slotLevel,quality:l.slotQuality!,purity:l.slotPurity!},{effect:l.effect!,levelRule:l.levelRule},l.wheelLevel,l.wheelType!,old.upgrades,l.currency);l.value=l.calculation.value;l.slotDefinitionId='removed-historical-content';l.slotName='Renamed historical resource'}
   Object.assign(old,calculateWithCombos(old.landings,old.comboUpgrades!,old.comboRotations));validateSpinSnapshot(old)
   expect(old.rotations.value).toBe('11.125') // old 2×2² + physical 3.125
   const raw={...sourceRecords(encodeSave(accepted)),version:16};delete (raw as {wheelScrapUnlocked?:boolean}).wheelScrapUnlocked
-  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+11)
+  const loaded=decodeSave(raw);expect(loaded.pending).toEqual(old);expect(loaded.revision).toBe(accepted.revision+13)
   expect(settleSpin(loaded,3000).lifetimeRotations).toBe('10011.125');expect(loaded.wheels[0].level).toBe(2)
  })
  it('rejects unknown future calculations and clearly labels both resource production factors',()=>{
-  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:19});expect(()=>decodeSave(wire)).toThrow('newer')
+  const s=acceptSpin(ready(),1000,safeRandom()),wire=encodeSave(s);Object.assign(wire.pending!,{v:21});expect(()=>decodeSave(wire)).toThrow('newer')
   const html=renderToStaticMarkup(createElement(WheelProduction,{level:1,to:2,type:'Resource'}));expect(html).toContain('Pies');expect(html).toContain('Non-Pie Resources');expect(html).toContain('1.5');expect(html).toContain('2')
  })
 })

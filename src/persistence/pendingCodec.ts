@@ -1,7 +1,7 @@
 import {interpretation,supportedInterpretation} from '../game/interpretations'
 import { validateComboInputs } from '../game/combos'
 import { SLOT_COLORS } from '../content/slotColors'
-import { validItemRating } from '../game/itemMath'
+import { validItemRating,validWheelRating } from '../game/itemMath'
 import { leaf } from '../game/calculationV1'
 import { snapshotUpgrades, validateSpinSnapshot, validateSpinUpgrades } from '../game/snapshots'
 import type { Landing, SlotDefinition, SlotEffect, Spin } from '../game/types'
@@ -18,6 +18,7 @@ const EFFECT_TARGETS = Object.freeze(['main', ...CURRENCIES] as const)
 // Encoding 1 records frozen inputs, never current catalog references.
 type StoredEffect = ['r', Landing['currency'], StoredAmount] | ['a' | 'm', Landing['currency'] | 'main', StoredAmount]
 export interface StoredLanding {
+  x?:number
   h?:[Landing['slotColor'],number,Landing['slotColor'],Landing['slotColor'],number]
   n: number
   y?: 'Resource' | 'Support' | 'Modifier'; q?: [number, number, number, number] // Format 7 slot Q/P and wheel Q/P.
@@ -52,13 +53,13 @@ function readEffect(raw: unknown): SlotEffect | null {
 }
 export function encodeSpin(spin: Spin): StoredSpin {
   return { ...(spin.calculationVersion>=17?{g:spin.feeds}:{}),...(spin.calculationVersion>=16?{f:spin.muffins?[...spin.muffins] as [number,number,number]:undefined}:{}),i: spin.id, t: spin.startedAt, d: spin.durationMs, v: spin.calculationVersion, c: spin.mainCurrency, u: snapshotUpgrades(spin.upgrades),...(spin.calculationVersion>=9?{z:spin.comboRotations!}:{}),...(spin.calculationVersion>=8?{j:[spin.comboUpgrades!.unlocked,spin.comboUpgrades!.strongo,spin.comboUpgrades!.congo,spin.comboUpgrades!.scaling] as [boolean,number,number,number]}:{}),
-    l: spin.landings.map(l => ({ n: l.positionCount, ...(spin.calculationVersion>=8?{h:[l.combo!.previous.color,l.combo!.previous.count,l.slotColor!,l.combo!.color,l.combo!.count] as [Landing['slotColor'],number,Landing['slotColor'],Landing['slotColor'],number]}:{}),...(spin.calculationVersion >= 7 ? { y: l.wheelType!, q: [l.slotQuality!, l.slotPurity!, l.wheelQuality!, l.wheelPurity!] as [number, number, number, number] } : {}), w: [l.wheelId, l.wheelDefinitionId, l.wheelName, l.wheelColor, l.wheelLevel], s: [l.slotId, l.slotDefinitionId, l.slotName, l.slotLevel, l.slotTier], a: [l.from, l.travel, l.to, l.index], e: encodeEffect(l.effect), l: l.levelRule, o: l.operation, c: l.currency, b: encodeAmount(l.base), v: encodeAmount(l.value), k: [l.critical.chance, l.critical.roll, l.critical.hits] })),
+    l: spin.landings.map(l => ({ ...(spin.calculationVersion>=19?{x:l.wheelBaseCriticalChance}:{}),n: l.positionCount, ...(spin.calculationVersion>=8?{h:[l.combo!.previous.color,l.combo!.previous.count,l.slotColor!,l.combo!.color,l.combo!.count] as [Landing['slotColor'],number,Landing['slotColor'],Landing['slotColor'],number]}:{}),...(spin.calculationVersion >= 7 ? { y: l.wheelType!, q: [l.slotQuality!, l.slotPurity!, l.wheelQuality!, l.wheelPurity!] as [number, number, number, number] } : {}), w: [l.wheelId, l.wheelDefinitionId, l.wheelName, l.wheelColor, l.wheelLevel], s: [l.slotId, l.slotDefinitionId, l.slotName, l.slotLevel, l.slotTier], a: [l.from, l.travel, l.to, l.index], e: encodeEffect(l.effect), l: l.levelRule, o: l.operation, c: l.currency, b: encodeAmount(l.base), v: encodeAmount(l.value), k: [l.critical.chance, l.critical.roll, l.critical.hits] })),
     r: [encodeAmount(spin.pies.value), encodeAmount(spin.rotations.value), encodeAmount(spin.globalMultiplier.value),...(spin.calculationVersion>=15?[encodeAmount(spin.scraps!.value)]:[])] as [StoredAmount,StoredAmount,StoredAmount,StoredAmount?] }
 }
 export function readSpin(raw: unknown, check: (spin: Spin) => void = validateSpinSnapshot): Spin | null {
   if (raw === null) return null
   const r = object(raw)
-  if (typeof r.v === 'number' && r.v > 18) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
+  if (typeof r.v === 'number' && r.v > 20) throw new SaveProblem('SAVE_NEWER', 'This calculation needs a newer version of the game. It has been left untouched.')
   requireCheck(supportedInterpretation(r.v), 'SPIN_SCHEMA', 'Unsupported saved calculation version.')
   const version = r.v
   const policy=interpretation(version)
@@ -77,16 +78,18 @@ export function readSpin(raw: unknown, check: (spin: Spin) => void = validateSpi
     requireCheck(slotId === null ? effect === null : effect !== null, 'LANDING_EFFECT', 'Missing or unexpected frozen effect.')
     const ratings = version >= 7 ? tuple(l.q, 4).map(number) : null
     const wheelType = version >= 7 ? choice(l.y, ['Resource', 'Support', 'Modifier']) : undefined
-    if (ratings) requireCheck(validItemRating(ratings[2]) && validItemRating(ratings[3]) && (slotId === null ? ratings[0] === 0 && ratings[1] === 0 : validItemRating(ratings[0]) && validItemRating(ratings[1])), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity.')
+    if (ratings) requireCheck((version>=20?validWheelRating:validItemRating)(ratings[2]) && (version>=20?validWheelRating:validItemRating)(ratings[3]) && (slotId === null ? ratings[0] === 0 && ratings[1] === 0 : validItemRating(ratings[0]) && validItemRating(ratings[1])), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity.')
     const frozen = ratings ? { slotQuality: ratings[0], slotPurity: ratings[1], wheelQuality: ratings[2], wheelPurity: ratings[3], wheelType } : {}
     const calculation = slotId === null ? leaf('0', 'Empty Position', wheelId, currency, currency, 'slot', 'slot.empty') : policy.slot({id:slotId,level:slotLevel,quality:ratings?.[0]??0,purity:ratings?.[1]??0},{effect:effect!,levelRule},wheelLevel,wheelType!,upgrades,currency)
-    const critical = policy.critical(wheelId,wheelLevel,upgrades,number(k[1]),slotId!==null)
+    requireCheck(version>=19||l.x===undefined,'WHEEL_CRITICAL_BASE','Older spins cannot contain base critical chance.')
+    const baseCriticalChance=version>=19?number(l.x):undefined
+    const critical = policy.critical(wheelId,wheelLevel,upgrades,number(k[1]),slotId!==null,baseCriticalChance)
     requireCheck(critical.chance === number(k[0]) && critical.hits === number(k[2]), 'CRITICAL_RESULT', 'Accepted critical outcome disagrees with its frozen inputs.')
     const h=version>=8?tuple(l.h,5):null
     const color=(value:unknown)=>value===null?null:choice(value,COLOR_KEYS)
     const slotColor=h?color(h[2]):undefined,combo=h?policy.combo(wheelId,{color:color(h[0]),count:number(h[1])},slotColor!,comboUpgrades!):undefined
     if(h)requireCheck(combo!.color===color(h[3])&&combo!.count===number(h[4]),'COMBO_RESULT','Accepted combo count disagrees with its frozen inputs.')
-    return { ...(h?{slotColor,combo}:{}), ...frozen, wheelId, wheelLevel, wheelDefinitionId: text(w[1]), wheelName: text(w[2]), wheelColor: text(w[3]), slotId,
+    return { ...(baseCriticalChance===undefined?{}:{wheelBaseCriticalChance:baseCriticalChance}),...(h?{slotColor,combo}:{}), ...frozen, wheelId, wheelLevel, wheelDefinitionId: text(w[1]), wheelName: text(w[2]), wheelColor: text(w[3]), slotId,
       slotDefinitionId: s[1] === null ? null : text(s[1]), slotName: text(s[2]), slotLevel, slotTier: number(s[4]),
       positionCount: number(l.n), from: number(a[0]), travel: number(a[1]), to: number(a[2]), index: number(a[3]), effect, levelRule,
       operation: choice(l.o, ['none', 'resource', 'add', 'multiply']), currency, base: decodeAmount(l.b), value: decodeAmount(l.v), calculation, critical }

@@ -20,10 +20,10 @@ describe('quadratic Regular and idle Fairness',()=>{
  })
  it('applies quadratic Regular before feed and final Raisin, leaving rotations unchanged',()=>{
   const s=ready(),base=acceptSpin(s,1000,random).pending!;s.upgrades[UPGRADE.regularMuffin]=2;s.upgrades[UPGRADE.raisinMuffin]=31;const n=acceptSpin(s,1000,random),spin=n.pending!
-  expect(spin.calculationVersion).toBe(18);expect(spin.pies.value).toBe(amount(decimal(base.pies.children[0]!.value).times(17).times(4).pow('1.031')));expect(spin.rotations).toEqual(base.rotations);expect(decodeSave(encodeSave(n)).pending).toEqual(spin)
+  expect(spin.calculationVersion).toBe(20);expect(spin.pies.value).toBe(amount(decimal(base.pies.children[0]!.value).times(17).times(4).pow('1.031')));expect(spin.rotations).toEqual(base.rotations);expect(decodeSave(encodeSave(n)).pending).toEqual(spin)
  })
  it('keeps Play17 linear-Regular rewards unchanged after save/reload and settles exactly once',()=>{
-  const s=ready();s.upgrades[UPGRADE.regularMuffin]=2;s.upgrades[UPGRADE.raisinMuffin]=31;const old=acceptSpin(s,1000,random),spin=old.pending!;spin.calculationVersion=17;Object.assign(spin,calculateFeedRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations,spin.muffins,spin.feeds))
+  const s=ready();s.upgrades[UPGRADE.regularMuffin]=2;s.upgrades[UPGRADE.raisinMuffin]=31;const old=acceptSpin(s,1000,random),spin=old.pending!;spin.calculationVersion=17;for(const landing of spin.landings)delete landing.wheelBaseCriticalChance;Object.assign(spin,calculateFeedRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations,spin.muffins,spin.feeds))
   const restored=decodeSave(encodeSave(old));expect(restored.pending).toEqual(spin);const current=acceptSpin(s,1000,random);expect(decimal(current.pending!.pies.value).gt(spin.pies.value)).toBe(true);const done=settleSpin(restored,spin.durationMs);expect(done.pies).toBe(spin.pies.value);expect(settleSpin(done,100000)).toBe(done)
  })
  it.each([false,true])('renders correct equal idle sectors before spinning, scraps unlocked=%s',scraps=>{

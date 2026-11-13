@@ -1,7 +1,7 @@
 import { V13_UPGRADE_IDS, V14_UPGRADE_IDS, V15_UPGRADE_IDS,V20_UPGRADE_IDS, V21_UPGRADE_IDS } from '../content/upgradeIds'
 import { SaveProblem } from './errors'
-export const preservingSource=(version:unknown)=>Number.isInteger(version)&&Number(version)>=6&&Number(version)<27
-const MANIFEST_PLAY_FORMAT = 18
+export const preservingSource=(version:unknown)=>Number.isInteger(version)&&Number(version)>=6&&Number(version)<29
+const MANIFEST_PLAY_FORMAT = 20
 const MANIFEST_SLOTCHA_FORMAT = 8
 // Upper accepted format at each source checkpoint. These are compatibility
 // contracts, not current tuning. Unknown newer schemas are handled by the decoder.
@@ -15,6 +15,8 @@ export function maxPlayFormat(schema: number): number {
   if(schema===19)return 14
   if (schema <= 22) return 15
   if(schema===23)return 16
+  if(schema<=27)return 18
+  if(schema===28)return 19
   return MANIFEST_PLAY_FORMAT
 }
 export const PRESERVING_ARCHIVES = [
@@ -32,14 +34,16 @@ export const PRESERVING_ARCHIVES = [
   {before:25,key:'pre-slot-safety-v25'},
   {before:26,key:'pre-build-drag-v26'},
   {before:27,key:'pre-wheel-positions-v27'},
+  {before:28,key:'pre-wheelcha-v28'},
+  {before:29,key:'pre-wheelcha-upgrades-v29'},
 ] as const
 // Historical field capabilities are isolated from the latest writer and validator.
 export function sourceFormat(version: unknown) {
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 8 || version > 27)
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 8 || version > 29)
     throw new SaveProblem('SAVE_VERSION', 'Unsupported save schema or encoding.')
   return {
     version,
-    steps: 27 - version,
+    steps: 29 - version,
     legacy: version === 8,
     previous: version <= 9,
     capacityUpdate: version <= 10,

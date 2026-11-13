@@ -1,3 +1,4 @@
+import {readWheelchaStats} from './wheelchaCodec'
 import {wheelPaymentRevision} from '../game/wheelPayments'
 import { legacySlotBase } from './legacyItemBase'
 import { freshCombo } from '../game/combos'
@@ -32,6 +33,8 @@ export function readSourceItems(
     }),
     wheels: list(r.wheels, 64, (rawWheel) => {
       const w = object(rawWheel)
+      requireCheck(source.version>=28||w.x===undefined,'SAVE_NEWER','Older wheel formats cannot contain Wheelcha stats.')
+      requireCheck(source.version>=29||!(Number(w.q)>20||Number(w.u)>20||(Array.isArray(w.x)&&Number(w.x[2])>100)),'SAVE_NEWER','These wheel ratings require a newer save schema.')
       if (typeof w.p === 'number' && (w.p > 6 || (beforeProtection && w.p > 4)))
         throw new SaveProblem(
           'SAVE_NEWER',
@@ -49,6 +52,7 @@ export function readSourceItems(
       const h = beforeCombos ? null : list(w.h, 2, (x) => x)
       requireCheck(!h || h.length === 2, 'COMBO_HISTORY', 'Invalid owned wheel combo tuple.')
       return {
+        ...(w.x===undefined?{}:{wheelcha:readWheelchaStats(w.x)}),
         scrapProtected: beforeProtection ? false : boolean(w.z),
         combo: h
           ? {

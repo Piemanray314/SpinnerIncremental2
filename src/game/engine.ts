@@ -21,7 +21,7 @@ import { comboInputs, comboOutcome, freshCombo } from './combos'
 import { freshGuide, advanceGuide, upgradeVisible } from './guide'
 import { freshPlaytime } from './playtime'
 import { spinEditProblem } from './actionRules'
-import { scrapItem, scrapSlots } from './scrapping'
+import { scrapItem, scrapSlots,scrapWheels } from './scrapping'
 import { CURRENCIES } from './types'
 import {quoteWheelLevels} from './individualQuotes'
 import { UPGRADE } from '../content/upgradeIds'
@@ -66,7 +66,7 @@ import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trac
 import type { Action, Costs, GameState, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 27, dragAndDrop:true, confirmWheelReplacement:true,
+    version: 29, dragAndDrop:true, confirmWheelReplacement:true,
     confirmScrapping:true,slotRescueReadyAt:0,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
@@ -127,6 +127,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       wheelName: wheel.name,
       wheelColor: frame.color,
       wheelLevel: wheel.level,
+      wheelBaseCriticalChance:wheel.wheelcha?.baseCriticalChance??0,
       slotId,
       slotDefinitionId: slot?.definitionId ?? null,
       slotName: slot?.name ?? 'Empty',
@@ -144,7 +145,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       value: calculation.value,
       base: effect?.value ?? '0',
       calculation,
-      critical: criticalCalculation(wheel.id, wheel.level, state.upgrades, random(), slot !== null),
+      critical: criticalCalculation(wheel.id, wheel.level+(wheel.wheelcha?.baseCriticalChance??0), state.upgrades, random(), slot !== null),
     }
   })
   return {
@@ -155,7 +156,7 @@ export function acceptSpin(state: GameState, now: number, random: () => number):
       id: state.accepted + 1,
       startedAt: now,
       durationMs: spinDuration(state.upgrades),
-      calculationVersion: 18,feeds:state.prestige.feeds,
+      calculationVersion: 20,feeds:state.prestige.feeds,
       muffins,
       comboRotations: state.upgrades[UPGRADE.comboRotations] > 0,
       comboUpgrades: combos,
@@ -265,7 +266,8 @@ export function transact(state: GameState, action: Action, random?: () => number
       break
     }
     case 'scrap-filtered':
-      scrapSlots(next, action.ids)
+      if(action.kind==='wheel')scrapWheels(next,action.ids,action.confirmedCount)
+      else scrapSlots(next, action.ids)
       break
     case 'scrap':
       scrapItem(next, action.kind, action.id, action.confirmedCount)
@@ -419,6 +421,7 @@ export function transact(state: GameState, action: Action, random?: () => number
   for (const wheel of activeWheels(state))
     if (!stillActive.has(wheel.id)) getWheel(next, wheel.id).combo = freshCombo()
   Object.assign(next,emptyInactiveWheels(next))
+  if(next.wheels.length+Number(!!(next.wheelcha.pending||next.wheelcha.offer))>64)throw new RuleRejection('The wheel inventory limit has been reached.')
   if (next.wheels.length >= 4) next.wheelScrapUnlocked = true
   next.revision = nextRevision(next.revision)
   for (const currency of CURRENCIES) amount(next[currency])

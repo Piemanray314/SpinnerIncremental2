@@ -1,3 +1,4 @@
+import type {WheelchaState,WheelchaStats} from './wheelchaTypes'
 import type {PrestigeState} from './muffins'
 import type { SpinResultMode } from './spinResults'
 import type { GuideDestination } from './guideHints'
@@ -32,7 +33,7 @@ export interface SlotInstance { readonly scrapProtected: boolean; id: string; de
 export interface WheelCombo {color:SlotColor|null;count:number}
 export interface ComboInputs {unlocked:boolean;strongo:number;congo:number;scaling:number}
 export interface ComboResult {previous:WheelCombo;color:SlotColor|null;count:number;calculation:Trace}
-export interface WheelInstance {readonly scrapProtected: boolean; combo:WheelCombo; id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' | 'wheel-4' | 'wheel-5' | 'wheel-6' }
+export interface WheelInstance {wheelcha?:WheelchaStats;readonly scrapProtected: boolean; combo:WheelCombo; id: string; definitionId: string; name: string; level: number; quality: number; purity: number; slots: (string | null)[]; angle: number; lastUpgradeCost: Amount; priceRevision: 'wheel-1' | 'wheel-2' | 'wheel-3' | 'wheel-4' | 'wheel-5' | 'wheel-6' }
 export interface Loadout { mainWheelId: string; supportWheelIds: (string|null)[] }
 export { UPGRADE_IDS } from '../content/upgradeIds'
 export type { UpgradeId } from '../content/upgradeIds'
@@ -56,7 +57,7 @@ export type Trace = {
 export interface CriticalResult { chance: number; roll: number; hits: number; calculation: Trace }
 export interface Landing {
   positionCount: number; effect: SlotEffect | null; levelRule: SlotDefinition['levelRule']
-  wheelId: string; wheelDefinitionId: string; wheelName: string; wheelColor: string; wheelLevel: number
+  wheelBaseCriticalChance?:number; wheelId: string; wheelDefinitionId: string; wheelName: string; wheelColor: string; wheelLevel: number
   slotId: string | null; slotDefinitionId: string | null; slotName: string; slotLevel: number; slotTier: number
   slotQuality?: number; slotPurity?: number; wheelQuality?: number; wheelPurity?: number; wheelType?: ItemType
   index: number; from: number; travel: number; to: number
@@ -65,23 +66,23 @@ export interface Landing {
   calculation: Trace; critical: CriticalResult
 }
 export interface Spin {
-  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18; feeds?:number; muffins?:[number,number,number]; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: SpinCurrency
+  id: number; startedAt: number; durationMs: number; calculationVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20; feeds?:number; muffins?:[number,number,number]; comboRotations?:boolean; comboUpgrades?:ComboInputs; mainCurrency: SpinCurrency
   upgrades: SpinUpgrades; landings: Landing[]; scraps?:Trace; pies: Trace; rotations: Trace; globalMultiplier: Trace
 }
 // Current constructors must supply every frozen input; retained readers keep their
 // smaller historical records through the capability registry.
-export type CurrentLanding=Landing & Required<Pick<Landing,'slotQuality'|'slotPurity'|'wheelQuality'|'wheelPurity'|'wheelType'|'slotColor'|'combo'>>
-export type CurrentSpin=Spin & {calculationVersion:18;feeds:number;muffins:[number,number,number];comboRotations:boolean;comboUpgrades:ComboInputs;scraps:Trace;landings:CurrentLanding[]}
+export type CurrentLanding=Landing & Required<Pick<Landing,'slotQuality'|'slotPurity'|'wheelQuality'|'wheelPurity'|'wheelType'|'slotColor'|'combo'|'wheelBaseCriticalChance'>>
+export type CurrentSpin=Spin & {calculationVersion:20;feeds:number;muffins:[number,number,number];comboRotations:boolean;comboUpgrades:ComboInputs;scraps:Trace;landings:CurrentLanding[]}
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
 export interface GameState {
-  version: 27; dragAndDrop:boolean; confirmWheelReplacement:boolean; guiScale:number; confirmScrapping:boolean; slotRescueReadyAt:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
+  version: 29; dragAndDrop:boolean; confirmWheelReplacement:boolean; guiScale:number; confirmScrapping:boolean; slotRescueReadyAt:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
   muffins:Amount; lifetimeMuffins:Amount; prestige:PrestigeState;
   pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
   guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
   slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
-  slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
+  wheelcha:WheelchaState; slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
   spinResultsMode?:SpinResultMode; hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
   notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
 }
@@ -103,7 +104,7 @@ export type Action =
   | { type:'seen-quest'; step:number }
   | { type:'hide-quest-highlights'; enabled:boolean }
   | { type:'seen-guide'; targets:readonly GuideDestination[] }
-  | { type: 'scrap-filtered'; ids: string[] }
+  | { type: 'scrap-filtered'; kind?:'slot'|'wheel'; ids: string[]; confirmedCount?:number }
   | { type: 'scrap'; kind: 'slot' | 'wheel'; id: string; confirmedCount?: number }
   | { type: 'clear-notifications'; context:'Inventory'|'Build' }
   | { type: 'hide-maxed'; enabled: boolean }

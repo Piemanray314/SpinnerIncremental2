@@ -8,7 +8,7 @@ type Guide=GameState['guide']
 export function encodeGuide(g:Guide):Guide {
  return {step:g.step,welcomeDismissed:g.welcomeDismissed,...(g.seenTargets===undefined?{}:{seenTargets:[...g.seenTargets]}),...(g.seenUpgrades===undefined?{}:{seenUpgrades:{...g.seenUpgrades}}),...(g.seenQuestStep===undefined?{}:{seenQuestStep:g.seenQuestStep}),...(g.hideHighlights===undefined?{}:{hideHighlights:g.hideHighlights})}
 }
-export function readGuide(raw:unknown,sourceVersion=27,sourceIds?:readonly UpgradeId[]):Guide {
+export function readGuide(raw:unknown,sourceVersion=29,sourceIds?:readonly UpgradeId[]):Guide {
  const g=object(raw)
  const destinations=sourceVersion<19?V18_GUIDE_DESTINATIONS:sourceVersion===19?V19_GUIDE_DESTINATIONS:sourceVersion<=22?V22_GUIDE_DESTINATIONS:GUIDE_DESTINATIONS
  const limit=sourceVersion<19?10:sourceVersion<=22?12:17

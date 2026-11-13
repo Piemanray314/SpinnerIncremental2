@@ -22,7 +22,7 @@ export function createIndividualPriceCache(capacity=8192){
     slot:(level:number,slot?:SlotInstance)=>read(JSON.stringify(['slot',level,slot?.baseValue??'1',slot?.quality??1,slot?.purity??1]),'pies',()=>slotPriceAt(level,slot?.baseValue??'1',slot?.quality??1,slot?.purity??1)),
     wheel:(level:number,wheel?:WheelInstance)=>{
       const base=wheel?wheelDefinition(wheel).baseValue:'1'
-      return read(JSON.stringify(['wheel',level,base,wheel?.quality??1,wheel?.purity??1]),'rotations',()=>currentWheelPrice(level,wheel))
+      return read(JSON.stringify(['wheel',level,base,wheel?.quality??1,wheel?.purity??1,!!wheel?.wheelcha]),'rotations',()=>currentWheelPrice(level,wheel))
     },
   }
 }

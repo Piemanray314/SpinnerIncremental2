@@ -61,14 +61,14 @@ describe('scarce collection disposal',()=>{
   expect(scrapWarning(s,'slot','support')).toMatchObject({category:'Support',count:1})
   expect(transact(s,{type:'scrap',kind:'slot',id:'support',confirmedCount:1}).slots.some(x=>x.id==='support')).toBe(false)
  })
- it('unlocks wheels permanently at four, protects active wheels and warns against all unlocked positions',()=>{
-  const s=fourWheels();expect(scrapUnlocked(s,'wheel')).toBe(true);expect(scrapProblem(s,'wheel','main')).toContain('Unequip')
+ it('requires Wheelcha, protects active wheels and warns against all unlocked positions',()=>{
+  const s=fourWheels();expect(scrapUnlocked(s,'wheel')).toBe(false);s.prestige.feeds=8;expect(scrapUnlocked(s,'wheel')).toBe(true);expect(scrapProblem(s,'wheel','main')).toContain('Unequip')
   s.upgrades[UPGRADE.additionalWheelSlot]=1
   expect(scrapWarning(s,'wheel','fourth')).toMatchObject({category:'Wheel',count:4})
   const next=transact(s,{type:'scrap',kind:'wheel',id:'fourth',confirmedCount:4});expect(next.wheelScrapUnlocked).toBe(true);expect(next.wheels).toHaveLength(3);expect(next.scraps).toBe('2.5');expect(scrapUnlocked(decodeSave(encodeSave(next)),'wheel')).toBe(true)
  })
  it('allows inactive granted wheels and returns their mounted slots without rewards for returned slots',()=>{
-  const s=fourWheels();s.loadout.supportWheelIds=[];const next=transact(s,{type:'scrap',kind:'wheel',id:'add'})
+  const s=fourWheels();s.prestige.feeds=8;s.loadout.supportWheelIds=[];const next=transact(s,{type:'scrap',kind:'wheel',id:'add'})
   expect(next.inventory).toContain('s6');expect(next.slots).toEqual(s.slots);expect(next.scraps).toBe('3');expect(next.lifetimeScraps).toBe('3')
  })
 })

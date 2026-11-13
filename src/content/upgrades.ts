@@ -7,7 +7,7 @@ import type { GlobalUpgrades, Price, UpgradeId } from '../game/types'
 
 export type UpgradeDefinition = Readonly<{
   id: UpgradeId; name: string; category: 'Slots' | 'Wheels' | 'Slotcha' | 'Muffins'; description: string; maxLevel: number
-  cost: Readonly<{ kind: 'list'; prices: readonly Price[] }> | Readonly<{ kind: 'formula'; formula: 'faster' | 'lucky' | 'power' | 'strongo' | 'congo' | 'scaling' | 'rating-cap' | 'rating-min' | 'rng' | 'bargain' | 'autospin' | 'muffin' }>
+  cost: Readonly<{ kind: 'list'; prices: readonly Price[] }> | Readonly<{ kind: 'formula'; formula: 'faster' | 'lucky' | 'power' | 'strongo' | 'congo' | 'scaling' | 'rating-cap' | 'rating-min' | 'rng' | 'bargain' | 'autospin' | 'muffin' | 'wheelcha-weight' }>
   refundReset: 'level-only' | 'owner-policy-required'
   visibility?: Readonly<{minFeeds?:number;minGuideStep?:number;lifetimePiesAbove?:string}>
   requires?: UpgradeId
@@ -16,6 +16,8 @@ export type UpgradeDefinition = Readonly<{
 export const UPGRADES: readonly UpgradeDefinition[] = [
   ...MUFFIN_FLAVORS.map(f=>({...f,category:'Muffins' as const,cost:{kind:'formula' as const,formula:'muffin' as const},refundReset:'owner-policy-required' as const,visibility:{minFeeds:1}})),
   {id:UPGRADE.autospinInterval,name:'Autospin Interval',category:'Wheels',description:'Reduce the delay between automatic spins by 0.5 seconds per level, down to 1 second.',maxLevel:18,cost:{kind:'formula',formula:'autospin'},requires:UPGRADE.infiniteEnergyGlitch,refundReset:'level-only'},
+  {id:UPGRADE.stackingTheWheel,name:'Stacking the Wheel',category:'Slotcha',description:'Increase the weight of getting a hit in Wheelcha by 1 per level.',maxLevel:80,cost:{kind:'formula',formula:'wheelcha-weight'},visibility:{minFeeds:8},refundReset:'owner-policy-required'},
+  {id:UPGRADE.winningFormula,name:'Winning Formula',category:'Slotcha',description:'Decrease the weight of failure in Wheelcha by 1 per level.',maxLevel:50,cost:{kind:'formula',formula:'wheelcha-weight'},visibility:{minFeeds:8},refundReset:'owner-policy-required'},
   {id:UPGRADE.highQuality,name:"High Quality",category:'Slotcha',description:"Increase the maximum Slotcha quality by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-cap'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
   {id:UPGRADE.qualityCheck,name:"Quality Check",category:'Slotcha',description:"Increase the minimum Slotcha quality by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-min'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},
   {id:UPGRADE.pristine,name:"Pristine",category:'Slotcha',description:"Increase the maximum Slotcha purity by 1.",maxLevel:15,cost:{kind:'formula',formula:'rating-cap'},requires:UPGRADE.spinningForSlots,refundReset:'owner-policy-required'},

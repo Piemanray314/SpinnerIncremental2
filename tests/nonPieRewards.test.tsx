@@ -68,7 +68,7 @@ describe('logarithmic non-pie rewards',()=>{
   let s=freshState();s.guide.step=10;s.rotations=s.lifetimeRotations='100000';s.pies=s.lifetimePies='10000';s=transact(transact(s,{type:'upgrade-wheel',wheelId:'main'}),{type:'upgrade-wheel',wheelId:'main'});s.upgrades[UPGRADE.economicBoom]=5
   const slot=createSlot('s6','rotation');slot.baseValue='2';s.slots.push(slot);s.nextSlot=7;s.inventory.push('s1');s.wheels[0].slots[0]=slot.id
   let draw=0;const accepted=acceptSpin(s,1000,()=>draw++%2?.99:0),spin=accepted.pending!
-  expect(spin.calculationVersion).toBe(18);const resource='8',expected=amount(decimal(resource).plus('3.125'))
+  expect(spin.calculationVersion).toBe(20);const resource='8',expected=amount(decimal(resource).plus('3.125'))
   expect(spin.rotations.value).toBe(expected);validateSpinSnapshot(spin)
   const semantic=(t:typeof spin.rotations)=>{expect(t.term).not.toBe('literal');t.children.forEach(semantic)};semantic(spin.rotations)
   const changed=transact(accepted,{type:'gui-scale',percent:100});expect(changed.pending).toEqual(spin)
@@ -127,12 +127,12 @@ describe('per-wheel rotation explanations',()=>{
 it('preserves accepted Play12 support credits while new Play13 additions use raw wheel scaling',()=>{
  const state=fullBuild();for(const slot of state.slots.slice(0,4)){slot.definitionId='rotation';slot.baseValue='10'}
  const accepted=acceptSpin(state,1000,payingRandom(.3,.99)),old=structuredClone(accepted.pending!)
- old.calculationVersion=12;delete old.feeds;delete old.muffins;delete old.scraps
+ old.calculationVersion=12;for(const landing of old.landings)delete landing.wheelBaseCriticalChance;delete old.feeds;delete old.muffins;delete old.scraps
  for(const l of old.landings){if(!l.slotId||!l.effect)continue;l.calculation=slotCalculationV5({id:l.slotId,level:l.slotLevel,quality:l.slotQuality!,purity:l.slotPurity!},{effect:l.effect,levelRule:l.levelRule},l.wheelLevel,l.wheelType!,old.upgrades,l.currency);l.value=l.calculation.value}
  Object.assign(old,retainedRewards(old.landings,old.comboUpgrades!,old.upgrades,old.comboRotations));accepted.pending=old
  const restored=decodeSave(encodeSave(accepted));expect(restored.pending).toEqual(old)
  expect(settleSpin(restored,4000).rotations).toBe(amount(decimal(state.rotations).plus(old.rotations.value)))
- const current=acceptSpin(state,1000,payingRandom(.3,.99));expect(current.pending!.calculationVersion).toBe(18)
+ const current=acceptSpin(state,1000,payingRandom(.3,.99));expect(current.pending!.calculationVersion).toBe(20)
  expect(decodeSave(encodeSave(current)).pending).toEqual(current.pending)
  expect(current.pending!.rotations.value).not.toBe(old.rotations.value)
 })

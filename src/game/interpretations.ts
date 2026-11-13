@@ -27,6 +27,7 @@ type Interpretation = {
     upgrades: SpinUpgrades,
     roll: number,
     eligible: boolean,
+    baseCriticalChance?:number,
   ) => Landing['critical']
   combo: typeof comboOutcome
   rewards: (
@@ -68,6 +69,8 @@ const interpretations: Readonly<Record<Spin['calculationVersion'], Interpretatio
     11: { ...play9, slot: slotCalculationV4 },
     12: { ...play9, slot: slotCalculationV5, rewards: (l, c, u, r) => resourcesV1(l, c!, u, r) },
     14: { ...play9, slot: slotCalculationV7, rewards: (l,c,u,r)=>resourcesV3(l,c!,u,r) },
+    20:{...play9,critical:(id,l,u,roll,eligible,base=0)=>currentCritical(id,l+base,u,roll,eligible),slot:slotCalculationV8,rewards:(l,c,u,roll,m,f)=>calculateQuadraticMuffinRewards(l,c!,u,roll,m,f)},
+    19:{...play9,critical:(id,l,u,roll,eligible,base=0)=>currentCritical(id,l+base,u,roll,eligible),slot:slotCalculationV8,rewards:(l,c,u,roll,m,f)=>calculateQuadraticMuffinRewards(l,c!,u,roll,m,f)},
     18:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m,f)=>calculateQuadraticMuffinRewards(l,c!,u,r,m,f)},
     17:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m,f)=>calculateFeedRewards(l,c!,u,r,m,f)},
     16:{...play9,slot:slotCalculationV8,rewards:(l,c,u,r,m)=>calculateMuffinRewards(l,c!,u,r,m)},

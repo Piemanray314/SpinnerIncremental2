@@ -20,9 +20,10 @@ function build(){const s=freshState();s.upgrades[UPGRADE.anotherOne]=1;s.guide.s
 function oldSave(pending=false){
  const s=build();s.confirmWheelReplacement=false;s.wheels.push(createWheel('spare','pie-frame'))
  const accepted=pending?acceptSpin(s,1000,()=>.3):s
+ if(accepted.pending){accepted.pending.calculationVersion=18;for(const landing of accepted.pending.landings)delete landing.wheelBaseCriticalChance}
  const raw=encodeSave(accepted) as unknown as Record<string,unknown>
  const wire=raw as unknown as StoredState;wire.inventory=[];wire.wheels[1].s[0]='s5'
- raw.version=25;delete raw.dragAndDrop
+ raw.version=25;delete raw.wheelcha;delete raw.dragAndDrop
  return {raw,before:accepted}
 }
 describe('Build drag and drop',()=>{
@@ -88,7 +89,7 @@ describe('Build drag and drop',()=>{
 describe('schema26 preserving empty-wheel transition',()=>{
  it('moves old inactive contents after validating them, preserving a pending outcome and every owned item',()=>{
   const {raw,before}=oldSave(true),original=structuredClone(raw),next=decodeSave(raw)
-  expect(next.version).toBe(freshState().version);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+2)
+  expect(next.version).toBe(freshState().version);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+4)
   expect(next.inventory).toEqual(['s5']);expect(next.wheels[1].slots.every(id=>id===null)).toBe(true)
   expect(next.slots).toEqual(before.slots);expect(next.pending).toEqual(before.pending);expect(raw).toEqual(original)
   expect(decodeSave(encodeSave(next))).toEqual(next)

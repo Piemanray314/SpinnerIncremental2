@@ -273,11 +273,11 @@ describe('registry completeness', () => {
     expect(V15_UPGRADE_IDS).toHaveLength(16);expect(V20_UPGRADE_IDS).toHaveLength(23);expect(V20_UPGRADE_IDS.every(id=>UPGRADE_IDS.includes(id))).toBe(true);expect(V20_UPGRADE_IDS as readonly string[]).not.toContain(UPGRADE.autospinInterval)
   })
   it('dispatches every supported interpretation to an immutable policy and rejects unknown versions', () => {
-    for (let version = 5; version <= 18; version++) {
+    for (let version = 5; version <= 20; version++) {
       expect(supportedInterpretation(version)).toBe(true)
       expect(Object.isFrozen(interpretation(version))).toBe(true)
     }
-    for (const version of [0, 4, 19, NaN, Infinity])
+    for (const version of [0, 4, 21, NaN, Infinity])
       expect(() => interpretation(version)).toThrow(/Unsupported/)
   })
 })

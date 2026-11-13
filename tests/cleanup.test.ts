@@ -210,7 +210,7 @@ describe('non-destructive Level-0/schema-7 transition', () => {
     expect(() => decodeSave(invalid)).toThrow(/previous wheel level/)
     expect(() => decodeSave({ ...old.fresh, version: 99 })).toThrow(/newer/)
     const future = encodeSave(acceptSpin(freshState(), 0, () => 0.3))
-    Object.assign(future.pending!, {v:19})
+    Object.assign(future.pending!, {v:21})
     expect(() => decodeSave(future)).toThrow(/newer/)
   })
   it('archives/reset pre-guide current/backup atomically and retries without resetting again', async () => {

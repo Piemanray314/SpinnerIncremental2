@@ -2,7 +2,7 @@ import {SAVE_LIMITS} from './limits'
 import {interpretation,supportedInterpretation} from './interpretations'
 import { validateComboInputs } from './combos'
 import { SLOT_COLORS } from '../content/slotColors'
-import { validItemRating } from './itemMath'
+import { validItemRating,validWheelRating } from './itemMath'
 import { UPGRADE } from '../content/upgradeIds'
 import { SPIN_RULES_V1, SPIN_UPGRADE_CAPS } from '../content/spinRules'
 import { CalculationError } from './errors'
@@ -45,8 +45,9 @@ export function validateSpinSnapshot(spin: Spin): void {
   for (const l of spin.landings) {
     check(object(l) && text(l.wheelId) && text(l.wheelDefinitionId) && text(l.wheelName) && text(l.wheelColor) && integer(l.wheelLevel) && l.wheelLevel >= (spin.calculationVersion === 5 ? 1 : 0) && text(l.slotName) && integer(l.positionCount) && l.positionCount > 0 && l.positionCount <= SAVE_LIMITS.positions && integer(l.index) && l.index < l.positionCount && angle(l.from) && angle(l.to) && typeof l.travel === 'number' && Number.isFinite(l.travel) && CURRENCIES.some(c=>c===l.currency) && isAmount(l.value) && isAmount(l.base), 'LANDING_SCHEMA', 'Invalid landing snapshot.')
     check(landedIndex(l.to, l.positionCount) === l.index && l.travel >= SPIN_RULES_V1.fullTurns * 360 && l.travel < (SPIN_RULES_V1.fullTurns + 1) * 360 && Math.abs(normalize(l.from + l.travel) - l.to) < 1e-7, 'LANDING_GEOMETRY', 'Landing and actual travel disagree.')
-    check(object(l.critical) && integer(l.critical.chance) && sameCritical(l.critical, policy.critical(l.wheelId,l.wheelLevel,spin.upgrades,l.critical.roll,l.slotId!==null)), 'CRITICAL_RESULT', 'Critical rolls and their calculation disagree.')
-    if (spin.calculationVersion >= 7) check(validItemRating(l.wheelQuality) && validItemRating(l.wheelPurity) && ['Resource', 'Support', 'Modifier'].includes(l.wheelType!) && (l.slotId === null ? l.slotQuality === 0 && l.slotPurity === 0 : validItemRating(l.slotQuality) && validItemRating(l.slotPurity)), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity or wheel type.')
+    check(spin.calculationVersion>=19?integer(l.wheelBaseCriticalChance)&&l.wheelBaseCriticalChance!<=(spin.calculationVersion>=20?900:100)&&l.wheelBaseCriticalChance!%10===0:l.wheelBaseCriticalChance===undefined,'WHEEL_CRITICAL_BASE','Invalid frozen base critical chance.')
+    check(object(l.critical) && integer(l.critical.chance) && sameCritical(l.critical, policy.critical(l.wheelId,l.wheelLevel,spin.upgrades,l.critical.roll,l.slotId!==null,l.wheelBaseCriticalChance)), 'CRITICAL_RESULT', 'Critical rolls and their calculation disagree.')
+    if (spin.calculationVersion >= 7) check((spin.calculationVersion>=20?validWheelRating:validItemRating)(l.wheelQuality) && (spin.calculationVersion>=20?validWheelRating:validItemRating)(l.wheelPurity) && ['Resource', 'Support', 'Modifier'].includes(l.wheelType!) && (l.slotId === null ? l.slotQuality === 0 && l.slotPurity === 0 : validItemRating(l.slotQuality) && validItemRating(l.slotPurity)), 'ITEM_QUALITY_PURITY', 'Invalid frozen quality/purity or wheel type.')
     if(spin.calculationVersion>=8){
       check(l.slotId===null?l.slotColor===null:typeof l.slotColor==='string'&&Object.hasOwn(SLOT_COLORS,l.slotColor),'COMBO_COLOR','Invalid accepted slot color.')
       check(object(l.combo),'COMBO_RESULT','Missing accepted combo result.')

@@ -14,9 +14,10 @@ export function slotDefinition(slot: Pick<SlotInstance, 'definitionId'>) {
   return SLOT_DEFINITIONS[slot.definitionId]
 }
 export const slotEffect = (slot: Pick<SlotInstance, 'definitionId' | 'baseValue'>): SlotEffect => ({ ...slotDefinition(slot).effect, value: slot.baseValue })
-export function wheelDefinition(wheel: Pick<WheelInstance, 'definitionId'>) {
+export function wheelDefinition(wheel: Pick<WheelInstance, 'definitionId'> & Partial<Pick<WheelInstance,'wheelcha'|'slots'>>) {
   if (!Object.hasOwn(WHEEL_DEFINITIONS, wheel.definitionId)) throw new ConfigurationError('WHEEL_DEFINITION', 'Unknown wheel definition.')
-  return WHEEL_DEFINITIONS[wheel.definitionId]
+  const frame=WHEEL_DEFINITIONS[wheel.definitionId]
+  return wheel.wheelcha?{...frame,description:'A support wheel with '+(wheel.slots?.length??frame.maxSlots)+' positions.',color:SLOT_COLORS[wheel.wheelcha.color],maxCapacity:wheel.wheelcha.baseCapacity,maxSlots:wheel.slots?.length??frame.maxSlots}:frame
 }
 export function getSlot(state: Pick<GameState,'slots'>, id: string) {
   const slot = state.slots.find(s => s.id === id)

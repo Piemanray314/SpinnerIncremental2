@@ -1,3 +1,4 @@
+import type {WheelchaClaim} from './game/wheelcha'
 import {GuideNoticeContext} from './ui/guideNoticeContext'
 import {guideNoticeProjection} from './game/guideHints'
 import {OwnershipContext} from './ui/ownershipContext'
@@ -120,6 +121,7 @@ function GameScreen() {
     if(destination==='Inventory')openItem('slot',id)
     else{focusBuild({kind:'slot',id});requestBuild(previous=>previous+1);navigate('Build','Build:slot')}
   }
+  const claimWheelAndOpen=async(destination:'Inventory'|'Build',request:WheelchaClaim)=>{const id=await game.chooseWheel(request);if(!id||game.getSnapshot().mode!=='active')return;if(destination==='Inventory')openItem('wheel',id);else{focusBuild({kind:'wheel',id});requestBuild(previous=>previous+1);navigate('Build','Build:wheel')}}
   const openItem = (kind: 'slot' | 'wheel', id: string) => { setInventoryMemory(previous=>({...previous,kind,...(kind==='slot'?{slotId:id,slotRequest:previous.slotRequest+1}:{wheelId:id,wheelRequest:previous.wheelRequest+1})})); navigate('Inventory',`Inventory:${kind}`) }
   return <div inert={!!state?.prestige.animation} style={{'--preferred-gui-scale':(state?.guiScale??GUI_SCALE.default)/100} as CSSProperties} className={'game-layout theme-' + screen.toLowerCase().replaceAll(' ','-')} aria-busy={view.busy}
     onPointerDownCapture={e => { pointer.current = { x: e.clientX, y: e.clientY, moved: false } }}
@@ -142,7 +144,7 @@ function GameScreen() {
         {screen === 'Inventory' && <Inventory saving={false} notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} selection={selection} rememberedSelection={inventoryMemory} revealRequest={inventoryMemory.kind==='slot'?inventoryMemory.slotRequest:inventoryMemory.wheelRequest} select={select} openBuild={item => { focusBuild(item); requestBuild(previous=>previous+1); navigate('Build',item?`Build:${item.kind}`:undefined) }} />}
         {screen === 'Build' && buildUnlocked(state) && <BuildEditor notificationsDisabled={view.mode!=='active'} state={state} disabled={disabled} action={a => void action(a)} openItem={openItem} selection={buildSelection} focusRequest={buildRequest} />}
         {screen === 'Upgrades' && <Shop state={state} disabled={disabled} action={a => void action(a)} openInventory={() => navigate('Inventory')} />}
-        {screen === 'Slotcha' && <Slotcha wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>setWheelchaMode(previous=>!previous)} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={(choice,scrap)=>void game.chooseSlot(choice,scrap)} claimAndOpen={destination=>void claimAndOpen(destination)} action={action} reduced={reduced} />}
+        {screen === 'Slotcha' && <Slotcha instantRollSlot={()=>void game.rollSlot(true)} wheelElapsed={game.getWheelchaElapsed} rollWheel={()=>void game.rollWheel()} chooseWheel={request=>void game.chooseWheel(request)} claimWheelAndOpen={claimWheelAndOpen} wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>setWheelchaMode(previous=>!previous)} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={(choice,scrap)=>void game.chooseSlot(choice,scrap)} claimAndOpen={destination=>void claimAndOpen(destination)} action={action} reduced={reduced} />}
         {screen==='Muffin Monster'&&<MuffinMonster state={state} disabled={disabled} action={action} feed={feed} />}
         {screen==='Automation'&&<Automation state={state} disabled={disabled} action={action} />}
         {screen==='Dimensions'&&<section className="screen"><div className="screen-heading"><h1>{screen}</h1></div><article className="item-detail"><p>Not yet implemented</p></article></section>}

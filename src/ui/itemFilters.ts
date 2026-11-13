@@ -1,4 +1,3 @@
-import type { SlotColor } from '../content/slotColors'
 import type { ItemType, SlotInstance, GameState, WheelInstance } from '../game/types'
 import { activeWheels, slotEffect, getSlot, slotType, wheelDefinition } from '../game/entities'
 import { assertNever } from '../game/errors'
@@ -21,7 +20,7 @@ export function ratingMatches(value:number,selected:number|null,condition: Ratin
 export interface CollectionFilters {
   sort: 'Name' | 'Value' | 'Capacity' | 'Level' | 'Recent'; descending: boolean; view?: 'List' | 'Grid'; expanded?:boolean; buildWheelId?: string
   placement: 'All Owned' | 'Available' | 'Equipped' | `wheel:${string}`; type: 'All Types' | ItemType
-  color: SlotColor | null; quality: number | null; purity: number | null
+  color: string | null; quality: number | null; purity: number | null
   condition: RatingCondition; subtype: SlotSubtype | null; revealRequest?: number
 }
 export const defaultFilters = (availableOnly=false): CollectionFilters => ({sort:'Name',descending:false,view:'List',placement:availableOnly?'Available':'All Owned',type:'All Types',color:null,quality:null,purity:null,condition:'Exactly',subtype:null})
@@ -40,7 +39,7 @@ export const matchesSlotFilters=(state:Pick<GameState,'slots'|'wheels'|'inventor
 export function wheelFilter(state:Pick<GameState,'slots'|'wheels'|'inventory'|'loadout'>,f:CollectionFilters):(wheel:WheelInstance)=>boolean{
  const active=new Set([state.loadout.mainWheelId,...state.loadout.supportWheelIds])
  const target=f.placement.startsWith('wheel:')?activeWheels(state).find(w=>'wheel:'+w.id===f.placement):null
- return wheel=>(f.placement.startsWith('wheel:')?(!target||target.id===wheel.id):f.placement==='All Owned'||(f.placement==='Available'?!active.has(wheel.id):active.has(wheel.id)))&&(f.type==='All Types'||wheelDefinition(wheel).type===f.type)&&matchesRatings(wheel,f)&&(f.subtype===null||wheelHasSubtype(state,wheel,f.subtype))
+ return wheel=>(f.placement.startsWith('wheel:')?(!target||target.id===wheel.id):f.placement==='All Owned'||(f.placement==='Available'?!active.has(wheel.id):active.has(wheel.id)))&&(f.type==='All Types'||wheelDefinition(wheel).type===f.type)&&(!f.color||wheelDefinition(wheel).color===f.color)&&matchesRatings(wheel,f)&&(f.subtype===null||wheelHasSubtype(state,wheel,f.subtype))
 }
 export const matchesWheelFilters=(state:Pick<GameState,'slots'|'wheels'|'inventory'|'loadout'>,wheel:WheelInstance,f:CollectionFilters)=>wheelFilter(state,f)(wheel)
 

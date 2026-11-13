@@ -3,12 +3,15 @@ import { activeWheels, getSlot, getWheel, slotCapacity, slotType, wheelCapacity 
 import { amount, decimal, plus } from './numbers'
 import { NOTIFICATION_GROUPS } from './notifications'
 import { supportCapacity } from './progression'
+import {FEED_UNLOCK} from './featureGates'
 import { RuleRejection, assertNever } from './errors'
-import type { GameState, ItemType } from './types'
+import type { GameState, ItemType,WheelInstance } from './types'
 export type ScrapKind = 'slot' | 'wheel'
-export const scrapUnlocked=(state:GameState,kind:ScrapKind)=>kind==='slot'?state.upgrades[UPGRADE.spinningForSlots]>0:state.wheelScrapUnlocked||state.wheels.length>=4
+// The old saved wheelScrapUnlocked flag remains historical provenance; current
+// individual and filtered wheel disposal both follow the Wheelcha milestone.
+export const scrapUnlocked=(state:GameState,kind:ScrapKind)=>kind==='slot'?state.upgrades[UPGRADE.spinningForSlots]>0:state.prestige.feeds>=FEED_UNLOCK.wheelcha
 export function scrapProblem(state:GameState,kind:ScrapKind,id:string,allowMounted=false):string|null {
-  if(!scrapUnlocked(state,kind))return kind==='slot'?'Unlock Slotcha before scrapping slots.':'Own four wheels to unlock wheel scrapping.'
+  if(!scrapUnlocked(state,kind))return kind==='slot'?'Unlock Slotcha before scrapping slots.':'Unlock Wheelcha before scrapping wheels.'
   switch(kind){
     case 'slot': {
       const slot=state.slots.find(s=>s.id===id)
@@ -33,10 +36,11 @@ export function scrapWarning(state:GameState,kind:ScrapKind,id:string):ScrapWarn
   const count=state.wheels.length,positions=1+supportCapacity(state.upgrades)
   return count-1<positions?{category:'Wheel',count,message:'Are you sure? You will have '+(count-1)+' wheels for '+positions+' unlocked wheel positions.'}:null
 }
+const wheelScrapValue=(state:GameState,wheel:WheelInstance)=>amount(decimal(wheelCapacity(wheel,state)).div(2).plus(state.upgrades[UPGRADE.blueberryMuffin]))
 export function scrapValue(state:GameState,kind:ScrapKind,id:string) {
   switch(kind){
     case 'slot': return amount(decimal(slotCapacity(getSlot(state,id))).plus(state.upgrades[UPGRADE.blueberryMuffin]))
-    case 'wheel': return amount(decimal(wheelCapacity(getWheel(state,id),state)).div(2).plus(state.upgrades[UPGRADE.blueberryMuffin]))
+    case 'wheel': return wheelScrapValue(state,getWheel(state,id))
     default: return assertNever(kind,'Scrap kind')
   }
 }
@@ -85,6 +89,20 @@ export function scrapSlots(next:GameState,ids:readonly string[]):void{
   consumed.add(id);counts.set(category,counts.get(category)!-1)
  }
  if(consumed.size){next.inventory=next.inventory.filter(id=>!consumed.has(id));next.slots=next.slots.filter(slot=>!consumed.has(slot.id));for(const group of NOTIFICATION_GROUPS)if(group.endsWith('Slots'))next.notifications[group]=next.notifications[group].filter(id=>!consumed.has(id));if(next.wheels.length>=4)next.wheelScrapUnlocked=true}
+}
+
+// Validate every wheel before removing any; rewards and notification cleanup
+// share the individual path's rules without rescanning the collection per item.
+export function scrapWheels(next:GameState,ids:readonly string[],confirmedCount?:number):void{
+ if(!scrapUnlocked(next,'wheel'))throw new RuleRejection('Unlock Wheelcha before scrapping wheels.')
+ if(!Array.isArray(ids)||!ids.length||ids.length>next.wheels.length||new Set(ids).size!==ids.length)throw new RuleRejection('Select available wheels to scrap.')
+ const owned=new Map(next.wheels.map(wheel=>[wheel.id,wheel])),active=new Set(activeWheels(next).map(wheel=>wheel.id))
+ for(const id of ids)if(!owned.has(id)||active.has(id))throw new RuleRejection('Your collection changed. Review the filtered wheels again.')
+ if(next.confirmScrapping&&confirmedCount!==next.wheels.length)throw new RuleRejection('Your collection changed. Confirm the filtered wheels again.')
+ for(const id of ids){const wheel=owned.get(id)!,earned=wheelScrapValue(next,wheel);next.inventory.push(...wheel.slots.filter((slot):slot is string=>slot!==null));next.prestige.earned.scraps=plus(next.prestige.earned.scraps,earned);next.scraps=plus(next.scraps,earned);next.lifetimeScraps=plus(next.lifetimeScraps,earned)}
+ const removed=new Set(ids)
+ next.wheels=next.wheels.filter(wheel=>!removed.has(wheel.id))
+ for(const group of NOTIFICATION_GROUPS)if(group.endsWith('Wheels'))next.notifications[group]=next.notifications[group].filter(id=>!removed.has(id))
 }
 
 export function equippedScrapProblem(state:GameState,wheelId:string,position:number,id:string):string|null{

@@ -842,3 +842,9 @@ button:has(>.new-badge) {position:relative;}
 .cloud-compare-dialog table { width: 100%; border-collapse: collapse; }
 .cloud-compare-dialog th, .cloud-compare-dialog td { padding: .65rem; text-align: left; border-bottom: 1px solid var(--stroke); overflow-wrap: anywhere; }
 .cloud-compare-dialog tbody th { white-space: nowrap; overflow-wrap: normal; }
+
+.wheelcha-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; width: min(100%, 560px); margin: 0 auto 10px; font-size: 1rem; }
+
+.shop-card.slotcha-unlock-card { background: #a1bfcc; }
+
+.slotcha-instant { width: min(100%, 240px); padding: 7px 12px; font-size: 16px; }

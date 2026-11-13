@@ -37,7 +37,7 @@ export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotatio
 export function assertUpgradeHandler(id: UpgradeId): void {
   if(muffinIds().some(m=>m===id))return
   switch (id) {
-    case UPGRADE.autospinInterval: case UPGRADE.highQuality: case UPGRADE.qualityCheck: case UPGRADE.pristine: case UPGRADE.cleansing: case UPGRADE.rngManipulation: case UPGRADE.bargain: case UPGRADE.slottingForScraps:
+    case UPGRADE.stackingTheWheel: case UPGRADE.winningFormula: case UPGRADE.autospinInterval: case UPGRADE.highQuality: case UPGRADE.qualityCheck: case UPGRADE.pristine: case UPGRADE.cleansing: case UPGRADE.rngManipulation: case UPGRADE.bargain: case UPGRADE.slottingForScraps:
     case UPGRADE.tastyPies: case UPGRADE.scrumptiousPies: case UPGRADE.economicBoom:
     case UPGRADE.fasterWheels: case UPGRADE.luckyWheels: case UPGRADE.powerWheels:
     case UPGRADE.anotherOne: case UPGRADE.multipliers: case UPGRADE.additionalWheelSlot:
@@ -61,6 +61,7 @@ export function upgradeCost(definition: UpgradeDefinition, level: number): Price
       let value: ReturnType<typeof decimal>, currency: Currency
       switch (rule) {
         case 'muffin':throw new ConfigurationError('PRICE_KIND','Muffin price dispatch failed.')
+        case 'wheelcha-weight':value=decimal(10).times(decimal('1.15').pow(level)).floor();currency='muffins';break
         case 'rating-cap':value=decimal(2).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
         case 'rating-min':value=decimal(5).times(FACTORIALS[level]).times(decimal('1.5').pow(level*level)).floor();currency='scraps';break
         case 'rng':value=decimal(level).pow(2).div(4).times(decimal('1.1').pow(level)).floor().clamp(1,Infinity);currency='scraps';break

@@ -19,9 +19,9 @@ function state(){const s=freshState();s.guide.step=10;s.upgrades[UPGRADE.economi
 describe('aligned values and revised prices',()=>{
  it('uses true Boom in new spins and retains accepted Play13 across reload and settlement',()=>{
   const s=state(),accepted=acceptSpin(s,1000,()=>.3),current=accepted.pending!
-  expect(current.calculationVersion).toBe(18);expect(current.landings[0].value).toBe('70')
+  expect(current.calculationVersion).toBe(20);expect(current.landings[0].value).toBe('70')
   expect(findTrace(current.rotations,t=>t.term==='resource.trueProduction')!.value).toBe('70')
-  const old=structuredClone(current);old.calculationVersion=13;delete old.feeds;delete old.muffins;delete old.scraps
+  const old=structuredClone(current);old.calculationVersion=13;for(const landing of old.landings)delete landing.wheelBaseCriticalChance;delete old.feeds;delete old.muffins;delete old.scraps
   for(const l of old.landings){l.calculation=slotCalculationV6({id:l.slotId!,level:l.slotLevel,quality:l.slotQuality!,purity:l.slotPurity!},{effect:l.effect!,levelRule:l.levelRule},l.wheelLevel,l.wheelType!,old.upgrades,l.currency);l.value=l.calculation.value}
   Object.assign(old,retained(old.landings,old.comboUpgrades!,old.upgrades,old.comboRotations));accepted.pending=old
   const restored=decodeSave(encodeSave(accepted));expect(restored.pending).toEqual(old)

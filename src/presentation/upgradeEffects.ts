@@ -23,6 +23,8 @@ export function upgradeCurrentEffect(state:GameState,id:UpgradeId,options:Format
   case UPGRADE.fairnessMuffin:return level?'Equal Type Weights':'Original Type Weights'
 
   case UPGRADE.autospinInterval:return formatDuration(autoSpinIntervalMs(state))+' Between Spins'
+  case UPGRADE.stackingTheWheel:return formatNumber(10+level,options)+' Initial Hit Weight'
+  case UPGRADE.winningFormula:return formatNumber(90-level,options)+' Failure Weight'
   case UPGRADE.highQuality:return formatNumber(5+level,options)+' Maximum Quality'
   case UPGRADE.qualityCheck:return formatNumber(1+level,options)+' Minimum Quality'
   case UPGRADE.pristine:return formatNumber(5+level,options)+' Maximum Purity'

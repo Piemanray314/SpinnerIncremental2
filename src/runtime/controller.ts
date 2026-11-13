@@ -1,3 +1,5 @@
+import {acceptWheelcha,settleWheelcha,claimWheelcha,wheelchaDuration} from '../game/wheelcha'
+import type {WheelchaClaim} from '../game/wheelcha'
 import {FEED_ANIMATION_MS} from '../content/muffins'
 import {feedProgress,autoBuy} from '../game/feed'
 import {addPassiveMuffins} from '../game/muffins'
@@ -9,7 +11,7 @@ import type {SlotchaChoice,SlotchaScrapRequest} from '../game/slotchaChoice'
 import { slotchaGiftFits } from '../game/slotchaGift'
 import { projectPlaytime, withPlaytime } from '../game/playtime'
 import { slotchaDuration } from '../game/slotchaTiming'
-import { acceptSlotcha, settleSlotcha } from '../game/slotcha'
+import { acceptSlotcha,acceptInstantSlotcha, settleSlotcha } from '../game/slotcha'
 import { UPGRADE } from '../content/upgradeIds'
 import { acceptSpin, freshState, settleSpin, transact } from '../game/engine'
 import type { Action, GameState } from '../game/types'
@@ -38,6 +40,8 @@ export class GameController {
   private timeAnchor=0
   private anchor = 0
   private resumedElapsed = 0
+  private wheelchaAnchor=0
+  private wheelchaResumed=0
   private slotchaAnchor = 0
   private slotchaResumed = 0
   private working = false
@@ -89,6 +93,7 @@ export class GameController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getSnapshot = () => this.view
   getSpinElapsed = () => this.view.state?.pending ? Math.min(this.view.state.pending.durationMs, this.resumedElapsed + Math.max(0, this.clock.mono() - this.anchor)) : 0
+  getWheelchaElapsed=()=>this.view.state?.wheelcha.pending?Math.min(wheelchaDuration(this.view.state.wheelcha.pending),this.wheelchaResumed+Math.max(0,this.clock.mono()-this.wheelchaAnchor)):0
   getSlotchaElapsed = () => this.view.state?.slotcha.pending ? Math.min(slotchaDuration(this.view.state.slotcha.pending), this.slotchaResumed + Math.max(0, this.clock.mono() - this.slotchaAnchor)) : 0
   getPlaytime=()=>this.view.state?projectPlaytime(this.view.state.playtime,this.hasControl&&this.view.mode==='active'?Math.max(0,this.clock.mono()-this.timeAnchor):0,this.clock.wall()):null
   private observations(state:GameState):Diagnostic[] {
@@ -131,6 +136,8 @@ export class GameController {
       this.automationDue=this.clock.mono()+1000
       this.timeAnchor=this.clock.mono()
       this.anchor = this.clock.mono()
+      this.wheelchaAnchor=this.clock.mono()
+      this.wheelchaResumed=state.wheelcha.pending?Math.min(wheelchaDuration(state.wheelcha.pending),Math.max(0,this.clock.wall()-state.wheelcha.pending.startedAt)):0
       this.slotchaAnchor = this.clock.mono()
       this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + autoSpinIntervalMs(state) : null
@@ -155,6 +162,7 @@ export class GameController {
     this.timeAnchor=sampled
     const completedAt=this.clock.mono()
     if(showResult)this.resultDeadline=completedAt+4000
+    if(next.wheelcha.pending&&next.wheelcha.pending.id!==this.view.state!.wheelcha.pending?.id){this.wheelchaAnchor=completedAt;this.wheelchaResumed=0}
     if (startSlotcha) { this.slotchaAnchor = completedAt; this.slotchaResumed = 0 }
     if (startClock) { this.anchor = completedAt; this.resumedElapsed = 0 }
     this.publish({ ...(showResult===undefined?{}:{showResult}),state: next, diagnostics:this.observations(next), busy: false, message: 'Saved locally', saved: true, feedback: null })
@@ -172,15 +180,15 @@ export class GameController {
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
-  async rollSlot() {
+  async rollSlot(instant=false) {
     if (this.view.mode !== 'active' || this.view.busy || !this.view.state || this.view.state.slotcha.pending) return
     this.running = true
     this.publish({ busy: true, saved: false, message: 'Saving slot roll…' })
     let phase: FailureContext = 'action'
     try {
-      const next = acceptSlotcha(this.view.state, this.clock.wall(), this.random,this.options)
+      const next = (instant?acceptInstantSlotcha:acceptSlotcha)(this.view.state, this.clock.wall(), this.random,this.options)
       phase = 'storage'
-      await this.commit(next, false, true)
+      await this.commit(next, false, !instant)
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
@@ -193,6 +201,16 @@ export class GameController {
       phase='storage';await this.commit(next,false,choice==='reroll')
       return choice==='claim'?next.slotcha.lastSlotId:undefined
     }catch(error){this.handleFailure(error,phase)}finally{this.running=false}
+  }
+  async rollWheel(){
+    if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
+    this.running=true;this.publish({busy:true,saved:false,message:'Saving wheel roll…'});let phase:FailureContext='action'
+    try{const next=acceptWheelcha(this.view.state,this.clock.wall(),this.random);phase='storage';await this.commit(next)}catch(error){this.handleFailure(error,phase)}finally{this.running=false}
+  }
+  async chooseWheel(request:WheelchaClaim){
+    if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
+    this.running=true;this.publish({busy:true,saved:false,message:'Saving claimed wheel…'});let phase:FailureContext='action'
+    try{const next=claimWheelcha(this.view.state,request);phase='storage';await this.commit(next);return request.scrap?undefined:next.wheelcha.lastWheelId}catch(error){this.handleFailure(error,phase)}finally{this.running=false}
   }
   async feed(){
     if(this.view.mode!=='active'||this.view.busy||!this.view.state)return
@@ -226,6 +244,12 @@ export class GameController {
     if(this.clock.mono()-this.timeAnchor>=15000){
       this.running=true;this.publish({busy:true,saved:false})
       try{await this.commit({...this.view.state,revision:nextRevision(this.view.state.revision)})}catch(error){this.handleFailure(error,'storage')}finally{this.running=false}
+      if(this.view.mode!=='active'||!this.hasControl)return
+    }
+    const wheelchaElapsed=this.getWheelchaElapsed()
+    if(this.view.state.wheelcha.pending&&wheelchaElapsed>=wheelchaDuration(this.view.state.wheelcha.pending)){
+      this.running=true;let phase:FailureContext='calculation'
+      try{const next=settleWheelcha(this.view.state,wheelchaElapsed);this.publish({busy:true,saved:false,message:'Saving new wheel…'});phase='storage';await this.commit(next)}catch(error){this.handleFailure(error,phase)}finally{this.running=false}
       if(this.view.mode!=='active'||!this.hasControl)return
     }
     const slotchaElapsed=this.getSlotchaElapsed()

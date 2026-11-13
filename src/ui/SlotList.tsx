@@ -2,6 +2,7 @@ import {useCollectionState} from './collectionState'
 import {useOwnershipIndex} from './ownershipContext'
 import {useSlotDisplay} from './slotValueDisplay'
 import {CollectionTools} from './CollectionTools'
+import {ColorFilters} from './ColorFilters'
 import {orderSlots} from './collectionOrder'
 import { useFormatting } from './useFormatting'
 import { useUiState } from './uiSession'
@@ -33,7 +34,7 @@ export function SlotList({ state, selectedId, onSelect, compact = false, availab
   const qualities=useMemo(()=>ownedRatings(state.slots,'quality'),[state.slots]),purities=useMemo(()=>ownedRatings(state.slots,'purity'),[state.slots])
   const quality=qualityChoice!==null&&qualities.includes(qualityChoice)?qualityChoice:null,purity=purityChoice!==null&&purities.includes(purityChoice)?purityChoice:null
   useEffect(()=>{onFiltersChange?.({...filters,quality,purity})},[filters,quality,purity,onFiltersChange])
-  const colors = useMemo(()=>[...new Set(state.slots.map(s => s.color))],[state.slots])
+  const colors = useMemo(()=>[...new Set(state.slots.map(s => s.color))].map(value=>({value,color:SLOT_COLORS[value],name:value[0].toUpperCase()+value.slice(1)})),[state.slots])
   const normalized=useMemo(()=>({...filters,quality,purity}),[filters,quality,purity])
   const slots = useMemo(()=>orderSlots(inputs,inputs.slots.filter(slotFilter(inputs,normalized)),{sort,descending},display.value),[inputs,normalized,sort,descending,display.value])
   const notices=state.notifications[notificationContext==='Inventory'?'inventorySlots':'buildSlots'],showNotices=state.showNotifications
@@ -47,7 +48,7 @@ export function SlotList({ state, selectedId, onSelect, compact = false, availab
       capacity:view==='List'?numberText(index.capacity(slot),options):undefined,placement:view==='List'?index.placement(slot.id):'',traits:d.traits}
   }),[slots,display,unreadIds,view,options,index])
   return <div className={'inventory-browser ' + (compact ? 'compact-browser' : '')}>
-    <CollectionTools utility={filterUtility} activeWheelIds={index.positionIds} filters={{...filters,quality,purity}} setFilters={setFilters} qualities={qualities} purities={purities}><div className="color-filters"><button className={!color ? 'chosen' : ''} onClick={() => setColor(null)} aria-label="Show All Slot Colors">All</button>{colors.map(c => <button key={c} className={color === c ? 'chosen color-chip' : 'color-chip'} style={{ background: SLOT_COLORS[c] }} aria-label={'Filter Slot Color ' + c[0].toUpperCase() + c.slice(1)} aria-pressed={color === c} onClick={() => setColor(color === c ? null : c)} />)}</div></CollectionTools>
+    <CollectionTools utility={filterUtility} activeWheelIds={index.positionIds} filters={{...filters,quality,purity}} setFilters={setFilters} qualities={qualities} purities={purities}><ColorFilters kind="Slot" colors={colors} selected={color} change={setColor}/></CollectionTools>
     <div ref={list} className={'item-list'+(view==='Grid'?' item-grid':'')} aria-label={compact ? 'Build slot inventory' : 'Owned slots'}>
       {slots.length === 0 && <p className="empty-list">No matching slots.</p>}
       {rows.map(row=><CollectionRow key={row.id} {...row} selected={selectedId===row.id} recent={selectedId===row.id&&highlightRecent} onSelect={selectItem} purchaseItem={purchases?index.slots.get(row.id):undefined}/>)}

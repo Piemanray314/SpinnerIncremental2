@@ -26,7 +26,7 @@ export function feedProgress(state:GameState,now:number,random:()=>number,automa
  const required=5+(feeds>=FEED_UNLOCK.supports?2:0)+4
  if(state.nextSlot+required>SAVE_LIMITS.nextSlot)throw new RuleRejection('The slot ID limit has been reached.')
  const next:GameState={...state,...freshRun({slotStart:state.nextSlot,wheelSuffix:'-feed'+feeds}),muffins:plus(state.muffins,gain),lifetimeMuffins:plus(state.lifetimeMuffins,gain),revision:nextRevision(state.revision),prestige:{...state.prestige,earned:{...freshFeedEarnings(),muffins:gain},feeds,baseline:{pies:state.lifetimePies,rotations:state.lifetimeRotations,scraps:state.lifetimeScraps},animation:!automatic&&(feeds===1||!state.prestige.hideAnimation)?{id:feeds,startedAt:now}:null},guide:{...state.guide,step:Math.max(13,state.guide.step)}}
- for(const id of muffinIds()){next.upgrades[id]=state.upgrades[id];next.upgradeSpending[id]={...state.upgradeSpending[id]}}
+ for(const id of [...muffinIds(),UPGRADE.stackingTheWheel,UPGRADE.winningFormula]){next.upgrades[id]=state.upgrades[id];next.upgradeSpending[id]={...state.upgradeSpending[id]}}
  next.upgrades[UPGRADE.spinningForSlots]=1;next.upgradeSpending[UPGRADE.spinningForSlots]={...state.upgradeSpending[UPGRADE.spinningForSlots]}
  if(feeds>=FEED_UNLOCK.keepAutospin)next.upgrades[UPGRADE.infiniteEnergyGlitch]=state.upgrades[UPGRADE.infiniteEnergyGlitch]
  if(feeds>=FEED_UNLOCK.starterUpgrades)Object.assign(next.upgrades,starterUpgradeLevels())

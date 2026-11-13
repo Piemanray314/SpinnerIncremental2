@@ -76,7 +76,7 @@ describe('Muffin Monster',()=>{
  })
  it('migrates schema22/rules3 preserving old IDs, paid receipts, and frozen Play15',()=>{
   const s=ready(),wire=encodeSave(s);const old={...wire,guide:{...wire.guide,step:12},version:22,rulesRevision:'rules-3',upgradeCatalog:[...V21_UPGRADE_IDS],upgrades:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgrades[id]])),upgradeSpending:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgradeSpending[id]]))}
-  const n=decodeSave(old);expect(n.version).toBe(freshState().version);expect(n.rulesRevision).toBe('rules-4');expect(n.prestige.feeds).toBe(0);expect(n.muffins).toBe('0');expect(n.pies).toBe(s.pies);expect(muffinIds().every(id=>n.upgrades[id]===0)).toBe(true);expect(decodeSave(encodeSave(n))).toEqual(n)
+  delete (old as {wheelcha?:unknown}).wheelcha;const n=decodeSave(old);expect(n.version).toBe(freshState().version);expect(n.rulesRevision).toBe('rules-4');expect(n.prestige.feeds).toBe(0);expect(n.muffins).toBe('0');expect(n.pies).toBe(s.pies);expect(muffinIds().every(id=>n.upgrades[id]===0)).toBe(true);expect(decodeSave(encodeSave(n))).toEqual(n)
  })
  it('accrues fractional passive muffins only from injected loaded time',()=>{
   const s=ready();s.prestige.feeds=1000;expect(addPassiveMuffins(s,59999).muffins).toBe('0');const n=addPassiveMuffins(addPassiveMuffins(s,59999),1);expect(n.muffins).toBe(amount(decimal(feedGain(s)).div(100)));expect(n.prestige.passiveMs).toBe(0)
@@ -100,9 +100,9 @@ describe('Muffin Monster',()=>{
  })
  it('preserves accepted Play15 and Slotcha6 inputs while adding muffin fields to schema22',()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha={...s.slotcha,accepted:4,settled:3,freeUsed:1,paidAttempts:3,lastSlotId:'s5',pending:generateCurrentSlotcha(4,1000,random,s.upgrades)}
-  const accepted=acceptSpin(s,1000,random);accepted.pending!.calculationVersion=15;delete accepted.pending!.feeds;delete accepted.pending!.muffins
+  const accepted=acceptSpin(s,1000,random);accepted.pending!.calculationVersion=15;for(const landing of accepted.pending!.landings)delete landing.wheelBaseCriticalChance;delete accepted.pending!.feeds;delete accepted.pending!.muffins
   const wire=encodeSave(accepted),old={...wire,version:22,guide:{step:12,welcomeDismissed:true},rulesRevision:'rules-3',upgradeCatalog:[...V21_UPGRADE_IDS],upgrades:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgrades[id]])),upgradeSpending:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgradeSpending[id]]))}
-  const n=decodeSave(old);expect(n.pending).toEqual(accepted.pending);expect(n.slotcha.pending).toEqual(s.slotcha.pending);expect(n.slotcha.paidAttempts).toBe(3);expect(n.slotcha.freeUsed).toBe(1)
+  delete (old as {wheelcha?:unknown}).wheelcha;const n=decodeSave(old);expect(n.pending).toEqual(accepted.pending);expect(n.slotcha.pending).toEqual(s.slotcha.pending);expect(n.slotcha.paidAttempts).toBe(3);expect(n.slotcha.freeUsed).toBe(1)
  })
  it('keeps original progress and no muffins when a feed checkpoint fails, then awards exactly once on retry',async()=>{
   class Failing extends SaveRepository{fail=false;override async save(...args:Parameters<SaveRepository['save']>){if(this.fail)throw Error('Disk fixture');return super.save(...args)}}
@@ -128,6 +128,7 @@ describe('Muffin Monster',()=>{
  it('archives schema22 checkpoints atomically and retains actual payments for the repriced rating upgrades',async()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.upgrades[UPGRADE.highQuality]=3;s.upgradeSpending[UPGRADE.highQuality]={scraps:'9'}
   const wire=encodeSave(s),raw={...wire,version:22,rulesRevision:'rules-3',guide:{step:12,welcomeDismissed:true,seenQuestStep:12},upgradeCatalog:[...V21_UPGRADE_IDS],upgrades:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgrades[id]])),upgradeSpending:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgradeSpending[id]]))}
+  delete (raw as {wheelcha?:unknown}).wheelcha
   const factory=new IDBFactory(),repo=new SaveRepository(factory,'muffin-migration');await repo.open();const db=await new Promise<IDBDatabase>(resolve=>{const q=factory.open('muffin-migration',1);q.onsuccess=()=>resolve(q.result)})
   await new Promise<void>((resolve,reject)=>{const tx=db.transaction('saves','readwrite');tx.objectStore('saves').put(raw,'current');tx.objectStore('saves').put(raw,'backup');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)})
   const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:freshState().version,guide:{step:13},upgrades:{[UPGRADE.highQuality]:3},upgradeSpending:{[UPGRADE.highQuality]:{scraps:'9'}}}})
