@@ -76,15 +76,58 @@ export type CurrentSpin=Spin & {calculationVersion:20;feeds:number;muffins:[numb
 export interface Diagnostic { checkId: string; context: string; at: number }
 export interface Notifications { inventorySlots: string[]; inventoryWheels: string[]; buildSlots: string[]; buildWheels: string[]; slotcha: boolean }
 export type NotificationGroup = Exclude<keyof Notifications, 'slotcha'>
-export interface GameState {
-  version: 29; dragAndDrop:boolean; confirmWheelReplacement:boolean; guiScale:number; confirmScrapping:boolean; slotRescueReadyAt:number; wheelScrapUnlocked: boolean; tuning: string; rulesRevision: string; revision: number; upgradeSpending: UpgradeSpending; creditedRefunds: Costs
-  muffins:Amount; lifetimeMuffins:Amount; prestige:PrestigeState;
-  pies: Amount; rotations: Amount; scraps: Amount; lifetimePies: Amount; lifetimeRotations: Amount; lifetimeScraps: Amount
-  guide:{step:number;welcomeDismissed:boolean;seenTargets?:GuideDestination[];seenUpgrades?:Partial<Record<UpgradeId,number>>;seenQuestStep?:number;hideHighlights?:boolean}; playtime:Playtime
-  slots: SlotInstance[]; wheels: WheelInstance[]; inventory: string[]; loadout: Loadout; upgrades: GlobalUpgrades
-  wheelcha:WheelchaState; slotcha: SlotchaState; nextSlot: number; accepted: number; settled: number; pending: Spin | null; last: Spin | null
-  spinResultsMode?:SpinResultMode; hideMaxed: boolean; reducedMotion: boolean; showWheelResults: boolean; diagnostics: Diagnostic[]
-  notifications: Notifications; showNotifications: boolean; automatic: boolean; numberFormat: NumberFormat
+// Main-run balances are separate from permanent currency and account identity.
+// A future dimension owns a distinct run, collection, loadout and pending work.
+export interface RunWallets {pies:Amount;rotations:Amount;scraps:Amount}
+export interface LifetimeTotals {lifetimePies:Amount;lifetimeRotations:Amount;lifetimeScraps:Amount;lifetimeMuffins:Amount}
+export interface PlayerPreferences {
+ dragAndDrop:boolean
+ confirmWheelReplacement:boolean
+ guiScale:number
+ confirmScrapping:boolean
+ spinResultsMode?:SpinResultMode
+ hideMaxed:boolean
+ reducedMotion:boolean
+ showWheelResults:boolean
+ showNotifications:boolean
+ numberFormat:NumberFormat
+}
+export interface GuideState {
+ step:number
+ welcomeDismissed:boolean
+ seenTargets?:GuideDestination[]
+ seenUpgrades?:Partial<Record<UpgradeId,number>>
+ seenQuestStep?:number
+ hideHighlights?:boolean
+}
+export interface GameState extends RunWallets,LifetimeTotals,PlayerPreferences {
+ version:29
+ tuning:string
+ rulesRevision:string
+ revision:number
+ upgradeSpending:UpgradeSpending
+ creditedRefunds:Costs
+ muffins:Amount
+ prestige:PrestigeState
+ guide:GuideState
+ playtime:Playtime
+ slots:SlotInstance[]
+ wheels:WheelInstance[]
+ inventory:string[]
+ loadout:Loadout
+ upgrades:GlobalUpgrades
+ wheelcha:WheelchaState
+ slotcha:SlotchaState
+ nextSlot:number
+ accepted:number
+ settled:number
+ pending:Spin|null
+ last:Spin|null
+ slotRescueReadyAt:number
+ wheelScrapUnlocked:boolean
+ diagnostics:Diagnostic[]
+ notifications:Notifications
+ automatic:boolean
 }
 export type Action =
     | {type:'drag-and-drop';enabled:boolean}

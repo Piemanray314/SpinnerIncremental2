@@ -19,7 +19,8 @@ async function fixture() {
   const db = await new Promise<IDBDatabase>(resolve => { const r = factory.open('spinner-incremental-local', 1); r.onsuccess = () => resolve(r.result) })
   const read = (key: string) => new Promise<unknown>(resolve => { const tx = db.transaction('saves'), r = tx.objectStore('saves').get(key); tx.oncomplete = () => resolve(r.result) })
   const put = (key: string, value: unknown) => new Promise<void>(resolve => { const tx = db.transaction('saves', 'readwrite'); tx.objectStore('saves').put(value, key); tx.oncomplete = () => resolve() })
-  return { factory, repo, local, read, put, close: () => db.close() }
+  const keys = () => new Promise<IDBValidKey[]>(resolve => { const tx=db.transaction('saves'),r=tx.objectStore('saves').getAllKeys();tx.oncomplete=()=>resolve(r.result) })
+  return { factory, repo, local, read, put, keys, close: () => db.close() }
 }
 describe('cloud restoration stays atomic and separate from earnings', () => {
   it('archives local checkpoints and restores accepted outcomes once without merging balances/lifetimes', async () => {
@@ -28,13 +29,32 @@ describe('cloud restoration stays atomic and separate from earnings', () => {
       const pending = acceptSpin(freshState(), 1000, () => .3), before = await f.read('current')
       const next = await replaceCloudCheckpoint(f.factory, pending, 0, signal())
       expect(next).toEqual({ ...pending, revision: 1 })
-      expect(await f.read(CLOUD_LOAD_ARCHIVE)).toEqual({ current: before, backup: before })
+      const archive=(await f.keys()).find(key=>typeof key==='string'&&key.startsWith(CLOUD_LOAD_ARCHIVE+':')&&!key.endsWith(':checkpoints')) as string
+      expect(await f.read(archive)).toEqual({ current: before, backup: before })
       expect(await f.read('current')).toEqual(await f.read('backup'))
       expect(await f.read(CHECKPOINT_RECENT)).toMatchObject({save:encodeSave(next)})
       expect(await f.read(CHECKPOINT_OLDER)).toMatchObject({save:encodeSave(next)})
-      expect(await f.read(CLOUD_LOAD_ARCHIVE+':checkpoints')).toMatchObject({recent:{save:before}})
+      expect(await f.read(archive+':checkpoints')).toMatchObject({recent:{save:before}})
       const done = settleSpin(decodeSave(await f.read('current')), 3000)
       expect(done.pies).toBe('3'); expect(done.lifetimePies).toBe('3'); expect(settleSpin(done, 9000)).toBe(done)
+    } finally { f.close() }
+  })
+  it('preserves every displaced original and legacy archive across successive loads', async () => {
+    const f=await fixture()
+    try {
+      const first=await f.read('current'),legacy={current:{version:999}}
+      await f.put(CLOUD_LOAD_ARCHIVE,legacy)
+      const b=freshState();b.pies=b.lifetimePies='200'
+      await replaceCloudCheckpoint(f.factory,b,0,signal())
+      const second=await f.read('current')
+      await replaceCloudCheckpoint(f.factory,freshState(),1,signal())
+      const keys=(await f.keys()).filter((key):key is string=>typeof key==='string'&&key.startsWith(CLOUD_LOAD_ARCHIVE+':')&&!key.endsWith(':checkpoints'))
+      expect(keys).toHaveLength(2)
+      const pairs=await Promise.all(keys.map(key=>f.read(key)))
+      expect(pairs).toContainEqual({current:first,backup:first})
+      expect(pairs).toContainEqual({current:second,backup:second})
+      for(const key of keys)expect(await f.read(key+':checkpoints')).toBeDefined()
+      expect(await f.read(CLOUD_LOAD_ARCHIVE)).toEqual(legacy)
     } finally { f.close() }
   })
   it('refuses stale revisions, invalid/newer backup and cancelled loads without altering originals', async () => {

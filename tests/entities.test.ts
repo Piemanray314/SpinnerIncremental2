@@ -1,9 +1,10 @@
+import {RuleRejection,ConfigurationError} from '../src/game/errors'
+import {slotCost} from './fixtures/itemPricing'
 import { fullBuild as freshState , payingRandom } from './fixtures/build'
 import { describe, expect, it, vi } from 'vitest'
 import { acceptSpin, settleSpin, transact } from '../src/game/engine'
-import { activeWheels, createSlot, createWheel, maxSlotLevel, replacementProblem, slotPlacement, usedCapacity } from '../src/game/entities'
+import { activeWheels, createSlot, createWheel, maxSlotLevel, replacementProblem, wheelCapacity, slotPlacement, usedCapacity } from '../src/game/entities'
 import { slotCalculation } from '../src/game/trace'
-import { slotCost } from '../src/game/costs'
 import { amount, decimal } from '../src/game/numbers'
 import { validateSave } from '../src/persistence/schema'
 
@@ -144,4 +145,14 @@ describe('slot limits, separate capacity budgets, empty landings and future fixt
       expect(slotCalculation({ id: 'fixture', definitionId: 'modifier-fixture', baseValue: '7', quality: 1, purity: 1, level: 100 }, 100, s.upgrades).value).toBe('7')
     }
   })
+})
+
+it('keeps controlled unknown-ownership errors when using scoped slot indexes',()=>{
+ const state=freshState(),wheel=state.wheels[0],slots=new Map(state.slots.map(slot=>[slot.id,slot]))
+ state.inventory.push('missing')
+ expect(()=>replacementProblem(state,wheel,0,'missing')).toThrow(RuleRejection)
+ const malformed={...wheel,slots:['missing',null,null,null]}
+ expect(()=>usedCapacity(state,malformed,slots)).toThrow(RuleRejection)
+ expect(()=>replacementProblem(state,malformed,0,'s5')).toThrow(RuleRejection)
+ expect(()=>wheelCapacity({...wheel,definitionId:'missing',wheelcha:{color:'brown',baseCapacity:4,baseCriticalChance:0}},state)).toThrow(ConfigurationError)
 })

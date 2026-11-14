@@ -54,7 +54,7 @@ export function criticalCalculation(wheelId: string, wheelLevel: number, upgrade
   const calculation = operation('power', [multiplier, leaf(amount(hits), 'Critical Hits (' + chance + '% Chance)', wheelId, 'pies', 'count', 'global', 'critical.hits')], 'Wheel Critical Factor', wheelId, 'pies', 'factor', 'global', 'critical.scale')
   return { chance, roll, hits, calculation }
 }
-// Optional explicit global factor is used only by format 8; retained defaults stay identical.
+// Explicit global factors support format 8 and subsequent combo rewards; retained defaults stay identical.
 export function calculate(landings: Landing[],extraGlobal?:Trace) {
   if (!landings.length) throw new CalculationError('LANDING_EMPTY', 'A main wheel is required.')
   const totals = { pies: leaf('0', 'Starting Resource Total', 'all', 'pies', 'pies', 'reward', 'reward.start'), rotations: leaf('0', 'Starting Resource Total', 'all', 'rotations', 'rotations', 'reward', 'reward.start') }

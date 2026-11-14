@@ -5,6 +5,9 @@ import type {Action,GameState} from '../game/types'
 export interface BuildDragOptions {state:GameState;disabled:boolean;action:(action:Action)=>boolean|void;dropped:(item:BuildDragItem,target:BuildDropTarget)=>void}
 // One delegated gesture, one floating thumbnail. Pointer movement never enters
 // React state, collection projection, title fitting or the game/save pipeline.
+function sameDropInputs(a:GameState,b:GameState|undefined){
+ return !!b&&a.slots===b.slots&&a.wheels===b.wheels&&a.inventory===b.inventory&&a.loadout===b.loadout&&a.upgrades===b.upgrades&&a.pending===b.pending&&a.prestige.animation===b.prestige.animation&&a.prestige.feeds===b.prestige.feeds&&a.confirmScrapping===b.confirmScrapping
+}
 export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
  const doc=root.ownerDocument,win=doc.defaultView!
  let gesture:{item:BuildDragItem;row:Element;pointer:number;startX:number;startY:number;x:number;y:number;ghost:HTMLElement|null;target:Element|null;wheel:Element|null;sector:Element|null;checkedState?:GameState;checkedDisabled?:boolean}|null=null
@@ -56,7 +59,7 @@ export function installBuildDrag(root:HTMLElement,read:()=>BuildDragOptions){
   frame=undefined;const current=gesture;if(!current?.ghost)return
   current.ghost.style.transform=`translate3d(${current.x+12}px,${current.y+12}px,0)`
   const found=hit(current.x,current.y),element=found?.element??null
-  const options=read(),changed=element!==current.target||options.state!==current.checkedState||options.disabled!==current.checkedDisabled
+  const options=read(),changed=element!==current.target||!sameDropInputs(options.state,current.checkedState)||options.disabled!==current.checkedDisabled
   if(element!==current.target){current.target?.removeAttribute('data-build-hover');current.target=element}
   if(found?.wheel!==current.wheel){current.wheel?.removeAttribute('data-build-hover');current.wheel=found?.wheel??null}
   if(found?.sector!==current.sector){current.sector?.closest('svg')?.querySelector('[data-build-hover-overlay]')?.removeAttribute('href');current.sector=found?.sector??null}

@@ -19,7 +19,7 @@ export function factorCalculation(spin:Spin,trace:Trace):Trace|null {
     if(l){const level=n(l.wheelLevel,'Wheel Level');if(l.wheelType==='Support')candidates.push(pow(n('1.4'),level));else if(l.wheelType==='Resource')candidates.push(trace.currency==='pies'?pow(n(2),level):spin.calculationVersion>=12?add(n(1),mul(n('.5'),level)):pow(n('1.5'),level))}
     break
    }
-   case 'combo.coefficient':if(spin.comboUpgrades)candidates.push(add(n('1.1'),mul(n('.1'),n(spin.comboUpgrades.strongo,'Strongo Combo Level'))));break
+   case 'combo.coefficient':if(spin.comboUpgrades)candidates.push(add(n(spin.calculationVersion===8?'1.1':'.1'),mul(n('.1'),n(spin.comboUpgrades.strongo,'Strongo Combo Level'))));break
    case 'combo.exponent':if(spin.comboUpgrades)candidates.push(add(n(1),mul(n('.01'),n(spin.comboUpgrades.scaling,'Scaling Combo Level'))));break
    case 'literal':
     if(trace.source==='feeding'&&spin.feeds!==undefined){const base=add(n(spin.feeds,'Feeds'),n(1));candidates.push(trace.currency==='pies'?pow(base,n(2)):base)}

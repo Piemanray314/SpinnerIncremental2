@@ -1,3 +1,4 @@
+import {saveFingerprint} from './saveFingerprint'
 import { isDevelopmentSave } from '../../src/persistence/migration'
 import { CLOUD_MAX_BYTES } from '../../src/services/cloudTypes'
 import type { CloudInfo, CloudOperation } from '../../src/services/cloudTypes'
@@ -6,7 +7,7 @@ import { SaveProblem } from '../../src/persistence/errors'
 import { validateRuntimeCatalog } from '../../src/content/validation'
 import type { CloudDependencies, CloudEnv, Profile, ProfileMetadata } from './types'
 import { CloudError, hash, json, readJson } from './http'
-import { readProfile as profile, readProfileMetadata } from './players'
+import { readProfile as profile, readProfileMetadata, readProfilePreview } from './players'
 import { checkReportedAt } from './timestamps'
 import { NAME_CHANGE_MS } from '../../src/services/playerProfile'
 export const CLOUD_COOLDOWN_MS = 60 * 1000
@@ -16,11 +17,12 @@ const size = (s: string) => UTF8_ENCODER.encode(s).length
 export function info(row: Profile | ProfileMetadata, env: CloudEnv, serverNow = Date.now()): CloudInfo {
   return { serverNow, progressEpoch: row.progress_epoch, accountId: row.discord_id, displayName: row.player_name, playerId: row.player_id, avatarUrl: row.avatar_url, nextNameChangeAt: row.name_changed_at === null ? 0 : row.name_changed_at + NAME_CHANGE_MS, hasSave: 'has_payload' in row ? row.has_payload === 1 : row.payload !== null, revision: row.cloud_revision, savedAt: row.saved_at, nextAllowedAt: row.next_allowed_at, ownerExempt: row.discord_id === env.OWNER_DISCORD_ID }
 }
-function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
+function snapshot(raw: unknown, stored: boolean, archiveOnly=false, transfer=true) {
   try {
     if (!catalogChecked) { validateRuntimeCatalog(); catalogChecked = true }
     if(isDevelopmentSave(raw)&&!archiveOnly)throw new CloudError(stored?'stored_state':'invalid_save',stored?409:422,'This snapshot predates the development guide reset. Start fresh locally and use Cloud Save to replace it. The old record is preserved.')
     const state = archiveOnly ? decodeArchivedSave(raw) : decodeSave(raw)
+    if(!transfer)return {canonical:null,payload:'',state}
     const canonical = encodeSave(state), payload = JSON.stringify(canonical)
     if (size(payload) > CLOUD_MAX_BYTES) throw new CloudError('size', 413, 'This save is too large for cloud storage.')
     return { canonical, payload, state }
@@ -30,11 +32,11 @@ function snapshot(raw: unknown, stored: boolean, archiveOnly=false) {
     throw error
   }
 }
-function storedSnapshot(row: Profile, archiveOnly=false) {
+function storedSnapshot(row: Pick<Profile,'payload'>, archiveOnly=false, transfer=true) {
   if (typeof row.payload !== 'string' || size(row.payload) > CLOUD_MAX_BYTES) throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.')
   let raw: unknown
   try { raw = JSON.parse(row.payload) } catch { throw new CloudError('stored_state', 409, 'Cloud progress needs attention. Existing progress was preserved.') }
-  return snapshot(raw, true, archiveOnly)
+  return snapshot(raw, true, archiveOnly, transfer)
 }
 function operation(raw: unknown, account: string, now: number): CloudOperation & { snapshot?: unknown } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new CloudError('input', 400, 'Invalid cloud request.')
@@ -44,9 +46,11 @@ function operation(raw: unknown, account: string, now: number): CloudOperation &
   checkReportedAt(r.reportedAt, now)
   return { accountId: account, requestId: r.requestId, expectedRevision: Number(r.expectedRevision), snapshot: r.snapshot }
 }
-function replay(row: Profile, input: CloudOperation, kind: 'save' | 'load', digest: string) {
+async function replay(row: Profile, input: CloudOperation, kind: 'save' | 'load', digest: string, normalized: ReturnType<typeof snapshot> | null) {
   if (row.last_request_id !== input.requestId) return false
-  if (row.last_kind !== kind || row.last_hash !== digest || row.last_expected !== input.expectedRevision) throw new CloudError('request_reused', 409, 'This cloud request changed. Refresh cloud status before trying again.')
+  if(row.last_kind!==kind||row.last_expected!==input.expectedRevision)throw new CloudError('request_reused',409,'This cloud request changed. Refresh cloud status before trying again.')
+  const matches = row.last_hash === digest || kind === 'save' && normalized !== null && typeof row.last_hash === 'string' && /^[a-f0-9]{64}$/.test(row.last_hash) && typeof row.payload === 'string' && row.payload.length <= CLOUD_MAX_BYTES && size(row.payload) <= CLOUD_MAX_BYTES && await hash(row.payload) === row.last_hash && storedSnapshot(row).payload === normalized.payload
+  if (!matches) throw new CloudError('request_reused', 409, 'This cloud request changed. Refresh cloud status before trying again.')
   return true
 }
 function allowed(row: Profile, input: CloudOperation, env: CloudEnv, now: number) {
@@ -56,9 +60,9 @@ function allowed(row: Profile, input: CloudOperation, env: CloudEnv, now: number
 export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDependencies, account: string, kind: 'save' | 'load') {
   const input = operation(await readJson(request, CLOUD_MAX_BYTES + 4096), account, deps.now())
   const normalized = kind === 'save' ? snapshot(input.snapshot, false) : null
-  const digest = normalized ? await hash(normalized.payload) : ''
+  const digest = normalized ? await saveFingerprint(input.snapshot) : ''
   let row = await profile(env, account)
-  if (replay(row, input, kind, digest)) return json({ account: info(row, env, deps.now()), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
+  if (await replay(row, input, kind, digest, normalized)) return json({ account: info(row, env, deps.now()), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
   if (kind === 'save') {
     if (row.payload !== null) storedSnapshot(row,true)
     if (row.backup_payload !== null) storedSnapshot({ ...row, payload: row.backup_payload },true)
@@ -74,7 +78,7 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
   const updated = await env.SPINNER_DB!.prepare(sql).bind(normalized?.payload ?? null, now, next, input.requestId, digest, input.expectedRevision, account, account === env.OWNER_DISCORD_ID ? 1 : 0).first<ProfileMetadata>()
   if (!updated) {
     row = await profile(env, account)
-    if (replay(row, input, kind, digest)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
+    if (await replay(row, input, kind, digest, normalized)) return json({ account: info(row, env), ...(kind === 'load' ? { snapshot: storedSnapshot(row).canonical } : {}) })
     allowed(row, input, env, deps.now())
     throw new CloudError('conflict', 409, 'Cloud progress changed. Refresh cloud status before trying again.')
   }
@@ -84,7 +88,7 @@ export async function saveOrLoad(request: Request, env: CloudEnv, deps: CloudDep
 
 // Read-only comparison; never claims a load cooldown or exposes the saved payload.
 export async function previewCloud(env: CloudEnv, account: string, now: number) {
-  const row = await profile(env, account)
-  const state = row.payload === null ? null : storedSnapshot(row, true).state
+  const row = await readProfilePreview(env, account)
+  const state = row.payload === null ? null : storedSnapshot(row, true, false).state
   return json({ account: info(row, env, now), currencies: state ? { pies: state.pies, rotations: state.rotations, scraps: state.scraps, muffins: state.muffins } : null })
 }

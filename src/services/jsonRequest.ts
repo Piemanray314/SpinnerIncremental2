@@ -1,9 +1,9 @@
+import {boundedResponse} from './boundedResponse'
 import {CloudRequestError} from './cloudErrors'
 export async function requestCloudJson(path:string,signal:AbortSignal,body:unknown,options:{maximum:number;unavailable:string;invalid:string;tooLarge:string;failure:string}):Promise<unknown>{
  const response=await fetch('/api/cloud/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),headers:body===undefined?{}:{'Content-Type':'application/json','X-Spinner-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})})
  if(!response.headers.get('Content-Type')?.includes('application/json'))throw new CloudRequestError('unavailable',options.unavailable)
- const text=await response.text()
- if(text.length>options.maximum)throw new CloudRequestError('protocol',options.tooLarge)
+ const text=await boundedResponse(response,options.maximum,options.tooLarge)
  let raw:unknown
  try{raw=JSON.parse(text)}catch{throw new CloudRequestError('protocol',options.invalid)}
  if(!response.ok){

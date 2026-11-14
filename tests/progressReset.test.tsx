@@ -37,6 +37,20 @@ async function serverFixture() {
   const row=()=>f.sqlite.prepare('SELECT * FROM cloud_profiles WHERE discord_id=?').get(user)!
   return {...f,env,call,challenge,row,advance:(ms:number)=>{now+=ms}}
 }
+it('requires account refresh after session expiry before offering an explicitly local reset',async()=>{
+ const f=await serverFixture()
+ try{
+  const before=f.row()
+  f.sqlite.prepare('UPDATE cloud_sessions SET expires_at=0').run()
+  const rejected=await f.call('reset-challenge',{accountId:user})
+  expect(rejected.status).toBe(409)
+  expect(await rejected.json()).toMatchObject({error:{code:'account_changed'}})
+  const session=await handleCloud(new Request(origin+'/api/cloud/session',{headers:{Cookie:'__Host-spinner_session='+'a'.repeat(64)}}),f.env,{fetch:vi.fn(),now:()=>10000})
+  expect(await session.json()).toMatchObject({available:true,account:null})
+  expect((await f.challenge(null)).accountId).toBeNull()
+  expect(f.row()).toEqual(before)
+ }finally{f.close()}
+})
 describe('million-digit pi dataset and indexing',()=>{
   it('stores exactly one million verified digits with the leading 3 as digit one',()=>{
     expect(PI_DIGITS).toHaveLength(1000000);expect(PI_DIGITS).toMatch(/^\d+$/)

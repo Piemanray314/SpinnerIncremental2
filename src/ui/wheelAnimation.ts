@@ -24,6 +24,7 @@ export function startWheelAnimation(element: SVGGElement, from: number, travel: 
   let wasVisible = document.visibilityState === 'visible',reported:boolean|undefined
   const changed=(failed:boolean)=>{if(reported!==failed){reported=failed;report(failed)}}
   const stop = watchAnimation(() => {
+    if(animation.playState==='finished'){stop();return}
     const now = performance.now(), transform = getComputedStyle(element).transform
     const visible = document.visibilityState === 'visible'
     if (!visible || !wasVisible) {
@@ -31,7 +32,7 @@ export function startWheelAnimation(element: SVGGElement, from: number, travel: 
     } else if (transform !== previous) {
       stillFor = 0
       changed(false)
-    } else if (animation.playState !== 'finished') {
+    } else {
       stillFor += now - lastCheck
       if (stillFor >= 500) changed(true)
     }

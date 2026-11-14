@@ -1,3 +1,4 @@
+import {freshState} from '../src/game/engine'
 import { UPGRADE } from '../src/content/upgradeIds'
 import { describe, expect, it } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
@@ -71,6 +72,15 @@ describe('runtime clock, durable actions and idempotency', () => {
     expect(reloaded.getSnapshot().state?.settled).toBe(1)
     expect(reloaded.getSnapshot().state?.diagnostics).toEqual([])
   })
+  it('keeps the existing automatic deadline after a rejected purchase',async()=>{
+    const f=setup(),s=freshState();s.automatic=true;s.upgrades[UPGRADE.infiniteEnergyGlitch]=1;s.guide={step:17,welcomeDismissed:true}
+    await f.repository.save(s,null);await f.game.activate();f.advance(9000)
+    await f.game.action({type:'buy-global',upgradeId:UPGRADE.tastyPies,mode:1})
+    expect(f.game.getSnapshot().feedback?.kind).toBe('rule')
+    f.advance(1000);await f.game.tick()
+    expect(f.game.getSnapshot().state?.accepted).toBe(1)
+    await f.game.release();f.repository.close()
+  })
   it('standby tabs cannot start spins or spend balances', async () => {
     const { game, randomCalls } = setup()
     await game.activate(); await game.release(); await game.spin()
@@ -91,7 +101,7 @@ describe('runtime clock, durable actions and idempotency', () => {
     resume()
     await Promise.all([loading, releasing])
     expect(game.getSnapshot().mode).toBe('standby')
-    expect(game.getSnapshot().state).toBe(null)
+    expect(game.getSnapshot()).toMatchObject({state:null,busy:false,saved:false})
   })
   it('does not animate an accepted spin or grant rewards if acceptance cannot save', async () => {
     class FailingSave extends SaveRepository {

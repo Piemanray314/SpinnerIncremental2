@@ -34,7 +34,7 @@ export async function leaderboardSnapshot(env:CloudEnv,now:number):Promise<Store
   const snapshot={version:2,generatedAt:now,boards}
   validateStoredLeaderboard(snapshot)
   leaderboardMetric(env,false,Object.values(snapshot.boards).reduce((count,rows)=>count+rows.length,0))
-  if((epochs.get(db)??0)===epoch)cache.set(db,{generation,until:now+LEADERBOARD_REFRESH_MS,snapshot})
+  if((epochs.get(db)??0)===epoch&&(cache.get(db)?.generation??-1)<=generation)cache.set(db,{generation,until:now+LEADERBOARD_REFRESH_MS,snapshot})
   return snapshot
   }
   const promise=build(),entry={generation,epoch,promise}

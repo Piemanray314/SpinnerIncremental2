@@ -1,3 +1,4 @@
+import {SAVE_LIMITS} from './limits'
 import {emptyInactiveWheels} from './wheelContents'
 import {slotMoveProblem} from './slotMoves'
 import {rescueSlots} from './slotRescue'
@@ -31,7 +32,7 @@ import { recordUpgradeSpending } from './spending'
 import { notifyOwned } from './notifications'
 import { SUPPORT_GRANTS } from '../content/catalog'
 import { TUNING } from '../content/tuning'
-import { UPGRADES } from '../content/upgrades'
+import { UPGRADE_BY_ID } from '../content/upgrades'
 import {
   activeWheels,
   createSlot,
@@ -221,7 +222,14 @@ export function transact(state: GameState, action: Action, random?: () => number
     const problem=slotMoveProblem(state,action);if(problem)throw new RuleRejection(problem)
     if(action.wheelId===action.targetWheelId&&action.position===action.targetPosition)return state
   }
-  const next = economicDraft(state)
+  if(action.type==='rename-item'){
+    const problem=itemNameProblem(action.name);if(problem)throw new RuleRejection(problem)
+    const item=action.kind==='slot'?getSlot(state,action.id):action.kind==='wheel'?getWheel(state,action.id):assertNever(action.kind,'Rename item kind'),name=action.name.trim()
+    if(item.name===name)return state
+    const renamed={...item,name},changes=action.kind==='slot'?{slots:state.slots.map(slot=>slot.id===item.id?renamed as typeof slot:slot)}:{wheels:state.wheels.map(wheel=>wheel.id===item.id?renamed as typeof wheel:wheel)}
+    return advanceGuide({...state,...changes,revision:nextRevision(state.revision)})
+  }
+  let next = economicDraft(state,{slots:false,wheels:!['buy-global','claim-slotcha-gift','rescue-slots','scrap','scrap-filtered'].includes(action.type)})
   const pay = (costs: Costs, free = false) => {
     validatePrice(free ? { free: true } : costs)
     if (!canAfford(next, costs)) throw new RuleRejection('You cannot afford this purchase.')
@@ -253,21 +261,9 @@ export function transact(state: GameState, action: Action, random?: () => number
     case 'claim-slotcha-gift':
       grantSlotchaGift(next, giftRandom)
       break
-    case 'rename-item': {
-      const problem = itemNameProblem(action.name)
-      if (problem) throw new RuleRejection(problem)
-      const item =
-        action.kind === 'slot'
-          ? getSlot(next, action.id)
-          : action.kind === 'wheel'
-            ? getWheel(next, action.id)
-            : assertNever(action.kind, 'Rename item kind')
-      item.name = action.name.trim()
-      break
-    }
     case 'scrap-filtered':
       if(action.kind==='wheel')scrapWheels(next,action.ids,action.confirmedCount)
-      else scrapSlots(next, action.ids)
+      else if(!scrapSlots(next, action.ids))return state
       break
     case 'scrap':
       scrapItem(next, action.kind, action.id, action.confirmedCount)
@@ -282,7 +278,7 @@ export function transact(state: GameState, action: Action, random?: () => number
       break
     }
     case 'buy-global': {
-      const definition = UPGRADES.find((u) => u.id === action.upgradeId)
+      const definition = UPGRADE_BY_ID.get(action.upgradeId)
       if (!definition) throw new ConfigurationError('UPGRADE_MISSING', 'Unknown upgrade.')
       if (!upgradeVisible(next, definition))
         throw new RuleRejection('This upgrade is not unlocked yet.')
@@ -307,9 +303,9 @@ export function transact(state: GameState, action: Action, random?: () => number
       }
       if (definition.grant) {
         if (
-          next.slots.length + slotchaReserved(next) >= 256 ||
-          next.nextSlot + slotchaReserved(next) >= 999999 ||
-          next.wheels.length >= 64
+          next.slots.length + slotchaReserved(next) >= SAVE_LIMITS.slots ||
+          next.nextSlot + slotchaReserved(next) >= SAVE_LIMITS.nextSlot ||
+          next.wheels.length >= SAVE_LIMITS.wheels
         )
           throw new RuleRejection('The prototype owned-item limit has been reached.')
         const recipe = SUPPORT_GRANTS[definition.grant]
@@ -417,14 +413,17 @@ export function transact(state: GameState, action: Action, random?: () => number
     default:
       return assertNever(action, 'Action')
   }
+  // Only placement/loadout commands can leave a formerly equipped frame inactive.
+  if(['swap-wheel','remove-wheel','add-wheel'].includes(action.type)){
   const stillActive = new Set(activeWheels(next).map((w) => w.id))
   for (const wheel of activeWheels(state))
     if (!stillActive.has(wheel.id)) getWheel(next, wheel.id).combo = freshCombo()
-  Object.assign(next,emptyInactiveWheels(next))
-  if(next.wheels.length+Number(!!(next.wheelcha.pending||next.wheelcha.offer))>64)throw new RuleRejection('The wheel inventory limit has been reached.')
+  next=emptyInactiveWheels(next)
+  }
+  if(next.wheels.length+Number(!!(next.wheelcha.pending||next.wheelcha.offer))>SAVE_LIMITS.wheels)throw new RuleRejection('The wheel inventory limit has been reached.')
   if (next.wheels.length >= 4) next.wheelScrapUnlocked = true
   next.revision = nextRevision(next.revision)
-  for (const currency of CURRENCIES) amount(next[currency])
+  for (const currency of CURRENCIES) if(next[currency]!==state[currency])amount(next[currency])
   if (next.wheels.some((w) => decimal(w.lastUpgradeCost).gt(next.lifetimeRotations)))
     throw new CalculationError(
       'WHEEL_LEVEL_COST',

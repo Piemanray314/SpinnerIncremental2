@@ -1,3 +1,4 @@
+import {useOwnershipIndex} from './ownershipContext'
 import {slotTextForEffect} from '../presentation/calculations'
 import {useSlotDisplay} from './slotValueDisplay'
 import type {SlotValueMode} from './slotValueDisplay'
@@ -8,7 +9,7 @@ import { resultMode } from '../game/spinResults'
 import { useFormatting } from './useFormatting'
 import { useEffect, useRef, useMemo, useEffectEvent, useId } from 'react'
 import type { CSSProperties } from 'react'
-import { getSlot, slotDefinition, wheelDefinition } from '../game/entities'
+import { slotDefinition, wheelDefinition } from '../game/entities'
 import { point, wedge } from '../game/geometry'
 import { wheelLabelOptions } from '../presentation/numbers'
 import type { GameState, WheelInstance } from '../game/types'
@@ -20,7 +21,7 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
   onSelect?: (position: number) => void; selectedPosition?: number | null; disabled?: boolean; editor?: boolean; recentPosition?:boolean
 }) {
   const { formatMultiplier, formatNumber, formatCurrency, formatTraceValue, options } = useFormatting()
-  const display=useSlotDisplay(state)
+  const display=useSlotDisplay(state),index=useOwnershipIndex(state)
   const sectorId=useId(),hoverOverlay=useRef<SVGUseElement>(null)
   const showHover=(index:number)=>{hoverOverlay.current?.setAttribute('href','#'+sectorId+'-'+index)}
   const hideHover=()=>hoverOverlay.current?.removeAttribute('href')
@@ -35,17 +36,17 @@ export function WheelView({ wheel, state, elapsed = 0, reduced = false, showResu
   }, [from,travel,duration,acceptedId,reduced,isEditor,wheel.id,onAnimationProblem])
   const last = !pending && state.last?.landings.find(l => l.wheelId === wheel.id)
   const oldGeometry=landing??(last||null)
-  const shownSlots=!isEditor&&oldGeometry&&oldGeometry.positionCount===1&&wheel.slots.length!==1?[oldGeometry.slotId]:wheel.slots
+  const shownSlots=useMemo(()=>!isEditor&&oldGeometry&&oldGeometry.positionCount===1&&wheel.slots.length!==1?[oldGeometry.slotId]:wheel.slots,[isEditor,oldGeometry,wheel.slots])
   const candidate=landing??(shownSlots!==wheel.slots?oldGeometry:null)
-  const sectors=shownSlots.map(id=>{
+  const sectors=useMemo(()=>shownSlots.map(id=>{
     if(id===null)return {label:'',title:'Empty',effect:null,color:null}
-    const accepted=candidate?.slotId===id?candidate:null,slot=state.slots.find(slot=>slot.id===id)
-    const effect=accepted?.effect??slotDefinition(getSlot(state,id)).effect
+    const accepted=candidate?.slotId===id?candidate:null,slot=index.slots.get(id)
+    const effect=accepted?.effect??slotDefinition(slot!).effect
     const value=isEditor?display.value(id,wheel.id):accepted?.value??display.value(id,wheel.id)
     const label=effect.type==='multiply'?formatMultiplier(value,wheelLabelOptions(value)):(effect.type==='add'?'+':'')+formatNumber(value,wheelLabelOptions(value))
     const title=accepted&&!isEditor?shownSlots!==wheel.slots?formatTraceValue(accepted.calculation,{display:'exact'}):slotTextForEffect(accepted.effect!,accepted.value,{...options,display:'exact'}):display.text(id,wheel.id,{display:'exact'})
     return {label,title,effect,color:slot?.color??(oldGeometry?.slotId===id?oldGeometry.slotColor:null)}
-  })
+  }),[shownSlots,wheel.slots,candidate,index,isEditor,display,wheel.id,formatMultiplier,formatNumber,formatTraceValue,options,oldGeometry])
   const labels=sectors.map(sector=>sector.label),count=shownSlots.length
   const geometry=useMemo(()=>Array.from({length:count},(_,index)=>{const center=(index+.5)*360/count;return {index,center,position:point(center,100),markPosition:point(center,58),path:count===1?'':wedge(index,count)}}),[count])
   const ordered=useMemo(()=>[...geometry].sort((a,b)=>Number(a.index===selectedPosition)-Number(b.index===selectedPosition)),[geometry,selectedPosition])

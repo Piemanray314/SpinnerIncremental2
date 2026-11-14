@@ -1,4 +1,14 @@
 import type {GameState} from './types'
-// Accepted and completed Play graphs are immutable interpretation snapshots.
-// Economic commands mutate their own draft fields and share those graphs.
-export function economicDraft(state:GameState):GameState{const {last,pending,wheelcha,...economic}=state;return {...structuredClone(economic),wheelcha:{...wheelcha},last,pending}}
+// Mutable branches belong to the command. Accepted acquisition/Play graphs are shared.
+export function economicDraft(state:GameState,copyItems:{slots?:boolean;wheels?:boolean}={slots:true,wheels:true}):GameState{
+ const {last,pending,wheelcha,slotcha,slots,wheels,...economic}=state
+ return {
+  ...structuredClone(economic),
+  slots:copyItems.slots?slots.map(slot=>({...slot})):[...slots],
+  wheels:copyItems.wheels?wheels.map(wheel=>({
+   ...wheel,slots:[...wheel.slots],combo:{...wheel.combo},
+   ...(wheel.wheelcha?{wheelcha:{...wheel.wheelcha}}:{})
+  })):[...wheels],
+  slotcha:{...slotcha},wheelcha:{...wheelcha},last,pending
+ }
+}

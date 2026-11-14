@@ -29,10 +29,6 @@ export function slotPrestigeQuote(state: Partial<Record<Currency, string>>, slot
   return { count, costs, from: slot.level, to: slot.level + count, capped: false }
 }
 
-export function slotCost(x: number, slot?: SlotInstance): Price {
-  const pies = individualPrices.slot(x,slot)
-  return { pies }
-}
 export const wheelCost = (x: number, wheel?: WheelInstance): Costs => ({ rotations: individualPrices.wheel(x,wheel) })
 export function assertUpgradeHandler(id: UpgradeId): void {
   if(muffinIds().some(m=>m===id))return

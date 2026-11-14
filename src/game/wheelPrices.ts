@@ -1,7 +1,7 @@
 import { amount, decimal } from './numbers'
 import { assertNever } from './errors'
 import { wheelPriceAt,wheelPriceAtV2,wheelPriceAtV1,previousWheelPriceAt } from './itemMath'
-import { wheelDefinition } from './entities'
+import { wheelBaseValue } from './entities'
 import type { WheelInstance } from './types'
 
 // Frozen pre-Level-0 price interpretation, used only to validate retained payments.
@@ -23,7 +23,7 @@ function calculateWheelPayment(wheel: WheelInstance): string {
   }
 }
 
-export const currentWheelPrice = (level: number, wheel?: WheelInstance) => wheelPriceAt(level, wheel ? wheelDefinition(wheel).baseValue : '1', wheel?.quality ?? 1, wheel?.purity ?? 1,!!wheel?.wheelcha)
+export const currentWheelPrice = (level: number, wheel?: WheelInstance) => wheelPriceAt(level, wheel ? wheelBaseValue(wheel) : '1', wheel?.quality ?? 1, wheel?.purity ?? 1,!!wheel?.wheelcha)
 
 const paymentCache=new Map<string,string>()
 export function expectedWheelPayment(wheel:WheelInstance):string{

@@ -1,3 +1,4 @@
+import {slotCost} from './fixtures/itemPricing'
 import {settleAndClaim} from './slotchaHelpers'
 // Pre-guide local migration assertions were replaced by guideFoundation reset coverage.
 import { describe, expect, it, vi } from 'vitest'
@@ -11,7 +12,7 @@ import { validateSlotcha } from '../src/game/slotchaValidation'
 import { freshState, acceptSpin, settleSpin, transact } from '../src/game/engine'
 import { createSlot, slotCapacity } from '../src/game/entities'
 import { slotValue } from '../src/game/trace'
-import { slotCost, slotLevelQuote } from '../src/game/costs'
+import { slotLevelQuote } from '../src/game/costs'
 import { encodeSave, decodeArchivedSave as decodeSave } from '../src/persistence/codec'
 import { SaveRepository } from '../src/persistence/repository'
 import { GameController } from '../src/runtime/controller'

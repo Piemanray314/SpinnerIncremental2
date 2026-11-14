@@ -1,11 +1,11 @@
 import {factorCalculation} from '../presentation/factorCalculation'
 import { useFormatting } from './useFormatting'
-import { Fragment, useState,memo } from 'react'
+import { Fragment, useState,useMemo,memo } from 'react'
 import type { ReactNode } from 'react'
 import { breakdownOptions, rewardOptions } from '../presentation/numbers'
 import { slotSummary } from '../presentation/compactCalculation'
 import { symbol } from '../presentation/calculations'
-import { categoryOf, isNeutral, selectedTrace, selectionFor, visibleTrace } from '../game/explanation'
+import { categoryOf, isNeutral, selectedTrace, traceIndex, visibleTrace } from '../game/explanation'
 import type { TraceSelection } from '../game/explanation'
 import { TERMS } from '../game/terms'
 import type { Spin, Trace } from '../game/types'
@@ -14,14 +14,17 @@ const names = { base: 'Base', flat: 'Flat', upgrades: 'Upgrades', effect: 'Effec
 function BreakdownView({ spin }: { spin: Spin | null }) {
   const { formatMultiplier, formatNumber, formatCurrency, formatTraceValue } = useFormatting()
   const [selected, setSelected] = useState<(TraceSelection & { aggregate?: 'upgrades' }) | null>(null)
+  const index=useMemo(()=>spin?traceIndex(spin):null,[spin]),selectedKey=JSON.stringify(selected)
   if (!spin) return <section className="breakdown"><h2>Spin Breakdown:</h2><p>Your next result will appear here.</p></section>
+  const formulas=new Map<Trace,Trace|null>()
+  const formulaFor=(trace:Trace)=>{if(!formulas.has(trace))formulas.set(trace,factorCalculation(spin,trace));return formulas.get(trace)!}
   const heading = (trace: Trace) => {
-    const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
+    const landing = index!.source(trace.source)
     return landing ? landing.wheelName + ': ' + names[categoryOf(trace)] : trace.term==='literal'?trace.label:TERMS[trace.term].label
   }
   const term = (trace: Trace, scale?: string) => {
-    const key = { ...selectionFor(spin, trace), ...(scale === undefined ? {} : { aggregate: 'upgrades' as const }) }, same = JSON.stringify(key) === JSON.stringify(selected)
-    const landing = spin.landings.find(l => l.slotId === trace.source || l.wheelId === trace.source)
+    const key = { ...index!.selection(trace), ...(scale === undefined ? {} : { aggregate: 'upgrades' as const }) }, same = JSON.stringify(key) === selectedKey
+    const landing = index!.source(trace.source)
     const value = scale ?? trace.value, label = scale === undefined ? heading(trace) : (landing?.wheelName ?? '') + ': Upgrades'
     return <button className="term" aria-expanded={same} aria-controls="spin-detail" aria-label={'Expand ' + label} title={scale === undefined ? formatTraceValue(trace, { display: 'exact' }) : formatMultiplier(scale, { display: 'exact' })} aria-description={scale === undefined ? formatTraceValue(trace, { display: 'exact' }) : formatMultiplier(scale, { display: 'exact' })} onClick={() => setSelected(same ? null : key)} style={{ color: landing ? 'color-mix(in srgb, ' + landing.wheelColor + ' 60%, #203226)' : undefined }}>{formatNumber(value, breakdownOptions(value))}</button>
   }
@@ -47,15 +50,15 @@ function BreakdownView({ spin }: { spin: Spin | null }) {
     const trace = visibleTrace(raw, child => !expanded && child !== raw && child.term === 'resource.contribution')
     if (trace !== raw) return render(trace, expanded)
     if(trace.op==='log')return <span>log<sub>{render(trace.children[1],expanded)}</sub>({render(trace.children[0],expanded)})</span>
-    if (trace.op === 'value') {const formula=expanded&&factorCalculation(spin,trace);return formula?renderExpression(formula,true):expanded?formatNumber(trace.value, breakdownOptions(trace.value)):term(trace)}
+    if (trace.op === 'value') {const formula=expanded&&formulaFor(trace);return formula?renderExpression(formula,true):expanded?formatNumber(trace.value, breakdownOptions(trace.value)):term(trace)}
     return <span>({trace.children.map((child, index) => <span key={index}>{index > 0 && ' ' + symbol[trace.op] + ' '}{render(child, expanded)}</span>)})</span>
   }
   const detail = selected && selectedTrace(spin, selected)
   const summary = detail && selected?.aggregate === 'upgrades' ? slotSummary(detail) : null
   const detailValue = (trace: Trace) => (categoryOf(trace) === 'flat' ? '+' : '') + formatTraceValue(trace, breakdownOptions(trace.value))
   const operands=(raw:Trace):ReactNode=>{
-    const trace=visibleTrace(raw),children=factorCalculation(spin,trace)?.children??trace.children
-    const landing=spin.landings.find(l=>l.slotId===trace.source||l.wheelId===trace.source)
+    const trace=visibleTrace(raw),children=formulaFor(trace)?.children??trace.children
+    const landing=index!.source(trace.source)
     return <li>{landing?landing.wheelName+': ':''}{trace.term==='literal'?trace.label:TERMS[trace.term].label}: {detailValue(trace)}{children.length>0&&<ul>{children.map((child,i)=><Fragment key={i}>{operands(child)}</Fragment>)}</ul>}</li>
   }
   return <section className="breakdown"><h2>Spin Breakdown:</h2>

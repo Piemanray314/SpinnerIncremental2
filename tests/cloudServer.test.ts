@@ -51,6 +51,18 @@ describe('Cloudflare D1 snapshot API', () => {
       expect(f.row().payload).toBeNull(); expect(f.deps.fetch).not.toHaveBeenCalled()
     } finally { f.close() }
   })
+  it.each([28,29])('replays legacy canonical receipts after source/manifest migration from %s and rejects altered content', async version => {
+    const f=await fixture()
+    try {
+      const raw={...encodeSave(freshState(1000)),version}
+      for(const upgrade of [UPGRADE.stackingTheWheel,UPGRADE.winningFormula]){delete raw.upgrades[upgrade];delete raw.upgradeSpending[upgrade];raw.upgradeCatalog=raw.upgradeCatalog.filter(id=>id!==upgrade)}
+      const input={...f.op(),snapshot:raw}
+      const canonical=JSON.stringify(input.snapshot)
+      f.sqlite.prepare("UPDATE cloud_profiles SET payload=?,cloud_revision=1,last_request_id=?,last_kind='save',last_hash=?,last_expected=0 WHERE discord_id=?").run(canonical,input.requestId,await hash(canonical),user)
+      expect((await f.call('save',input)).status).toBe(200)
+      expect((await f.call('save',{...input,snapshot:encodeSave(freshState())})).status).toBe(409)
+    } finally { f.close() }
+  })
   it('atomically saves canonical pending inputs with a shared one-minute cooldown and idempotent retry', async () => {
     const f = await fixture()
     try {

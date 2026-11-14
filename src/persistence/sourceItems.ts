@@ -8,6 +8,7 @@ import { SaveProblem, requireCheck } from './errors'
 import { boolean, choice, list, number, object, text } from './fields'
 import { decodeAmount } from './amountCodec'
 import type { sourceFormat } from './sourceFormats'
+const slotColors=Object.keys(SLOT_COLORS) as SlotInstance['color'][]
 // Frozen wire-to-owned-object readers. Preserving transitions run afterwards;
 // the current catalog validator still checks the resulting complete state.
 export function readSourceItems(
@@ -28,7 +29,7 @@ export function readSourceItems(
         baseValue: previous ? legacySlotBase(text(s.d)) : decodeAmount(s.b),
         quality: legacy ? 1 : number(s.q),
         purity: legacy ? 1 : number(s.p),
-        color: choice(s.c, Object.keys(SLOT_COLORS) as SlotInstance['color'][]),
+        color: choice(s.c, slotColors),
       }
     }),
     wheels: list(r.wheels, 64, (rawWheel) => {
@@ -59,7 +60,7 @@ export function readSourceItems(
               color:
                 h[0] === null
                   ? null
-                  : choice(h[0], Object.keys(SLOT_COLORS) as SlotInstance['color'][]),
+                  : choice(h[0], slotColors),
               count: number(h[1]),
             }
           : freshCombo(),

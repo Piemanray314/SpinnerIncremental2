@@ -4,11 +4,11 @@ import type {Action,GameState,SlotInstance,WheelInstance} from '../game/types'
 import {canPrestigeSlot} from '../game/costs'
 import {slotDefinition} from '../game/entities'
 import {formatCosts} from '../presentation/costs'
-import {createInventoryQuotes} from './inventoryQuotes'
+import {readInventoryQuotes} from './inventoryQuotes'
 import {useFormatting} from './useFormatting'
 import {watchRowPurchases} from './rowPurchaseVisibility'
 type Wallet=Pick<GameState,'pies'|'rotations'|'scraps'|'muffins'>
-const PurchaseContext=createContext<{wallet:Wallet;disabled:boolean;action:(action:Action)=>void}|null>(null),quotes=createInventoryQuotes()
+const PurchaseContext=createContext<{wallet:Wallet;disabled:boolean;action:(action:Action)=>void}|null>(null)
 export function RowPurchases({state,disabled,action,children}:{state:GameState;disabled:boolean;action:(action:Action)=>void;children:ReactNode}){
  const latest=useRef(action);useLayoutEffect(()=>{latest.current=action},[action])
  const send=useCallback((a:Action)=>latest.current(a),[]),{pies,rotations,scraps,muffins}=state
@@ -18,7 +18,8 @@ export function RowPurchases({state,disabled,action,children}:{state:GameState;d
 export const RowPurchaseButtons=memo(function RowPurchaseButtons({item,kind}:{item:SlotInstance|WheelInstance;kind:'slot'|'wheel'}){
  const context=useContext(PurchaseContext),element=useRef<HTMLDivElement>(null),[visible,setVisible]=useState(false),{formatNumber,options}=useFormatting()
  useEffect(()=>element.current?watchRowPurchases(element.current,setVisible):undefined,[])
- const quote=useMemo(()=>context&&visible?quotes(context.wallet,item,kind):null,[context,visible,item,kind])
+ const {pies,rotations,scraps,muffins}=context?.wallet??{},enabled=context!==null
+ const quote=useMemo(()=>enabled&&visible?readInventoryQuotes({pies:pies??'0',rotations:rotations??'0',scraps:scraps??'0',muffins:muffins??'0'},item,kind):null,[enabled,pies,rotations,scraps,muffins,visible,item,kind])
  const slot=kind==='slot'?item as SlotInstance:null,prestige=!!slot&&canPrestigeSlot(slot),unsupported=!!slot&&slotDefinition(slot).levelRule==='none'
  if(!context)return null
  return <div className="row-purchases" ref={element} onClick={event=>event.stopPropagation()}>{(['one','max']as const).map(mode=>{

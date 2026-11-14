@@ -1,3 +1,4 @@
+import {acceptedResourceTerms} from './acceptedResourceTerms'
 import { calculateWithCombos } from './combos'
 import type { nonPieTerms, compressedScale } from './calculationV6'
 import { leaf, operation } from './calculationV1'
@@ -15,6 +16,7 @@ export function resourceRewards(
   compress: typeof compressedScale,
   selected?: 'rotations'|'scraps',
   prepared?: ReturnType<typeof calculateWithCombos>,
+  reuseAcceptedTerms=false,
 ) {
   const currency=selected??'rotations'
   // Reuse the frozen pie/travel/critical/combo calculation with non-pie slot
@@ -39,7 +41,7 @@ export function resourceRewards(
       case 'add': {
         if (!l.effect || !l.slotId)
           throw new CalculationError('RESOURCE_TERMS', 'Missing accepted source.')
-        const sourceTerms = terms(
+        const sourceTerms = (reuseAcceptedTerms?acceptedResourceTerms(l.calculation,l.slotId,currency):null) ?? terms(
           { id: l.slotId, level: l.slotLevel, quality: l.slotQuality!, purity: l.slotPurity! },
           { effect: l.effect, levelRule: l.levelRule },
           l.wheelLevel,

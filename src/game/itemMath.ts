@@ -13,24 +13,21 @@ function inputs(base: Amount, quality: number, purity: number,extended=false) {
   if (!b.isFinite() || b.lte(0)) throw new CalculationError('ITEM_BASE', 'Item base value must be positive.')
   return b
 }
-export function itemPriceFactor(quality:number,purity:number):Amount {
-  assertItemRatings(quality,purity)
-  return amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))
-}
+function priceFactor(quality:number,purity:number):Amount{return amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))}
 function levelInput(level: number, minimum: number) { if (!Number.isSafeInteger(level) || level < minimum) throw new CalculationError('ITEM_LEVEL', 'Invalid item level.') }
-const priceInputs = new Map<string,{root:ReturnType<typeof decimal>;slotPower:ReturnType<typeof decimal>;wheelPower:ReturnType<typeof decimal>;factor:Amount}>()
-function preparedPrice(base:Amount,quality:number,purity:number,extended=false){
- const key=JSON.stringify([base,quality,purity,extended]),cached=priceInputs.get(key)
+const priceInputs = new Map<string,{root:ReturnType<typeof decimal>;power:ReturnType<typeof decimal>;factor:Amount}>()
+function preparedPrice(base:Amount,quality:number,purity:number,extended=false,kind:'slot'|'wheel'='slot'){
+ const key=JSON.stringify([base,quality,purity,extended,kind]),cached=priceInputs.get(key)
  if(cached)return cached
  const value=inputs(base,quality,purity,extended)
- const prepared={root:value.sqrt(),slotPower:decimal(5+quality).div(10+purity).sqrt(),wheelPower:decimal(5+quality).div(5+purity),factor:amount(decimal(10).pow(decimal(quality-1).div(decimal(purity).sqrt())).times(decimal(quality).pow(2)).clamp(1,Infinity))}
+ const prepared={root:value.sqrt(),power:kind==='slot'?decimal(5+quality).div(10+purity).sqrt():decimal(5+quality).div(5+purity),factor:priceFactor(quality,purity)}
  if(priceInputs.size>=256)priceInputs.delete(priceInputs.keys().next().value!)
  priceInputs.set(key,prepared);return prepared
 }
 export function slotPriceAt(level:number,base:Amount,quality:number,purity:number):Amount{
  levelInput(level,1)
  const p=preparedPrice(base,quality,purity),x=decimal(level).plus(1)
- return amount(p.root.times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(p.slotPower))).floor().clamp(1,Infinity).times(p.factor))
+ return amount(p.root.times(x.pow(2).plus(4)).div(4).times(x.plus(100).div(100).pow(x.div(4).times(p.power))).floor().clamp(1,Infinity).times(p.factor))
 }
 export function previousWheelPriceAt(level: number, base: Amount, quality: number, purity: number): Amount {
   levelInput(level, 0)
@@ -79,8 +76,8 @@ export function capacityFor(base: Amount, kind: 'resource' | 'add' | 'multiply',
 export function wheelPriceAtV1(level:number,base:Amount,quality:number,purity:number):Amount{return amount(decimal(previousWheelPriceAt(level,base,quality,purity)).times(decimal(10).pow(purity+quality-2)))}
 // Current individual prices multiply only after the owner's existing floor/scaling.
 export function wheelPriceAt(level:number,base:Amount,quality:number,purity:number,extended=false):Amount{
- levelInput(level,0);const p=preparedPrice(base,quality,purity,extended),x=decimal(level).plus(1)
- const previous=amount(p.root.times(x.pow(3).plus(3)).times(x.plus(100).div(100).pow(x.pow(2).times(p.wheelPower))).floor().times(100))
+ levelInput(level,0);const p=preparedPrice(base,quality,purity,extended,'wheel'),x=decimal(level).plus(1)
+ const previous=amount(p.root.times(x.pow(3).plus(3)).times(x.plus(100).div(100).pow(x.pow(2).times(p.power))).floor().times(100))
  return amount(decimal(previous).times(p.factor))
 }
 export function capacityBonusAtLevel(level:number):number {

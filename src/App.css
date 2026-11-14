@@ -72,7 +72,7 @@ main:focus-visible { outline: none; }
 .color-filters .chosen { outline: 3px solid #e8b240; outline-offset: 0; }
 .item-list { overflow-y: auto; min-height: 0; padding: 8px; flex: 1; scrollbar-color: var(--stroke) var(--panel); }
 .item-row { display: flex; align-items: stretch; width: 100%; gap: 10px; padding: 5px; margin-bottom: 8px; text-align: left; border: 4px solid var(--stroke); border-radius: 0; min-height: 99px; }
-.item-row { position: relative; z-index: 0; }
+.item-row { z-index: 0; }
 .item-row.selected { outline: 4px solid #d88657; outline-offset: -1px; z-index: 2; }
 .item-thumbnail { position: relative; width: 80px; height: 80px; aspect-ratio: 1; flex-shrink: 0; display: flex; align-items: center; align-self: center; background: var(--panel); border: 3px solid var(--stroke); }
 .item-thumbnail > span { position: absolute; bottom: 1px; left: 3px; font-size: 11px; line-height: 1; font-weight: 700; }
@@ -161,8 +161,6 @@ main:focus-visible { outline: none; }
 .wheel-row .item-thumbnail { grid-row: 1 / 3; }
 .wheel-row .item-bottom { grid-column: 2 / -1; }
 .wheel-row-stats { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; margin-top: 0; }
-.compact-browser .slot-row { }
-.compact-browser .wheel-row { }
 .mods-area { min-height: 36px; }
 .capacity-readout { display: flex; justify-content: space-around; gap: 18px; width: 100%; }
 .build-level, .editor-wheel figcaption { font-size: 30px; line-height: 1.15; margin: 6px 0; font-weight: 700; }
@@ -239,7 +237,7 @@ nav button[aria-current]::after { opacity: 0; }
 .shop-controls .buy-mode { margin-left: 0; }
 .shop-screen .screen-heading { align-items: stretch; }
 .shop-screen .screen-heading h1, .shop-controls { align-self: center; }
-.category-tabs button { border-bottom: 3px solid var(--stroke); position: relative; z-index: 0; margin-bottom: -3px; }
+.category-tabs button { border-bottom: 3px solid var(--stroke); z-index: 0; margin-bottom: -3px; }
 .category-tabs button[aria-selected='true'] { z-index: 2; border-bottom-color: var(--panel); }
 .upgrade-panel { border: 3px solid var(--stroke); background: var(--panel); padding: 12px; position: relative; z-index: 1; flex: 1; min-height: 0; overflow: auto; }
 .shop-screen .shop-grid { overflow: visible; }
@@ -363,7 +361,6 @@ nav button[aria-current]::after { opacity: 0; }
 }
 @media (max-width: 720px) {
   .theme-build main { display: block; overflow: visible; padding-bottom: 10px; }
-  .build-screen { height: max(650px, calc(100dvh - 20px)); }
   .play-wheels .support-row { flex-direction: column; align-items: center; }
 }
 
@@ -848,3 +845,10 @@ button:has(>.new-badge) {position:relative;}
 .shop-card.slotcha-unlock-card { background: #a1bfcc; }
 
 .slotcha-instant { width: min(100%, 240px); padding: 7px 12px; font-size: 16px; }
+
+/* Short desktop workbenches scroll controls instead of shrinking the wheel away. */
+@media (min-width:721px) and (max-height:600px) {
+ .build-screen .wheel-workbench {overflow:auto;container-type:inline-size;}
+ .build-screen .editor-wheel {flex:0 0 auto;min-height:360px;}
+ .build-screen .wheel-stage {flex:0 0 auto;min-height:240px;height:240px;}
+}

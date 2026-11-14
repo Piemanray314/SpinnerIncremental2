@@ -1,3 +1,4 @@
+import {useDeadline} from './useDeadline'
 import {useEffect,useRef,useState} from 'react'
 import type {Action,GameState} from '../game/types'
 const dialogue=[
@@ -17,8 +18,8 @@ function RecoveryDialogue({disabled,close,claim}:{disabled:boolean;close:()=>voi
  return <dialog ref={dialog} className="rename-dialog slot-rescue-dialog" aria-labelledby="slot-rescue-title" onCancel={close} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}><h2 id="slot-rescue-title">Sighh...</h2><p>{dialogue[step][0]}</p><div className="rename-actions"><button ref={closeButton} onClick={close}>Close</button><button disabled={disabled} onClick={()=>{if(step===dialogue.length-1)claim();else setStep(step+1)}}>{dialogue[step][1]}</button></div></dialog>
 }
 export function LowSlotRecovery({state,disabled,action}:{state:GameState;disabled:boolean;action:(action:Action)=>void}){
- const [open,setOpen]=useState(false),[now,setNow]=useState(Date.now)
- useEffect(()=>{const delay=state.slotRescueReadyAt-Date.now();if(state.slots.length>=3||delay<=0)return;const timer=window.setTimeout(()=>setNow(Date.now()),Math.min(delay,2147483647));return()=>clearTimeout(timer)},[state.slotRescueReadyAt,state.slots.length,now])
- if(state.slots.length>=3||now<state.slotRescueReadyAt)return null
+ const [open,setOpen]=useState(false)
+ const ready=useDeadline(state.slotRescueReadyAt,state.slots.length<3)
+ if(!ready)return null
  return <><button className="slot-rescue-button" disabled={disabled} onClick={()=>setOpen(true)}>You are low on slots, huh...</button>{open&&<RecoveryDialogue disabled={disabled} close={()=>setOpen(false)} claim={()=>action({type:'rescue-slots',now:Date.now()})}/>}</>
 }

@@ -46,3 +46,17 @@ export function visibleTrace(trace: Trace, preserve?: (trace: Trace) => boolean)
   if (trace.op === 'power' && right.value === '0') return { ...trace, op: 'value', children: [], value: '1' }
   return trace
 }
+
+// Per accepted-spin projection. Shared nodes keep the first root/path, matching
+// selectionFor's traversal without searching the entire graph for every button.
+export function traceIndex(spin:Spin){
+ const selections=new Map<Trace,TraceSelection>(),sources=new Map<string,Spin['landings'][number]>()
+ for(const landing of spin.landings)for(const id of [landing.slotId,landing.wheelId])if(id!==null&&!sources.has(id))sources.set(id,landing)
+ const visit=(root:'pies'|'rotations'|'scraps',trace:Trace,path:number[])=>{
+  if(selections.has(trace))return
+  selections.set(trace,{scope:'reward',term:trace.term,source:trace.source,root,path,spinId:spin.id})
+  trace.children.forEach((child,index)=>visit(root,child,[...path,index]))
+ }
+ for(const root of ['pies','rotations','scraps'] as const){const tree=spin[root];if(tree)visit(root,tree,[])}
+ return {source:(id:string)=>sources.get(id),selection:(trace:Trace)=>selections.get(trace)??selectionFor(spin,trace)}
+}
