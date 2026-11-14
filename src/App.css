@@ -854,7 +854,7 @@ button:has(>.new-badge) {position:relative;}
 }
 
 .automation-list { display:flex; flex-direction:column; gap:14px; }
-.automation-row { display:flex; align-items:center; gap:20px; padding:16px; border:2px solid var(--stroke); border-left-width:6px; background:var(--surface); }
+.automation-row { display:flex; align-items:center; gap:20px; padding:16px; border:2px solid var(--stroke); background:var(--surface); }
 .automation-row-title { flex:1; min-width:0; }.automation-row h2 { font-size:1.15em; margin:0 0 6px; }.automation-row p { margin:0; font-size:.85em; }
 .automation-toggle { min-width:72px; flex-shrink:0; }.automation-toggle[aria-pressed="true"] { background:var(--strong); font-weight:bold; }
 .automation-wheel-options { display:flex; gap:16px; flex-wrap:wrap; }.automation-wheel-options>div { display:flex; align-items:center; gap:12px; }
