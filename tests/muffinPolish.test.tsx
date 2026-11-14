@@ -31,7 +31,7 @@ describe('feeding follow-up',()=>{
  it('migrates schema23 once, derives known earnings, and preserves accepted Play16 without feed multipliers',()=>{
   const s=ready();s.prestige.feeds=2;s.upgrades[UPGRADE.spinningForSlots]=1;const accepted=acceptSpin(s,1000,random),spin=accepted.pending!;spin.calculationVersion=16;for(const landing of spin.landings)delete landing.wheelBaseCriticalChance;delete spin.feeds;Object.assign(spin,calculateMuffinRewards(spin.landings,spin.comboUpgrades!,spin.upgrades,spin.comboRotations,spin.muffins))
   const raw=encodeSave(accepted) as unknown as Record<string,unknown>;raw.version=23;delete raw.wheelcha;delete (raw.prestige as Record<string,unknown>).earned
-  const n=decodeSave(raw);expect(n.version).toBe(freshState().version);expect(n.revision).toBe(accepted.revision+6);expect(n.pending).toEqual(spin);expect(n.prestige.earned).toEqual(legacyFeedEarnings(s));expect(decodeSave(encodeSave(n))).toEqual(n)
+  const n=decodeSave(raw);expect(n.version).toBe(freshState().version);expect(n.revision).toBe(accepted.revision+9);expect(n.pending).toEqual(spin);expect(n.prestige.earned).toEqual(legacyFeedEarnings(s));expect(decodeSave(encodeSave(n))).toEqual(n)
  })
  it('preserves the Slotcha unlock and its actual payment through feeds; records starter and muffin earnings',()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.upgradeSpending[UPGRADE.spinningForSlots]={pies:'10000'};const gain=feedGain(s),n=feedProgress(s,1000,random,true)

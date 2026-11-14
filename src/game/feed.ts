@@ -1,3 +1,4 @@
+import {automateUpgrades} from './upgradeAutomation'
 import {FEED_RETAINED_UPGRADES} from './feedRetention'
 import {STARTER} from '../content/catalog'
 import {freshRun} from './runState'
@@ -5,7 +6,7 @@ import {SAVE_LIMITS} from './limits'
 import {FEED_UNLOCK} from './featureGates'
 import {canPrestigeSlot} from './costs'
 import {freshFeedEarnings} from './feedEarnings'
-import {claimSlotcha} from './slotchaChoice'
+import {automateSlotchaOffer} from './slotchaAutomation'
 import {acceptSlotcha} from './slotcha'
 import {slotPurchaseBatch} from './slotPurchases'
 import {feedGain,feedProblem} from './muffins'
@@ -34,7 +35,9 @@ function feedProgressWithGain(state:GameState,now:number,random:()=>number,autom
  for(const id of FEED_RETAINED_UPGRADES){next.upgrades[id]=state.upgrades[id];next.upgradeSpending[id]={...state.upgradeSpending[id]}}
  next.upgrades[UPGRADE.spinningForSlots]=1;next.upgradeSpending[UPGRADE.spinningForSlots]={...state.upgradeSpending[UPGRADE.spinningForSlots]}
  if(feeds>=FEED_UNLOCK.keepAutospin)next.upgrades[UPGRADE.infiniteEnergyGlitch]=state.upgrades[UPGRADE.infiniteEnergyGlitch]
+
  if(feeds>=FEED_UNLOCK.starterUpgrades)Object.assign(next.upgrades,starterUpgradeLevels())
+ if(feeds>=FEED_UNLOCK.automation){next.upgrades[UPGRADE.autospinInterval]=Math.max(next.upgrades[UPGRADE.autospinInterval],state.upgrades[UPGRADE.autospinInterval]);next.upgradeSpending[UPGRADE.autospinInterval]={...state.upgradeSpending[UPGRADE.autospinInterval]}}
  if(feeds>=FEED_UNLOCK.supports){next.upgrades[UPGRADE.anotherOne]=1;next.upgrades[UPGRADE.multipliers]=1}
  for(const [id,kind] of [[UPGRADE.anotherOne,'addition'],[UPGRADE.multipliers,'multiplication']] as const){
   if(!next.upgrades[id])continue
@@ -49,18 +52,19 @@ function feedProgressWithGain(state:GameState,now:number,random:()=>number,autom
 }
 // Every call is one loaded-second batch; missed seconds are never replayed.
 export function autoBuy(state:GameState,now:number,random:()=>number,devLocal=false):GameState{
- if(state.prestige.feeds<FEED_UNLOCK.automation||state.prestige.animation)return state
+ if(!state.prestige.automation.enabled||state.prestige.feeds<FEED_UNLOCK.automation||state.prestige.animation)return state
  const a=state.prestige.automation
  const gain=a.feed?feedGain(state):null
  if(gain!==null&&!feedProblem(state,gain)&&decimal(gain).gte(a.feedAt))return feedProgressWithGain(state,now,random,true,gain)
- if(!a.slotcha&&!a.levels.some(Boolean)&&!a.prestige.some(Boolean))return state
+ if(!a.slotcha&&!a.levels.some(Boolean)&&!a.prestige.some(Boolean)&&!Object.values(a.upgrades).some(Boolean))return state
  const batch=slotPurchaseBatch(state)
  const attempt=(action:Parameters<typeof batch.purchase>[0])=>{try{batch.purchase(action)}catch(e){if(!(e instanceof RuleRejection))throw e}}
  const ids=[state.loadout.mainWheelId,...state.loadout.supportWheelIds]
  const wheels=new Map(state.wheels.map(wheel=>[wheel.id,wheel]))
  ids.forEach((id,i)=>{if(id===null||!a.prestige[i]&&!a.levels[i])return;for(const slotId of wheels.get(id)!.slots){if(!slotId)continue;if(a.prestige[i]&&canPrestigeSlot(batch.slot(slotId)))attempt({type:'prestige-slot',slotId});if(a.levels[i])attempt({type:'upgrade-slot',slotId,mode:'max'})}})
  let next=batch.finish()
- if(a.slotcha){try{if(next.slotcha.offer)next=claimSlotcha(next,now);else if(!next.slotcha.pending)next=acceptSlotcha(next,now,random,{devLocal})}catch(e){if(!(e instanceof RuleRejection))throw e}}
+ if(Object.values(a.upgrades).some(Boolean))next=automateUpgrades(next,random)
+ if(a.slotcha){try{if(next.slotcha.offer)next=automateSlotchaOffer(next,now,random);else if(!next.slotcha.pending)next=acceptSlotcha(next,now,random,{devLocal})}catch(e){if(!(e instanceof RuleRejection))throw e}}
  return next===state?state:{...next,revision:nextRevision(state.revision)}
 }
 

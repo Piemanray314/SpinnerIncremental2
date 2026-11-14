@@ -34,7 +34,7 @@ export function reconcileUpgradeCatalog(
 }
 
 export function needsUpgradeCatalogUpdate(raw: unknown): boolean {
-  if (!record(raw) || raw.version !== 29) return false
+  if (!record(raw) || raw.version !== 32) return false
   const ids = raw.upgradeCatalog
   return !Array.isArray(ids) || ids.length !== UPGRADE_IDS.length || UPGRADE_IDS.some(id => !ids.includes(id))
 }

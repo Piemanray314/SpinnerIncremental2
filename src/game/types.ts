@@ -1,3 +1,4 @@
+import type {SlotchaFilter} from './automationSettings'
 import type {WheelchaState,WheelchaStats} from './wheelchaTypes'
 import type {PrestigeState} from './muffins'
 import type { SpinResultMode } from './spinResults'
@@ -101,7 +102,7 @@ export interface GuideState {
  hideHighlights?:boolean
 }
 export interface GameState extends RunWallets,LifetimeTotals,PlayerPreferences {
- version:29
+ version:32
  tuning:string
  rulesRevision:string
  revision:number
@@ -137,6 +138,9 @@ export type Action =
     | {type:'scrap-equipped';wheelId:string;position:number;slotId:string;confirmedCount?:number}
   | {type:'feed-animation';enabled:boolean}
   | {type:'finish-feed-animation';id:number}
+  | {type:'automation-enabled';enabled:boolean}
+  | {type:'auto-upgrades';currency:Currency;enabled:boolean}
+  | {type:'slotcha-filter';value:SlotchaFilter}
   | {type:'automation';key:'levels'|'prestige'|'slotcha'|'feed'|'feedAt';value:boolean|string;index?:number}
   | { type:'gui-scale'; percent:number }
   | { type:'claim-slotcha-gift' }
@@ -161,6 +165,7 @@ export type Action =
   | { type:'move-slot'; wheelId:string; position:number; slotId:string; targetWheelId:string; targetPosition:number }
   | { type: 'reorder'; wheelId: string; direction: -1 | 1 }
   | { type: 'swap-wheel'; activeWheelId: string; selectedWheelId: string; confirmedSlots?:(string|null)[] }
+  | {type:'remove-all-slots';wheelId:string}
   | { type: 'remove-wheel'; wheelId: string }
   | { type: 'add-wheel'; wheelId: string; position?:number }
   | { type: 'reduced-motion'; enabled: boolean }

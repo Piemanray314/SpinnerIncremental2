@@ -160,7 +160,7 @@ export function encodeSave(input: GameState, policy: RulesPolicy = RULES_POLICY)
   boundInput(input)
   const validation=saveValidation(),s = validation.state(input, policy.current)
   return {
-    version: 29,
+    version: 32,
     muffins:encodeAmount(s.muffins),lifetimeMuffins:encodeAmount(s.lifetimeMuffins),prestige:encodePrestige(s.prestige),
     dragAndDrop:s.dragAndDrop,
     confirmWheelReplacement:s.confirmWheelReplacement,
@@ -277,7 +277,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
           'This calculation needs a newer version of the game. Original records were preserved.',
         )
     }
-    if (typeof raw.version === 'number' && raw.version > 29)
+    if (typeof raw.version === 'number' && raw.version > 32)
       throw new SaveProblem(
         'SAVE_NEWER',
         'This save needs a newer version of the game. It has been left untouched.',
@@ -335,7 +335,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const normalizedUpgrades = catalog.upgrades
     validateUpgrades(normalizedUpgrades)
     // Old schema migrations already advance once; same-schema catalog additions do too.
-    const catalogStep = source.version === 29 && catalog.expanded ? 1 : 0
+    const catalogStep = source.version === 32 && catalog.expanded ? 1 : 0
     const loadout = object(r.loadout)
     requireCheck(
       Number.isSafeInteger(r.revision) &&
@@ -347,11 +347,11 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
     const validation = saveValidation(source.version<26)
     const playtime = oldState ? null : object(r.playtime)
     const state: GameState = {
-      version: 29,
+      version: 32,
       dragAndDrop:source.version<26?true:boolean(r.dragAndDrop),
       confirmWheelReplacement:source.version<27?true:boolean(r.confirmWheelReplacement),
       confirmScrapping:source.version<25?true:boolean(r.confirmScrapping),slotRescueReadyAt:source.version<25?0:number(r.slotRescueReadyAt),
-      muffins:source.version<23?'0':decodeAmount(r.muffins),lifetimeMuffins:source.version<23?'0':decodeAmount(r.lifetimeMuffins),prestige:source.version<23?freshPrestige():readPrestige(r.prestige,source.version<24),
+      muffins:source.version<23?'0':decodeAmount(r.muffins),lifetimeMuffins:source.version<23?'0':decodeAmount(r.lifetimeMuffins),prestige:source.version<23?freshPrestige():readPrestige(r.prestige,source.version<24,source.version>=30,source.version>=31,source.version>=32),
       guiScale: source.version < 18 ? GUI_SCALE.default : number(r.guiScale),
       wheelScrapUnlocked: source.version < 17 ? false : boolean(r.wheelScrapUnlocked),
       ...(oldState || r.spinResultsMode === undefined
@@ -366,7 +366,7 @@ export function decodeArchivedSave(raw: unknown, policy: RulesPolicy = RULES_POL
             totalMs: number(playtime!.totalMs),
           },
       wheelcha:source.version<28?freshWheelcha():readWheelcha(r.wheelcha,source.version<29?1:2,validation.wheelcha),
-      slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, source.version >= 16,source.version>=23,source.version>=24),
+      slotcha: previous ? freshSlotcha() : readSlotcha(r.slotcha, source.version >= 16,source.version>=23,source.version>=24,source.version>=30),
       tuning: text(r.tuning),
       rulesRevision: text(r.rulesRevision),
       revision: number(r.revision) + steps + catalogStep,

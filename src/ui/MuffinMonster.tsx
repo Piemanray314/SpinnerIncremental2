@@ -14,7 +14,7 @@ import type {Action,GameState,BuyMode} from '../game/types'
 const modes:BuyMode[]=[1,10,100,'max']
 const tabs=['Feed','Milestones','Flavors','Factory'] as const
 function MuffinMonsterScreen({state,disabled,action,feed}:{state:GameState;disabled:boolean;action:(a:Action)=>void;feed:()=>void}){
- const [showCat]=useState(()=>Math.random()<0.1)
+ const [showCat]=useState(()=>Math.random()<0.01)
  const [mode,setMode]=useUiState('muffinBuyMode',previous=>previous??1)
  const [chosenTab,setTab]=useUiState('muffinTab',previous=>previous??'Feed'),[confirm,setConfirm]=useState(false)
  const tab=((chosenTab==='Milestones'||chosenTab==='Flavors')&&state.prestige.feeds<1||chosenTab==='Factory'&&decimal(state.lifetimeMuffins).lt('1e6'))?'Feed':chosenTab

@@ -111,7 +111,7 @@ describe('preserved verbose schema-7 transition', () => {
       const expected = v7.owned.upgradeSpending[old as keyof typeof v7.owned.upgradeSpending]
       expect(loaded.upgradeSpending[id]).toEqual(Object.fromEntries(Object.entries(expected).map(([c, a]) => [c, amount(a.mantissa + 'e' + a.exponent)])))
     }
-    expect(loaded.revision).toBe(v7.owned.revision + 22)
+    expect(loaded.revision).toBe(v7.owned.revision + 25)
     expect(loaded.wheels.map(w => w.level)).toEqual(v7.owned.wheels.map(w => w.level))
     expect(loaded.loadout).toEqual(v7.owned.loadout); expect(loaded.creditedRefunds).toEqual({})
     expect(loaded.pies).toBe(amount(v7.owned.pies.mantissa + 'e' + v7.owned.pies.exponent))

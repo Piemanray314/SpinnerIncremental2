@@ -67,7 +67,7 @@ import { criticalCalculation, leaf, slotCalculation, spinDuration } from './trac
 import type { Action, Costs, GameState, PurchaseQuote } from './types'
 export function freshState(startedAt = 0): GameState {
   return {
-    version: 29, dragAndDrop:true, confirmWheelReplacement:true,
+    version: 32, dragAndDrop:true, confirmWheelReplacement:true,
     confirmScrapping:true,slotRescueReadyAt:0,
     guiScale: GUI_SCALE.default,
     wheelScrapUnlocked: false,
@@ -211,7 +211,7 @@ export function transact(state: GameState, action: Action, random?: () => number
   const editProblem = spinEditProblem(state, action)
   if (editProblem) throw new RuleRejection(editProblem)
   if (
-    ['swap', 'move-slot', 'remove-slot', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(
+    ['swap', 'move-slot', 'remove-slot', 'remove-all-slots', 'reorder', 'swap-wheel', 'remove-wheel', 'add-wheel'].includes(
       action.type,
     ) &&
     !buildUnlocked(state)
@@ -383,6 +383,14 @@ export function transact(state: GameState, action: Action, random?: () => number
       ids[index] = action.selectedWheelId
       if (other >= 0) ids[other] = action.activeWheelId
       next.loadout = { mainWheelId: ids[0]!, supportWheelIds: ids.slice(1) }
+      break
+    }
+    case 'remove-all-slots': {
+      const wheel=getWheel(next,action.wheelId)
+      if(!activeWheels(next).some(w=>w.id===wheel.id))throw new RuleRejection('Select an equipped wheel.')
+      const ids=wheel.slots.filter((id):id is string=>id!==null)
+      if(!ids.length)return state
+      next.inventory.push(...ids);wheel.slots=wheel.slots.map(()=>null)
       break
     }
     case 'remove-wheel': {

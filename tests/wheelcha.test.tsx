@@ -31,7 +31,7 @@ describe('Wheelcha accepted rolls',()=>{
   const original=IDBObjectStore.prototype.put,fail=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('migration storage fixture');return original.call(this,value,key)})
   try{await expect(repo.load()).rejects.toThrow('migration storage fixture')}finally{fail.mockRestore()}
   expect((await readStore(factory,'wheelcha-migration')).current).toEqual(raw)
-  try{const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:29,revision:s.revision+2,pending:s.pending,wheelcha:{accepted:0,claimed:0,pending:null,offer:null}}});expect((await readStore(factory,'wheelcha-migration'))['pre-wheelcha-v28']).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)}finally{repo.close()}
+  try{const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:32,revision:s.revision+5,pending:s.pending,wheelcha:{accepted:0,claimed:0,pending:null,offer:null}}});expect((await readStore(factory,'wheelcha-migration'))['pre-wheelcha-v28']).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)}finally{repo.close()}
  })
  it('protects unknown acquisition versions and rejects new fields in older source formats',()=>{
   const state=acceptWheelcha(ready(),1000,()=>.999),wire=encodeSave(state),bad=structuredClone(wire) as unknown as {wheelcha:{pending:{version:number}}};bad.wheelcha.pending.version=3;expect(()=>decodeSave(bad)).toThrow('newer version')

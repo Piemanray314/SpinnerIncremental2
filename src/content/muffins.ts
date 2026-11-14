@@ -15,7 +15,7 @@ export const FEED_MILESTONES = [
  [1,'Unlocks the muffin upgrades',true],[2,'Wheel automation unlock is kept through feeds. This does not include the automation interval.',true],
  [3,'Start feeds with a million pies and 10000 rotations. Removes the Slotcha cooldown.',true],[4,'Start with basic supports unlocked and auto-equipped',true],
  [6,'Start with all upgrades costing a billion or fewer pies, and 10000 or fewer rotations bought',true],[8,'Unlock the wheelcha',true],
- [10,'Unlock automation',true],[20,'Unlock auto-equip',false],[50,'Unlock tier-breakers',false],[100,'Unlock modifiers',false],[250,'Unlock dimensions',false],
+ [10,'Unlock automation and keep the Autospin Interval upgrade between feeds',true],[20,'Unlock auto-equip',false],[50,'Unlock tier-breakers',false],[100,'Unlock modifiers',false],[250,'Unlock challenges',false],
  [1000,'Unlock passive muffin generation: one hundredth of the muffins available from feeding every minute',true],
 ] as const
 export const FEED_ANIMATION_MS=14000

@@ -51,9 +51,9 @@ import { screenUnread } from './game/notifications'
 import { editsDisabled } from './ui/controlState'
 import './App.css'
 
-const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha','Muffin Monster','Automation','Dimensions', 'Glossary', 'Stats', 'Leaderboards', 'Settings']
+const screens: Screen[] = ['Play', 'Upgrades', 'Inventory', 'Build', 'Slotcha','Muffin Monster','Automation','Challenges', 'Glossary', 'Stats', 'Leaderboards', 'Settings']
 const defaultGuideCategory:Partial<Record<Screen,GuideDestination>>={Upgrades:'shop:Slots',Build:'Build:slot',Glossary:'glossary:slots'}
-const icons:Record<Screen,string>={Play:'◉',Upgrades:'↑',Inventory:'▤',Build:'◈',Slotcha:'◇','Muffin Monster':'♨',Automation:'⚒',Wheelcha:'◇',Dimensions:'◉',Glossary:'≡',Stats:'▥',Leaderboards:'♛',Settings:'⚙'}
+const icons:Record<Screen,string>={Play:'◉',Upgrades:'↑',Inventory:'▤',Build:'◈',Slotcha:'◇','Muffin Monster':'♨',Automation:'⚒',Wheelcha:'◇',Dimensions:'◉',Challenges:'⚑',Glossary:'≡',Stats:'▥',Leaderboards:'♛',Settings:'⚙'}
 const interactive = (target: EventTarget | null) => target instanceof Element && !!target.closest('button,a,input,select,textarea,summary,[role="button"],[role="tab"],[contenteditable="true"]')
 const GameViewContext=createContext<View|null>(null)
 function GameScreen() {
@@ -146,7 +146,7 @@ function GameScreen() {
         {screen === 'Slotcha' && <Slotcha instantRollSlot={()=>void game.rollSlot(true)} wheelElapsed={game.getWheelchaElapsed} rollWheel={()=>void game.rollWheel()} chooseWheel={request=>void game.chooseWheel(request)} claimWheelAndOpen={claimWheelAndOpen} wheelcha={slotchaName==='Wheelcha'} toggleMode={()=>{const target=slotchaName==='Slotcha'?'screen:Wheelcha':'screen:Slotcha';setWheelchaMode(previous=>!previous);if(state&&view.mode==='active'&&guideDestinationUnlocked(state,target))void action({type:'seen-guide',targets:[target]})}} view={view} elapsed={game.getSlotchaElapsed} rollSlot={() => void game.rollSlot()} chooseSlot={(choice,scrap)=>void game.chooseSlot(choice,scrap)} claimAndOpen={destination=>void claimAndOpen(destination)} action={action} reduced={reduced} />}
         {screen==='Muffin Monster'&&<MuffinMonster state={state} disabled={disabled} action={action} feed={feed} />}
         {screen==='Automation'&&<Automation state={state} disabled={disabled} action={action} />}
-        {screen==='Dimensions'&&<section className="screen"><div className="screen-heading"><h1>{screen}</h1></div><article className="item-detail"><p>Not yet implemented</p></article></section>}
+        {screen==='Challenges'&&<section className="screen"><div className="screen-heading"><h1>{screen}</h1></div><article className="item-detail"><p>Not yet implemented</p></article></section>}
         {screen === 'Glossary' && <Glossary state={state} action={a=>void action(a)} />}
         {screen === 'Leaderboards' && <Leaderboards data={leaderboards.data} loading={leaderboards.busy} message={leaderboards.message} refreshInSeconds={leaderboards.refreshInSeconds} refresh={leaderboards.refresh} signedIn={leaderboards.signedIn} />}
         {screen === 'Stats' && <Stats state={state} getPlaytime={game.getPlaytime} />}

@@ -126,7 +126,7 @@ describe('upgrade-ID catalog manifests', () => {
     expect(Object.keys(raw.upgrades as object)).toHaveLength(V21_UPGRADE_IDS.length)
     try {
       await f.writePair(raw); const loaded = await f.repository.load()
-      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 8 } })
+      expect(loaded).toMatchObject({ kind: 'ready', state: { version:freshState().version, revision: Number(raw.revision) + 11 } })
       expect(await f.read('pre-upgrade-manifest-v22')).toEqual({ current: raw, backup: raw })
       expect(await f.repository.load()).toEqual(loaded)
     } finally { f.close() }

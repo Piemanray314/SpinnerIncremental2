@@ -19,6 +19,7 @@ export function validateSlotcha(state: SlotchaState): void {
   check(state && integer(state.freeUsed)&&integer(state.paidAttempts)&&state.freeUsed+state.paidAttempts===state.accepted,'Invalid free/paid roll counters.')
   check(state && integer(state.accepted) && integer(state.settled) && state.accepted === state.settled + Number(state.pending !== null || state.offer !== null) && Number.isFinite(state.readyAt) && state.readyAt >= 0 && (state.lastSlotId === null || typeof state.lastSlotId === 'string' && /^s[1-9]\d{0,5}$/.test(state.lastSlotId)), 'Invalid slot-roll sequence.')
   check((state.settled === 0) === (state.lastSlotId === null), 'Missing or unexpected latest acquired slot identity.')
+  check(typeof state.instant==='boolean'&&(!state.instant||!!state.offer),'Invalid instant-roll state.')
   check(typeof state.giftGranted === 'boolean' && !(state.pending && state.offer), 'Invalid Slotcha choice state.')
   check(state.offer === null || (state.offer.version===4||state.offer.version===5||state.offer.version===6||(state.offer.version===7||state.offer.version===8)), 'Unsupported unclaimed result.')
   const r = state.pending ?? state.offer

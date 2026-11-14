@@ -27,7 +27,7 @@ export function rerollSlotcha(state: GameState, now:number, random:()=>number):G
   if (!canAfford(state,priceCosts(price))) throw new RuleRejection('You cannot afford this reroll.')
   const generated=offer.version===8?generateNamedSlotcha(offer.id,now,random,state.upgrades,offer.rules.normalPriceIndex,offer.cooldownMs,offer.rules.bargainLevel):offer.version===7?generateMuffinSlotcha(offer.id,now,random,state.upgrades,offer.rules.normalPriceIndex,offer.cooldownMs,offer.rules.bargainLevel):offer.version===6?generateRetainedSlotchaV6(offer.id,now,random,state.upgrades,offer.rules.bargainLevel):{...generateSlotcha(offer.id,now,random),version:offer.version}
   const pending={...generated,attempt:offer.attempt+1,paidScraps:price.scraps!,paidRotations:offer.paidRotations}
-  return { ...state, revision:nextRevision(state.revision), scraps:minus(state.scraps,price.scraps!), slotcha:{...state.slotcha,offer:null,pending} }
+  return { ...state, revision:nextRevision(state.revision), scraps:minus(state.scraps,price.scraps!), slotcha:{...state.slotcha,offer:state.slotcha.instant?pending:null,pending:state.slotcha.instant?null:pending} }
 }
 export function claimSlotcha(state:GameState,now:number):GameState {
   return claimResult(state,now)
@@ -45,7 +45,7 @@ function claimResult(state:GameState,now:number,scrap?:SlotchaScrapRequest):Game
   if (state.slots.length >= SAVE_LIMITS.slots || state.nextSlot >= SAVE_LIMITS.nextSlot) throw new CalculationError('SLOTCHA_CAPACITY','The reserved inventory position is missing.')
   const next=economicDraft(state),slot=createRolledSlot('s'+next.nextSlot++,offer)
   next.slots.push(slot);next.inventory.push(slot.id);notifyOwned(next,[slot.id],[])
-  next.slotcha={...next.slotcha,offer:null,settled:offer.id,lastSlotId:slot.id,readyAt:offer.cooldownMs?now+offer.cooldownMs:0}
+  next.slotcha={...next.slotcha,instant:false,offer:null,settled:offer.id,lastSlotId:slot.id,readyAt:offer.cooldownMs?now+offer.cooldownMs:0}
   if(scrap){
     if(next.confirmScrapping&&scrap.confirmedCount!==scrapConfirmation(next,'slot',slot.id).count)throw new RuleRejection('Your collection changed. Confirm before scrapping this result.')
     scrapItem(next,'slot',slot.id,scrap.confirmedCount)

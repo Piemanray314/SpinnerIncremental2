@@ -61,7 +61,7 @@ describe('quality/purity formulas from independent worked values', () => {
 describe('preserved schema-8 progress and frozen accepted interpretation', () => {
   it('adds quality/purity and default Hide Maxed without resetting purchased state or changing an accepted reward', () => {
     const original = structuredClone(v8.pending), state = decodeSave(original)
-    expect(state.version).toBe(freshState().version); expect(state.revision).toBe(v8.pending.revision + 23)
+    expect(state.version).toBe(freshState().version); expect(state.revision).toBe(v8.pending.revision + 26)
     expect(state.hideMaxed).toBe(true)
     expect(state.slots.every(s => s.quality === 1 && s.purity === 1)).toBe(true)
     expect(state.wheels.every(w => w.quality === 1 && w.purity === 1 && w.level === 1 && w.lastUpgradeCost === '200' && w.priceRevision === 'wheel-2')).toBe(true)

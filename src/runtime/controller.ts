@@ -140,7 +140,7 @@ export class GameController {
       this.wheelchaResumed=state.wheelcha.pending?Math.min(wheelchaDuration(state.wheelcha.pending),Math.max(0,this.clock.wall()-state.wheelcha.pending.startedAt)):0
       this.slotchaAnchor = this.clock.mono()
       this.slotchaResumed = state.slotcha.pending ? Math.min(slotchaDuration(state.slotcha.pending), Math.max(0, this.clock.wall() - state.slotcha.pending.startedAt)) : 0
-      this.autoDue = state.automatic && !state.pending ? this.clock.mono() + autoSpinIntervalMs(state) : null
+      this.autoDue = state.automatic && state.prestige.automation.enabled && !state.pending ? this.clock.mono() + autoSpinIntervalMs(state) : null
       this.publish({ mode: 'active', state, diagnostics:this.observations(state), busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false; if (!this.hasControl && this.view.mode === 'standby') this.publish({ busy: false }) }
@@ -198,7 +198,7 @@ export class GameController {
     let phase:FailureContext='action'
     try {
       const next=choice==='reroll'?rerollSlotcha(this.view.state,this.clock.wall(),this.random):choice==='scrap'?claimAndScrapSlotcha(this.view.state,this.clock.wall(),scrap!):claimSlotcha(this.view.state,this.clock.wall())
-      phase='storage';await this.commit(next,false,choice==='reroll')
+      phase='storage';await this.commit(next,false,choice==='reroll'&&!!next.slotcha.pending)
       return choice==='claim'?next.slotcha.lastSlotId:undefined
     }catch(error){this.handleFailure(error,phase)}finally{this.running=false}
   }
@@ -266,7 +266,7 @@ export class GameController {
       if (this.view.mode !== 'active' || !this.hasControl) return
     }
     if (!this.view.state.pending) {
-      if (!this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
+      if (!this.view.state.prestige.automation.enabled || !this.view.state.automatic || !this.view.state.upgrades[UPGRADE.infiniteEnergyGlitch]) { this.autoDue = null; return }
       this.autoDue ??= this.clock.mono() + autoSpinIntervalMs(this.view.state)
       if (this.clock.mono() >= this.autoDue) await this.spin()
       return
@@ -280,7 +280,7 @@ export class GameController {
       this.publish({ busy: true, saved: false, message: 'Saving result…' })
       phase = 'storage'
       await this.commit(next,false,false,true)
-      this.autoDue = this.view.mode === 'active' && next.automatic ? this.clock.mono() + autoSpinIntervalMs(next) : null
+      this.autoDue = this.view.mode === 'active' && next.automatic && next.prestige.automation.enabled ? this.clock.mono() + autoSpinIntervalMs(next) : null
     } catch (error) { this.handleFailure(error, phase) }
     finally { this.running = false }
   }
@@ -308,7 +308,8 @@ export class GameController {
     try {
       await this.commit(next)
       if (changesInterval && this.autoDue !== null) this.autoDue += autoSpinIntervalMs(next) - previousInterval
-      if (action.type === 'automatic') this.autoDue = next.automatic && !next.pending ? this.clock.mono() + autoSpinIntervalMs(next) : null
+      if(action.type==='automation-enabled')this.automationDue=this.clock.mono()+1000
+      if (action.type === 'automatic'||action.type==='automation-enabled') this.autoDue = next.automatic && next.prestige.automation.enabled && !next.pending ? this.clock.mono() + autoSpinIntervalMs(next) : null
     } catch (error) { this.handleFailure(error, 'storage') }
     finally { this.activeActionKey = null; this.running = false }
   }

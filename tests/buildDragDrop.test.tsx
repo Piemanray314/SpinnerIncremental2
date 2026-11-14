@@ -89,7 +89,7 @@ describe('Build drag and drop',()=>{
 describe('schema26 preserving empty-wheel transition',()=>{
  it('moves old inactive contents after validating them, preserving a pending outcome and every owned item',()=>{
   const {raw,before}=oldSave(true),original=structuredClone(raw),next=decodeSave(raw)
-  expect(next.version).toBe(freshState().version);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+4)
+  expect(next.version).toBe(freshState().version);expect(next.dragAndDrop).toBe(true);expect(next.revision).toBe(before.revision+7)
   expect(next.inventory).toEqual(['s5']);expect(next.wheels[1].slots.every(id=>id===null)).toBe(true)
   expect(next.slots).toEqual(before.slots);expect(next.pending).toEqual(before.pending);expect(raw).toEqual(original)
   expect(decodeSave(encodeSave(next))).toEqual(next)

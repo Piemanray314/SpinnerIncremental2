@@ -79,7 +79,7 @@ describe('approved combo and level rules',()=>{
 
 describe('schema-13 preserving frame/payment transition',()=>{
  it('preserves balances, purchased levels/payments and accepted 3x-critical outcomes while expanding frames',()=>{
-  const s=decodeSave(v13.pending);expect(s.version).toBe(freshState().version);expect(s.revision).toBe(v13.pending.revision+18);expect(s.pending!.pies.value).toBe('262.44')
+  const s=decodeSave(v13.pending);expect(s.version).toBe(freshState().version);expect(s.revision).toBe(v13.pending.revision+21);expect(s.pending!.pies.value).toBe('262.44')
   expect(s.wheels[1].slots).toEqual(['s6',null,null,null,null]);expect(s.wheels[2].slots).toHaveLength(6);expect(s.wheels.every(w=>w.combo.count===0)).toBe(true)
   expect(s.pies).toBe('1e+10000');expect(settleSpin(s,3000).last!.pies.value).toBe('262.44')
   expect(renderToStaticMarkup(<WheelView state={s} wheel={s.wheels[1]} />)).toContain('Basic Support: +2.4')

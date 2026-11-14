@@ -61,7 +61,7 @@ describe('collection GUI and stable wheel positions',()=>{
   const original=IDBObjectStore.prototype.put,fail=vi.spyOn(IDBObjectStore.prototype,'put').mockImplementation(function(this:IDBObjectStore,value,key){if(key==='backup')throw Error('Fixture failed write');return original.call(this,value,key)})
   try{await expect(repo.load()).rejects.toThrow('Fixture failed write')}finally{fail.mockRestore()}
   expect((await readStore(factory,name)).current).toEqual(raw)
-  try{const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:29,revision:s.revision+3,confirmWheelReplacement:true,pending:s.pending}});expect((await readStore(factory,name))['pre-wheel-positions-v27']).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)}finally{repo.close()}
+  try{const loaded=await repo.load();expect(loaded).toMatchObject({kind:'ready',state:{version:32,revision:s.revision+6,confirmWheelReplacement:true,pending:s.pending}});expect((await readStore(factory,name))['pre-wheel-positions-v27']).toEqual({current:raw,backup:raw});expect(await repo.load()).toEqual(loaded)}finally{repo.close()}
  })
  it('rejects holes in older wire formats, invalid current positions and malformed preferences instead of repairing them',()=>{
   const s=transact(ready(),{type:'add-wheel',wheelId:'extra',position:2}),wire=encodeSave(s)
@@ -69,8 +69,8 @@ describe('collection GUI and stable wheel positions',()=>{
   expect(()=>decodeSave({...wire,confirmWheelReplacement:undefined})).toThrow()
   const broken=structuredClone(wire);delete broken.loadout.supportWheelIds[1];expect(()=>decodeSave(broken)).toThrow()
   const locked=structuredClone(wire);locked.loadout.supportWheelIds.push('spare');expect(()=>decodeSave(locked)).toThrow()
-  expect(()=>decodeSave({...wire,version:30})).toThrow('newer')
-  expect((wire as StoredState).version).toBe(29)
+  expect(()=>decodeSave({...wire,version:33})).toThrow('newer')
+  expect((wire as StoredState).version).toBe(32)
  })
  it('hides Inventory details when no owned item is selected and provides two purchase controls for every row',()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1

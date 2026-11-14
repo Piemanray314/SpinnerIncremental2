@@ -1,3 +1,4 @@
+import {beforeAutomation} from './fixtures/beforeAutomation'
 import {createHash} from 'node:crypto'
 import {it,expect} from 'vitest'
 import records from './fixtures/autobuyRecorded.json'
@@ -12,7 +13,7 @@ it.each(records)('preserves all recorded automation checkpoints and RNG for seed
   state=autoBuy(state,(i+1)*1000,random)
   expect(source).toEqual(before)
   expect(draws).toBe(record.steps[i].draws)
-  expect(createHash('sha256').update(JSON.stringify(canonical(encodeSave(state)))).digest('hex')).toBe(record.steps[i].sha256)
+  expect(createHash('sha256').update(JSON.stringify(canonical(beforeAutomation(encodeSave(state))))).digest('hex')).toBe(record.steps[i].sha256)
  }
  expect(decodeSave(record.initial)).toEqual(original)
 })

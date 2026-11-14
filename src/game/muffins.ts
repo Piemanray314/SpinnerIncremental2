@@ -1,3 +1,5 @@
+import {freshSlotchaFilter,freshUpgradeAutobuyers} from './automationSettings'
+import type {SlotchaFilter} from './automationSettings'
 import {MAIN_RUN_LIMITS} from './limits'
 import {MUFFIN_IDS} from '../content/muffins'
 import {FEED_UNLOCK,monsterUnlocked} from './featureGates'
@@ -6,16 +8,16 @@ import {freshFeedEarnings} from './feedEarnings'
 import type {FeedEarnings} from './feedEarnings'
 import {advanceGuide} from './guide'
 import {UPGRADE} from '../content/upgradeIds'
-import type {GameState,GlobalUpgrades,UpgradeId,SpinCurrency,Costs} from './types'
+import type {GameState,GlobalUpgrades,UpgradeId,SpinCurrency,Costs,Currency} from './types'
 import {amount,decimal,plus} from './numbers'
 import type {Amount} from './numbers'
 import {RuleRejection} from './errors'
 export interface PrestigeState {
  earned:FeedEarnings;feeds:number; baseline:Record<SpinCurrency,Amount>; passiveMs:number; hideAnimation:boolean
  animation:{id:number;startedAt:number}|null
- automation:{levels:boolean[];prestige:boolean[];slotcha:boolean;feed:boolean;feedAt:Amount}
+ automation:{enabled:boolean;levels:boolean[];prestige:boolean[];slotcha:boolean;feed:boolean;feedAt:Amount;slotchaFilter:SlotchaFilter;upgrades:Record<Currency,boolean>}
 }
-export const freshPrestige=():PrestigeState=>({earned:freshFeedEarnings(),feeds:0,baseline:{pies:'0',rotations:'0',scraps:'0'},passiveMs:0,hideAnimation:false,animation:null,automation:{levels:Array<boolean>(MAIN_RUN_LIMITS.automationPositions).fill(false),prestige:Array<boolean>(MAIN_RUN_LIMITS.automationPositions).fill(false),slotcha:false,feed:false,feedAt:'1'}})
+export const freshPrestige=():PrestigeState=>({earned:freshFeedEarnings(),feeds:0,baseline:{pies:'0',rotations:'0',scraps:'0'},passiveMs:0,hideAnimation:false,animation:null,automation:{enabled:true,levels:Array<boolean>(MAIN_RUN_LIMITS.automationPositions).fill(false),prestige:Array<boolean>(MAIN_RUN_LIMITS.automationPositions).fill(false),slotcha:false,feed:false,feedAt:'1',slotchaFilter:freshSlotchaFilter(),upgrades:freshUpgradeAutobuyers()}})
 export const muffinIds=()=>MUFFIN_IDS
 export function feedGain(state:Pick<GameState,'prestige'>):Amount {
  const earned=(['pies','rotations','scraps'] as const).map(c=>decimal(state.prestige.earned[c]).clamp(1,Infinity))

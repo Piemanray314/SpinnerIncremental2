@@ -12,6 +12,7 @@ const COLOR_KEYS=Object.freeze(Object.keys(SLOT_COLORS)) as readonly (keyof type
 interface StoredRoll<T> { e: [T, number][]; i: number; a: [number, number, number] }
 interface StoredAcquisition { v:1|2|3|4|5|6|7|8; n?:[boolean,number|null,number|null]; y?:boolean; x?:[number,boolean,number]; o?:[number,number,number,number,number,number,boolean]; z?:StoredAmount; j?:number; k?:StoredAmount; h?:number; f?:[keyof typeof SLOT_COLORS,number]; i:number; t:number; d:number; c:number; type:StoredRoll<string>; quality:StoredRoll<number>; purity:StoredRoll<number>; base:StoredRoll<StoredAmount> }
 export interface StoredSlotcha {
+  instant?:boolean
   freeUsed:number;paidAttempts:number;accepted:number; settled:number; readyAt:number; lastSlotId:string|null
   pending:StoredAcquisition|null; offer:StoredAcquisition|null; giftGranted:boolean
 }
@@ -39,12 +40,13 @@ function readAcquisition(raw:unknown,choices:boolean,muffins=false,names=false):
   return r.v===3?{...inputs,...extras,version:3,paidRotations}:{...inputs,...extras,version:r.v as 4|5,paidRotations,attempt:number(r.j),paidScraps:decodeAmount(r.k)}
 }
 export function encodeSlotcha(state:SlotchaState):StoredSlotcha {
-  return {freeUsed:state.freeUsed,paidAttempts:state.paidAttempts,accepted:state.accepted,settled:state.settled,readyAt:state.readyAt,lastSlotId:state.lastSlotId,pending:encodeAcquisition(state.pending),offer:encodeAcquisition(state.offer),giftGranted:state.giftGranted}
+  return {...(state.instant?{instant:true}:{}),freeUsed:state.freeUsed,paidAttempts:state.paidAttempts,accepted:state.accepted,settled:state.settled,readyAt:state.readyAt,lastSlotId:state.lastSlotId,pending:encodeAcquisition(state.pending),offer:encodeAcquisition(state.offer),giftGranted:state.giftGranted}
 }
-export function readSlotcha(raw:unknown,choices=false,muffins=false,names=false):SlotchaState {
+export function readSlotcha(raw:unknown,choices=false,muffins=false,names=false,extended=false):SlotchaState {
   const s=object(raw)
+  if(!extended&&s.instant!==undefined&&s.instant!==false)throw new SaveProblem('SAVE_NEWER','This instant-roll state requires a newer save schema.')
   if(!choices&&s.offer!==undefined&&s.offer!==null)throw new SaveProblem('SAVE_NEWER','This unclaimed result needs a newer version of the game. Original records were preserved.')
-  return {...freshSlotcha(),freeUsed:muffins?number(s.freeUsed):Math.min(1,number(s.accepted)),paidAttempts:muffins?number(s.paidAttempts):Math.max(0,number(s.accepted)-1),accepted:number(s.accepted),settled:number(s.settled),readyAt:number(s.readyAt),lastSlotId:s.lastSlotId===null?null:text(s.lastSlotId),pending:readAcquisition(s.pending,choices,muffins,names),offer:choices?readAcquisition(s.offer,true,muffins,names):null,giftGranted:choices?boolean(s.giftGranted):false}
+  return {...freshSlotcha(),instant:extended&&s.instant!==undefined?boolean(s.instant):false,freeUsed:muffins?number(s.freeUsed):Math.min(1,number(s.accepted)),paidAttempts:muffins?number(s.paidAttempts):Math.max(0,number(s.accepted)-1),accepted:number(s.accepted),settled:number(s.settled),readyAt:number(s.readyAt),lastSlotId:s.lastSlotId===null?null:text(s.lastSlotId),pending:readAcquisition(s.pending,choices,muffins,names),offer:choices?readAcquisition(s.offer,true,muffins,names):null,giftGranted:choices?boolean(s.giftGranted):false}
 }
 
 function readAdjectives(raw:unknown,slowo:unknown) {

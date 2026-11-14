@@ -1,3 +1,4 @@
+import {beforeAutomation} from './fixtures/beforeAutomation'
 import {createHash} from 'node:crypto'
 import {expect,it} from 'vitest'
 import play from './fixtures/play19-20.json'
@@ -9,7 +10,7 @@ it.each(play)('preserves recorded funded Play $version payouts, timing and compl
  const state=decodeSave(golden.wire),spin=state.pending!
  expect({pies:spin.pies.value,rotations:spin.rotations.value,scraps:spin.scraps?.value??'0',duration:spin.durationMs}).toEqual(golden.expected)
  const done=settleSpin(state,spin.durationMs)
- expect(createHash('sha256').update(JSON.stringify(encodeSave(done))).digest('hex')).toBe(golden.settledSha256)
+ expect(createHash('sha256').update(JSON.stringify(beforeAutomation(encodeSave(done)))).digest('hex')).toBe(golden.settledSha256)
  expect(settleSpin(done,spin.durationMs)).toBe(done)
 })
 it.each(wheels)('preserves recorded Wheelcha seed $seed result and draw consumption',golden=>{

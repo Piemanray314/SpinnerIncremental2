@@ -32,7 +32,7 @@ describe('capacity clamp and approved overflow transition',()=>{
  })
  it('preserves positions while returning overflow in order with all owned stats intact',()=>{
   const state=decodeSave(v10.overCapacity)
-  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v10.overCapacity.revision+21)
+  expect(state.version).toBe(freshState().version);expect(state.revision).toBe(v10.overCapacity.revision+24)
   expect(state.wheels.map(w=>w.slots)).toEqual([['s1','s2',null,null],[null,null,null,null,null],['s7',null,null,null,null,null]])
   expect(state.inventory).toEqual(['s5','s3','s4','s6'])
   expect(state.slots.map(s=>[s.id,s.level,s.quality,s.purity,s.baseValue,s.name,s.color])).toEqual(v10.overCapacity.slots.map(s=>[s.i,s.l,s.q,s.p,String(Number(s.b[0])*10**Number(s.b[1])),s.n,s.c]))

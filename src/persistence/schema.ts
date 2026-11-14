@@ -47,8 +47,8 @@ export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):Gam
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true,true,validateSavedSpin,true)
 function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false,checkWheelcha=validateWheelcha):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
-  if (typeof raw.version === 'number' && raw.version > 29) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
-  requireCheck(raw.version === 29, 'SAVE_VERSION', 'This save version is not supported.')
+  if (typeof raw.version === 'number' && raw.version > 32) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
+  requireCheck(raw.version === 32, 'SAVE_VERSION', 'This save version is not supported.')
   requireCheck(typeof raw.confirmWheelReplacement==='boolean','SAVE_SETTINGS','Invalid wheel replacement confirmation preference.')
   requireCheck(typeof raw.dragAndDrop==='boolean','SAVE_SETTINGS','Invalid drag and drop preference.')
   requireCheck(validGuiScale(raw.guiScale),'GUI_SCALE','Invalid GUI scale preference.')
@@ -108,6 +108,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(state.wheelcha.accepted===0||state.prestige.feeds>=8,'WHEELCHA_UNLOCK','Wheelcha is not unlocked.')
   requireCheck(state.wheels.length+Number(!!(state.wheelcha.pending||state.wheelcha.offer))<=64,'FRAME_COUNT','Missing reserved wheel capacity.')
 
+  requireCheck(!state.slotcha.instant||state.prestige.feeds>=3,'SLOTCHA_INSTANT','Instant Roll requires three feeds.')
   requireCheck(state.slotcha.freeUsed<=1+state.upgrades[UPGRADE.bananaMuffin],'SLOTCHA_FREE_COUNT','Free Slotcha usage exceeds its allowance.')
   requireCheck(!state.slotcha.giftGranted || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha gift is not unlocked.')
   requireCheck(state.slotcha.accepted === 0 || state.upgrades[UPGRADE.spinningForSlots] > 0, 'SLOTCHA_UNLOCK', 'Slotcha is not unlocked.')

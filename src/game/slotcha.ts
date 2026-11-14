@@ -46,14 +46,14 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
   const costs = priceCosts(price)
   if (!canAfford(state, costs)) throw new RuleRejection('You cannot afford this slot roll.')
   // Quote and frozen result commit together; the first roll is explicitly Free; subsequent prices are paid once.
-  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha,readyAt:cooldown?state.slotcha.readyAt:0,freeUsed:state.slotcha.freeUsed+Number(free),paidAttempts:state.slotcha.paidAttempts+Number(!free), accepted: state.slotcha.accepted + 1, pending:generateNamedSlotcha(state.slotcha.accepted+1,now,random,state.upgrades,free?0:state.slotcha.paidAttempts+1,cooldown?SLOTCHA.cooldownMs:0) } }
+  return { ...state, pies: minus(state.pies, costs.pies ?? '0'), rotations: minus(state.rotations, costs.rotations ?? '0'), scraps: minus(state.scraps,costs.scraps??'0'), revision: nextRevision(state.revision), slotcha: { ...state.slotcha,instant:false,readyAt:cooldown?state.slotcha.readyAt:0,freeUsed:state.slotcha.freeUsed+Number(free),paidAttempts:state.slotcha.paidAttempts+Number(!free), accepted: state.slotcha.accepted + 1, pending:generateNamedSlotcha(state.slotcha.accepted+1,now,random,state.upgrades,free?0:state.slotcha.paidAttempts+1,cooldown?SLOTCHA.cooldownMs:0) } }
 }
 // Instant acquisition uses the same sampling/payment path; only presentation is skipped.
 // The ordinary descriptor remains intact so result previews and claims are identical.
 export function acceptInstantSlotcha(state:GameState,now:number,random:()=>number,options:{devLocal?:boolean}={}):GameState{
  if(state.prestige.feeds<FEED_UNLOCK.instantRoll)throw new RuleRejection('Complete three feeds to unlock Instant Roll.')
  const next=acceptSlotcha(state,now,random,options)
- return {...next,slotcha:{...next.slotcha,pending:null,offer:next.slotcha.pending}}
+ return {...next,slotcha:{...next.slotcha,instant:true,pending:null,offer:next.slotcha.pending}}
 }
 export function settleSlotcha(state: GameState, elapsed: number): GameState {
   const roll = state.slotcha.pending

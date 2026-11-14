@@ -1,3 +1,5 @@
+import {CURRENCIES} from './types'
+import {validSlotchaFilter} from './automationSettings'
 import {decimal,isAmount} from './numbers'
 import { nextRevision } from './revision'
 import { validGuiScale } from '../content/guiScale'
@@ -13,7 +15,7 @@ import type { Action, GameState } from './types'
 // These actions have no economic side effects. The controller still owns one
 // durable revision/commit boundary for every action.
 const SETTINGS_ACTIONS = [
-  'feed-animation','finish-feed-animation','automation',
+  'feed-animation','finish-feed-animation','automation','slotcha-filter','auto-upgrades','automation-enabled',
   'spin-results','confirm-scrapping','drag-and-drop','confirm-wheel-replacement',
   'hide-quest-highlights',
   'seen-quest',
@@ -59,6 +61,23 @@ export function settingsAction(state: GameState, action: SettingsAction): GameSt
       return state.prestige.hideAnimation === !action.enabled ? state : change(state, { prestige: { ...state.prestige, hideAnimation: !action.enabled } })
     case 'finish-feed-animation':
       return state.prestige.animation?.id !== action.id ? state : change(state, { prestige: { ...state.prestige, animation: null } })
+    case 'automation-enabled':
+      if(state.prestige.feeds<10)throw new RuleRejection('Unlock automation first.')
+      if(typeof action.enabled!=='boolean')throw new RuleRejection('Choose enabled or disabled.')
+      return state.prestige.automation.enabled===action.enabled?state:change(state,{prestige:{...state.prestige,automation:{...state.prestige.automation,enabled:action.enabled}}})
+    case 'auto-upgrades': {
+      if(state.prestige.feeds<10)throw new RuleRejection('Unlock automation first.')
+      if(!CURRENCIES.includes(action.currency)||typeof action.enabled!=='boolean')throw new RuleRejection('Choose a currency and enabled or disabled.')
+      const previous=state.prestige.automation
+      return previous.upgrades[action.currency]===action.enabled?state:change(state,{prestige:{...state.prestige,automation:{...previous,upgrades:{...previous.upgrades,[action.currency]:action.enabled}}}})
+    }
+    case 'slotcha-filter': {
+      if(state.prestige.feeds<10)throw new RuleRejection('Unlock automation first.')
+      if(!validSlotchaFilter(action.value))throw new RuleRejection('Enter valid Slotcha filters and at least one total attempt.')
+      const previous=state.prestige.automation.slotchaFilter,next=action.value
+      if(previous.attempts===next.attempts&&previous.failure===next.failure&&previous.color.enabled===next.color.enabled&&previous.color.value===next.color.value&&(['capacity','quality','purity','baseValue'] as const).every(k=>previous[k].enabled===next[k].enabled&&previous[k].minimum===next[k].minimum&&previous[k].maximum===next[k].maximum))return state
+      return change(state,{prestige:{...state.prestige,automation:{...state.prestige.automation,slotchaFilter:structuredClone(next)}}})
+    }
     case 'automation': {
       if (state.prestige.feeds < 10) throw new RuleRejection('Unlock automation first.')
       const previous = state.prestige.automation

@@ -13,14 +13,15 @@ export const V18_GUIDE_DESTINATIONS = [
 ] as const
 export const V19_GUIDE_DESTINATIONS=[...V18_GUIDE_DESTINATIONS,'screen:Leaderboards','glossary:types:support','glossary:types:multiply','glossary:calculations:combo','glossary:calculations:non-pie'] as const
 export const V22_GUIDE_DESTINATIONS=[...V19_GUIDE_DESTINATIONS,'shop:Slotcha','glossary:slotcha:upgrades','glossary:types:scraps'] as const
-export const GUIDE_DESTINATIONS=[...V22_GUIDE_DESTINATIONS,'screen:Muffin Monster','screen:Automation','screen:Wheelcha','screen:Dimensions','glossary:muffins'] as const
+export const V30_GUIDE_DESTINATIONS=[...V22_GUIDE_DESTINATIONS,'screen:Muffin Monster','screen:Automation','screen:Wheelcha','screen:Dimensions','glossary:muffins'] as const
+export const GUIDE_DESTINATIONS=[...V30_GUIDE_DESTINATIONS,'screen:Challenges'] as const
 export type GuideDestination = typeof GUIDE_DESTINATIONS[number]
 export type GuideTarget = GuideDestination | `upgrade:${typeof UPGRADE_IDS[number]}` | 'inventory:upgrade-slot' | 'build:choose-support' | 'build:add-support' | 'slotcha:purchase'
 export const isGuideDestination=(value:unknown):value is GuideDestination=>typeof value==='string'&&GUIDE_DESTINATIONS.some(id=>id===value)
 
 export function guideDestinationUnlocked(state:GameState,target:GuideDestination):boolean {
  switch(target){
-  case 'screen:Muffin Monster':case 'screen:Automation':case 'screen:Wheelcha':case 'screen:Dimensions':return screenUnlocked(state,target.slice(7) as 'Muffin Monster'|'Automation'|'Wheelcha'|'Dimensions')
+  case 'screen:Muffin Monster':case 'screen:Automation':case 'screen:Wheelcha':case 'screen:Dimensions':case 'screen:Challenges':return screenUnlocked(state,target.slice(7) as 'Muffin Monster'|'Automation'|'Wheelcha'|'Dimensions'|'Challenges')
   case 'glossary:muffins':return screenUnlocked(state,'Glossary')&&state.prestige.feeds>=1
   case 'screen:Play':return screenUnlocked(state,'Play')
   case 'screen:Upgrades':return screenUnlocked(state,'Upgrades')
