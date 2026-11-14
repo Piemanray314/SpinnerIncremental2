@@ -23,5 +23,3 @@ export function muffinSlotchaBases(kind:SlotchaKind,level:number){
  if(baseTables.size>=128)baseTables.delete(baseTables.keys().next().value!)
  baseTables.set(key,entries);return entries
 }
-
-export const currentSlotchaTypes=(u:GlobalUpgrades)=>muffinSlotchaTypes({scrapsUnlocked:u[UPGRADE.slottingForScraps]>0,fairness:u[UPGRADE.fairnessMuffin]>0})

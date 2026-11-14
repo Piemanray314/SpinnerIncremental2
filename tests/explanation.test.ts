@@ -1,3 +1,5 @@
+import {factorCalculation} from '../src/presentation/factorCalculation'
+import {leaf} from '../src/game/trace'
 import type {Trace} from '../src/game/types'
 import {compactTrace} from './fixtures/traces'
 import { UPGRADE } from '../src/content/upgradeIds'
@@ -14,6 +16,13 @@ import { Glossary } from '../src/ui/Glossary'
 import { Inventory } from '../src/ui/Inventory'
 
 describe('grouped explanations and progressive glossary', () => {
+  it('derives nonzero current and retained combo coefficients without altering accepted factors',()=>{
+    const spin=acceptSpin(fullBuild(),0,payingRandom()).pending!;spin.comboUpgrades!.strongo=3
+    for(const [version,value]of [[8,'1.4'],[9,'0.4'],[20,'0.4']] as const){
+      const accepted={...spin,calculationVersion:version},trace=leaf(value,'Coefficient','all','pies','factor','global','combo.coefficient')
+      const formula=factorCalculation(accepted,trace);expect(formula?.op).toBe('add');expect(formula?.value).toBe(value)
+    }
+  })
   it('reads semantic terms without regrouping independent flats or scales', () => {
     const s = fullBuild()
     s.slots[1].level = 6; s.upgrades[UPGRADE.tastyPies] = 3; s.upgrades[UPGRADE.scrumptiousPies] = 1; s.upgrades[UPGRADE.economicBoom] = 2

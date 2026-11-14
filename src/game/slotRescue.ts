@@ -1,3 +1,4 @@
+import {SAVE_LIMITS} from './limits'
 import {STARTER} from '../content/catalog'
 import {UPGRADE} from '../content/upgradeIds'
 import {createSlot} from './entities'
@@ -12,7 +13,7 @@ export function slotRescueProblem(state:GameState,now:number):string|null{
  if(!Number.isSafeInteger(now)||now<0||now>Number.MAX_SAFE_INTEGER-SLOT_RESCUE_COOLDOWN)return 'Cannot grant slots safely.'
  if(now<state.slotRescueReadyAt)return 'The slot gift is not ready yet.'
  const count=STARTER.slots.length+4+slotchaReserved(state)
- if(state.slots.length+count>256||state.nextSlot+count>999999)return 'Make room for the starter slots.'
+ if(state.slots.length+count>SAVE_LIMITS.slots||state.nextSlot+count>SAVE_LIMITS.nextSlot)return 'Make room for the starter slots.'
  return null
 }
 // Operates on the engine's private economic draft; all grants share one commit.

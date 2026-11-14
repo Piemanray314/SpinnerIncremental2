@@ -50,8 +50,6 @@ export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void 
     // repeatedly relayout the inventory; real titles receive one final write.
     if(!surface&&typeof document!=='undefined'){surface=document.createElement('div');surface.setAttribute('aria-hidden','true');Object.assign(surface.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',contain:'strict',visibility:'hidden',overflow:'hidden',pointerEvents:'none'});document.body.append(surface)}
     if(surface){
-      surface.setAttribute('aria-hidden','true')
-      Object.assign(surface.style,{position:'fixed',left:'0',top:'0',width:'0',height:'0',contain:'strict',visibility:'hidden',overflow:'hidden',pointerEvents:'none'})
       for(const [index,search] of searches.entries()){
         const {style,fit}=search,probe=probes[index]??document.createElement('strong')
         if(!probes[index]){probes[index]=probe;surface.append(probe)}
@@ -78,7 +76,7 @@ export function fitListTitles(list:HTMLElement,watch?:CollectionWatch):()=>void 
       })
     }
     for(const search of searches){write(search.title,search.best);cache.set(search.title,search.fit)}
-    }finally{for(const probe of probes)probe.textContent=''}
+    }finally{for(const search of searches)if(search.probe!==search.title)search.probe.textContent=''}
   }
   const observer=watch?null:collectionObserver(list)
   const subscription=watch??observer!.watch

@@ -1,3 +1,4 @@
+import {SAVE_LIMITS} from './limits'
 import {UPGRADE} from '../content/upgradeIds'
 import {SLOT_COLOR_WEIGHTS} from '../content/slotNames'
 import {SLOT_COLORS} from '../content/slotColors'
@@ -44,17 +45,17 @@ export function createRolledWheel(id:string,roll:WheelchaRoll){const {positions,
 export function acceptWheelcha(state:GameState,now:number,random:()=>number):GameState{
  if(state.prestige.feeds<FEED_UNLOCK.wheelcha)throw new RuleRejection('Unlock Wheelcha first.')
  if(state.prestige.animation||state.wheelcha.pending||state.wheelcha.offer)throw new RuleRejection('Finish the current Wheelcha result first.')
- if(state.wheels.length>=64)throw new RuleRejection('Wheel inventory is full.')
+ if(state.wheels.length>=SAVE_LIMITS.wheels)throw new RuleRejection('Wheel inventory is full.')
  if(!Number.isSafeInteger(now)||now<0||state.wheelcha.accepted>=1e15-2)throw new RuleRejection('Cannot start this wheel roll safely.')
  const price=wheelchaPrice(state.wheelcha.accepted);if(decimal(state.scraps).lt(price.scraps))throw new RuleRejection('You cannot afford this wheel roll.')
  const pending=generateWheelcha(state.wheelcha.accepted+1,now,random,[state.upgrades[UPGRADE.stackingTheWheel],state.upgrades[UPGRADE.winningFormula]])
  return {...state,scraps:minus(state.scraps,price.scraps),revision:nextRevision(state.revision),wheelcha:{...state.wheelcha,accepted:pending.id,pending}}
 }
-export function settleWheelcha(state:GameState,elapsed:number):GameState{const roll=state.wheelcha.pending;if(!roll||!Number.isFinite(elapsed)||elapsed<wheelchaDuration(roll))return state;validateWheelcha(state.wheelcha);return {...state,revision:nextRevision(state.revision),wheelcha:{...state.wheelcha,pending:null,offer:structuredClone(roll)}}}
+export function settleWheelcha(state:GameState,elapsed:number):GameState{const roll=state.wheelcha.pending;if(!roll||!Number.isFinite(elapsed)||elapsed<wheelchaDuration(roll))return state;validateWheelcha(state.wheelcha);return {...state,revision:nextRevision(state.revision),wheelcha:{...state.wheelcha,pending:null,offer:roll}}}
 export interface WheelchaClaim {id:number;startedAt:number;scrap?:boolean;confirmedCount?:number}
 export function claimWheelcha(state:GameState,request:WheelchaClaim):GameState{
  const offer=state.wheelcha.offer;if(!offer||offer.id!==request.id||offer.startedAt!==request.startedAt)throw new RuleRejection('The wheel result changed. Review it again.')
- if(state.prestige.animation||state.wheels.length>=64)throw new RuleRejection('Cannot claim this wheel right now.')
+ if(state.prestige.animation||state.wheels.length>=SAVE_LIMITS.wheels)throw new RuleRejection('Cannot claim this wheel right now.')
  validateWheelcha(state.wheelcha);const next=economicDraft(state),id='wheelcha-'+state.prestige.feeds+'-'+offer.id;if(next.wheels.some(w=>w.id===id))throw new RuleRejection('This wheel was already claimed.')
  next.wheels.push(createRolledWheel(id,offer));notifyOwned(next,[],[id]);next.wheelcha={...next.wheelcha,offer:null,claimed:offer.id,lastWheelId:id}
  if(request.scrap){if(next.confirmScrapping&&request.confirmedCount!==next.wheels.length)throw new RuleRejection('Your collection changed. Confirm this wheel scrap again.');scrapItem(next,'wheel',id,request.confirmedCount)}

@@ -1,10 +1,11 @@
+import {PI_CHALLENGE_MS,validPiAnswer} from '../../src/services/resetProtocol'
 import { identity, profile } from './auth'
 import { CloudError, configured, cookies, cookieName, json, readJson, hash } from './http'
 import { info } from './saves'
 import { invalidateLeaderboards } from './leaderboards'
 import { piAnswer, randomPiStart } from './pi'
 import type { CloudDependencies, CloudEnv } from './types'
-const CHALLENGE_MS = 10 * 60 * 1000
+const CHALLENGE_MS = PI_CHALLENGE_MS
 interface Challenge {
   id: string
   discord_id: string | null
@@ -83,7 +84,7 @@ export async function resetRequest(
     } catch {
       /* Keep completed history if optional housekeeping is unavailable. */
     }
-    return json({ challenge: { id, start, end: start + 9, expiresAt, accountId: account } })
+    return json({ challenge: { id, start, end: start + 9, expiresAt, serverNow:now, accountId: account } })
   }
   if (
     typeof input.id !== 'string' ||
@@ -105,7 +106,7 @@ export async function resetRequest(
       409,
       'The pi challenge expired. Cancel and reopen Reset Progress.',
     )
-  const valid = /^\d{10}$/.test(input.answer) && input.answer === piAnswer(challenge.start_index)
+  const valid = validPiAnswer(input.answer) && input.answer === piAnswer(challenge.start_index)
   if (route === 'reset-verify') return json({ valid })
   if (route === 'reset-ack') {
     if (!valid || challenge.used_at === null)

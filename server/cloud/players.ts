@@ -22,8 +22,10 @@ const PLAYER_COLUMNS='p.player_id, p.name AS player_name, p.avatar_url, p.name_c
 const PROFILE_JOIN=' FROM cloud_profiles c LEFT JOIN player_profiles p ON p.discord_id = c.discord_id WHERE c.discord_id = ?1'
 const SELECT_PROFILE='SELECT c.*, '+PLAYER_COLUMNS+PROFILE_JOIN
 const SELECT_METADATA='SELECT c.discord_id, c.display_name, c.progress_epoch, c.cloud_revision, c.saved_at, c.next_allowed_at, c.last_request_id, c.last_kind, c.last_hash, c.last_expected, (c.payload IS NOT NULL) AS has_payload, '+PLAYER_COLUMNS+PROFILE_JOIN
+const SELECT_PREVIEW=SELECT_METADATA.replace('SELECT ','SELECT c.payload, ')
 export const readProfile = (env: CloudEnv, account: string): Promise<Profile> => readPlayer<Profile>(env, account, SELECT_PROFILE)
 export const readProfileMetadata = (env: CloudEnv, account: string): Promise<ProfileMetadata> => readPlayer<ProfileMetadata>(env, account, SELECT_METADATA)
+export const readProfilePreview = (env: CloudEnv, account: string): Promise<ProfileMetadata & Pick<Profile,'payload'>> => readPlayer(env,account,SELECT_PREVIEW)
 async function readPlayer<T extends Profile | ProfileMetadata>(env: CloudEnv, account: string, select: string): Promise<T> {
   const db = env.SPINNER_DB!
   let row = await db.prepare(select).bind(account).first<T>()

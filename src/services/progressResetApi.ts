@@ -1,14 +1,21 @@
+import {PI_CHALLENGE_MS,PI_LAST_START,PI_ANSWER_LENGTH} from './resetProtocol'
 import { cloudCall, readCloudAccount, CloudRequestError } from './cloudApi'
 import type { CloudInfo } from './cloudTypes'
-export interface ResetChallenge { id: string; start: number; end: number; expiresAt: number; accountId: string | null }
+export interface ResetChallenge { id: string; start: number; end: number; expiresAt: number; serverNow?:number; accountId: string | null }
 export interface ResetInput { accountId: string | null; id: string; answer: string }
 export interface ResetReceipt { resetId: string; account: CloudInfo | null }
 const object = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw)
+const expiries=new WeakMap<ResetChallenge,number>()
+export const resetChallengeRemaining=(challenge:ResetChallenge)=>Math.max(0,(expiries.get(challenge)??performance.now()+Math.min(PI_CHALLENGE_MS,Math.max(0,challenge.expiresAt-Date.now())))-performance.now())
 export async function requestResetChallenge(accountId: string | null, signal: AbortSignal): Promise<ResetChallenge> {
+  const sentAt=performance.now()
   const raw = await cloudCall('reset-challenge', signal, { accountId })
   const c = object(raw) && object(raw.challenge) ? raw.challenge : null
-  if (!c || typeof c.id !== 'string' || !/^[a-f0-9-]{36}$/.test(c.id) || !Number.isSafeInteger(c.start) || Number(c.start) < 1 || Number(c.start) > 999991 || c.end !== Number(c.start) + 9 || !Number.isSafeInteger(c.expiresAt) || Number(c.expiresAt) < 0 || c.accountId !== accountId) throw new CloudRequestError('protocol', 'Reset Progress returned an invalid challenge.')
-  return c as unknown as ResetChallenge
+  if (!c || typeof c.id !== 'string' || !/^[a-f0-9-]{36}$/.test(c.id) || !Number.isSafeInteger(c.start) || Number(c.start) < 1 || Number(c.start) > PI_LAST_START || c.end !== Number(c.start) + PI_ANSWER_LENGTH - 1 || !Number.isSafeInteger(c.expiresAt) || Number(c.expiresAt) < 0 || c.accountId !== accountId) throw new CloudRequestError('protocol', 'Reset Progress returned an invalid challenge.')
+  if(c.serverNow!==undefined&&(!Number.isSafeInteger(c.serverNow)||Number(c.serverNow)<0))throw new CloudRequestError('protocol','Reset Progress returned an invalid clock.')
+  const challenge=c as unknown as ResetChallenge
+  expiries.set(challenge,sentAt+Math.min(PI_CHALLENGE_MS,Math.max(0,challenge.expiresAt-(challenge.serverNow??Date.now()))))
+  return challenge
 }
 export async function verifyResetAnswer(input: ResetInput, signal: AbortSignal): Promise<boolean> {
   const raw = await cloudCall('reset-verify', signal, input)

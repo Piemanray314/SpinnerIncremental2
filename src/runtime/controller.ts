@@ -105,7 +105,7 @@ export class GameController {
     this.view = { ...this.view, ...update }
     for (const listener of this.listeners) listener()
   }
-  standby(message = 'Another tab is active. This tab will not change your save.') { this.hasControl = false; this.autoDue = null; this.publish({ mode: 'standby', message, saved: false }) }
+  standby(message = 'Another tab is active. This tab will not change your save.') { this.hasControl = false; this.autoDue = null; this.publish({ mode: 'standby', message, busy: this.running, saved: false }) }
   dismissFeedback = () => this.publish({ feedback: null })
   async activate() {
     if (this.running) return
@@ -143,11 +143,11 @@ export class GameController {
       this.autoDue = state.automatic && !state.pending ? this.clock.mono() + autoSpinIntervalMs(state) : null
       this.publish({ mode: 'active', state, diagnostics:this.observations(state), busy: false, message: 'Saved locally', saved: true, canRecover: false, canRepair: false, showResult: false, feedback: null })
     } catch (error) { this.handleFailure(error, phase) }
-    finally { this.running = false }
+    finally { this.running = false; if (!this.hasControl && this.view.mode === 'standby') this.publish({ busy: false }) }
   }
   private handleFailure(error: unknown, context: FailureContext) {
-    this.autoDue = null
     const failure = classifyFailure(error, context)
+    if (failure.kind !== 'rule') this.autoDue = null
     const diagnostics = [...this.view.diagnostics.slice(-19), { checkId: failure.checkId, context: failure.detail, at: this.clock.wall() }]
     const feedback = { kind: failure.kind, message: failure.message }
     if (failure.kind === 'rule') this.publish({ message: failure.message, feedback, diagnostics, busy: false })

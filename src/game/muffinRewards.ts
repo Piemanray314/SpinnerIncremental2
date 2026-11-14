@@ -9,6 +9,8 @@ export function applyMuffinRewards(result:ReturnType<typeof calculateResourceRew
  if(feeds)pies=operation('multiply',[pies,leaf(amount(decimal(feeds).plus(1).pow(2)),'Muffin Monster Pie Multiplier','feeding','pies','factor','global')],'Muffin Monster Pie Multiplier','feeding','pies','pies','reward')
  if(levels[2])pies=operation('power',[pies,leaf(amount(decimal(1).plus(decimal(levels[2]).times('.001'))),'Raisin Muffin','muffins','pies','factor','global')],'Raisin Muffin','muffins','pies','pies','reward')
  const scale=(trace:Trace):Trace=>{
+  // Additive resource production never contains physical wheel travel.
+  if(trace.term==='reward.resourceRotations'||trace.term==='reward.scraps')return trace
   if(trace.term==='travel.rotations')return operation('multiply',[trace,leaf(amount(1+2*levels[1]),'Chocolate Chip Muffin','muffins','rotations','factor','global')],'Chocolate Chip Muffin','muffins','rotations','rotations','travel')
   if(!trace.children.length)return trace
   const [left,right]=trace.children,nextLeft=scale(left),nextRight=scale(right)

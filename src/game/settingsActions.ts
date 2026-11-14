@@ -2,7 +2,7 @@ import {decimal,isAmount} from './numbers'
 import { nextRevision } from './revision'
 import { validGuiScale } from '../content/guiScale'
 import { UPGRADE } from '../content/upgradeIds'
-import { UPGRADES } from '../content/upgrades'
+import { UPGRADE_BY_ID } from '../content/upgrades'
 import { SPIN_RESULT_MODES } from './spinResults'
 import { GUIDE_DESTINATIONS, guideDestinationUnlocked, isGuideDestination } from './guideHints'
 import { upgradeVisible } from './guide'
@@ -89,7 +89,7 @@ export function settingsAction(state: GameState, action: SettingsAction): GameSt
       if (!Number.isInteger(action.step) || action.step < 0 || action.step > state.guide.step) throw new RuleRejection('Unknown quest notice.')
       return (state.guide.seenQuestStep ?? -1) >= action.step ? state : change(state, { guide: { ...state.guide, seenQuestStep: action.step } })
     case 'seen-upgrade': {
-      const definition = UPGRADES.find(u => u.id === action.upgradeId)
+      const definition = UPGRADE_BY_ID.get(action.upgradeId)
       if (!definition || !upgradeVisible(state, definition) || definition.requires && !state.upgrades[definition.requires]) throw new RuleRejection('This upgrade is not visible yet.')
       return state.guide.seenUpgrades?.[action.upgradeId] === state.guide.step ? state : change(state, { guide: { ...state.guide, seenUpgrades: { ...state.guide.seenUpgrades, [action.upgradeId]: state.guide.step } } })
     }

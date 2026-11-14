@@ -16,7 +16,6 @@ function baseDigit(base:Amount):number{
  const pair=digits.length===1?digits+digits:digits.slice(-2)
  return (Number(pair[0])+Number(pair[1]))%10
 }
-export const slotBaseWord=(base:Amount)=>LEGACY_BASE_WORDS[baseDigit(base)]??''
 function nameParts(quality:number,purity:number,base:Amount,color:SlotColor,wordIndex:number,kind:SlotchaKind){
  assertItemRatings(quality,purity)
  if(!Object.hasOwn(SLOT_COLOR_WORDS,color)||!Number.isInteger(wordIndex)||wordIndex<0||wordIndex>=SLOT_COLOR_WORDS[color].length||!Object.hasOwn(SLOT_TYPE_WORDS,kind))throw new CalculationError('SLOT_NAME_INPUT','Invalid slot-name input.')

@@ -1,3 +1,4 @@
+import {collectionMetadata} from '../src/ui/collectionMetadata'
 import {settleAndClaim} from './slotchaHelpers'
 import { describe,it,expect,vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -6,7 +7,7 @@ import { capacityFor } from '../src/game/itemMath'
 import { freshState,transact,acceptSpin,settleSpin } from '../src/game/engine'
 import { acceptSlotcha } from '../src/game/slotcha'
 import { slotchaPhase,slotchaDuration } from '../src/game/slotchaTiming'
-import { generatedSlotName,slotBaseWord } from '../src/game/slotNames'
+import { generatedSlotName } from '../src/game/slotNames'
 import { SLOT_COLOR_WEIGHTS } from '../src/content/slotNames'
 import { weightedChoice } from '../src/game/weightedWheel'
 import { UPGRADE } from '../src/content/upgradeIds'
@@ -14,7 +15,7 @@ import { createSlot } from '../src/game/entities'
 import { screenUnread } from '../src/game/notifications'
 import { decodeArchivedSave as decodeSave,encodeSave } from '../src/persistence/codec'
 import { SaveRepository } from '../src/persistence/repository'
-import { ownedRatings,ratingMatches,slotSubtype,wheelHasSubtype } from '../src/ui/itemFilters'
+import { ratingMatches,slotSubtype,matchesWheelFilters,defaultFilters } from '../src/ui/itemFilters'
 import { SlotList } from '../src/ui/SlotList'
 import { WheelList } from '../src/ui/WheelList'
 import { ClearNotifications } from '../src/ui/ClearNotifications'
@@ -71,7 +72,7 @@ describe('weighted cosmetics and frozen slot naming',()=>{
   expect(generatedSlotName(20,20,'10','white',4,'pies')).toBe('Perfect Sussy Everlasting Pie Slot')
  })
  it('rounds only for the base adjective, using normalized significant digits without converting huge amounts',()=>{
-  for(const [base,word] of [['0.1','Sussy'],['0.2','Slimy'],['0.3','Stinky'],['0.4','Scary'],['0.5','Silly'],['1.235','Stinky'],['1.245',''],['9.995','Sussy'],['1e+1000','Sussy'],['1e-1000','Sussy']])expect(slotBaseWord(base)).toBe(word)
+  for(const [base,word] of [['0.1','Sussy'],['0.2','Slimy'],['0.3','Stinky'],['0.4','Scary'],['0.5','Silly'],['1.235','Stinky'],['1.245',''],['9.995','Sussy'],['1e+1000','Sussy'],['1e-1000','Sussy']])expect(generatedSlotName(1,1,base,'brown',0,'pies')).toBe(['Useless',word,'Wood','Pie','Slot'].filter(Boolean).join(' '))
  })
  it('freezes color and word choice before saving and grants the same name once after all four holds',()=>{
   const state=acceptSlotcha(unlocked(),1000,samples([0,.99,.8,.35,.9,.999]))
@@ -112,10 +113,10 @@ describe('tab notifications and shared inventory filters',()=>{
  })
  it('compares both ratings consistently and exposes only owned dropdown values',()=>{
   const state=freshState(),slot=createSlot('s6','rotation');slot.quality=4;slot.purity=2;state.slots.push(slot);state.inventory.push(slot.id);state.nextSlot=7
-  expect(ownedRatings(state.slots,'quality')).toEqual([1,4]);expect(ownedRatings(state.slots,'purity')).toEqual([1,2])
+  expect(collectionMetadata(state.slots,slot=>slot.color).qualities).toEqual([1,4]);expect(collectionMetadata(state.slots,slot=>slot.color).purities).toEqual([1,2])
   expect(ratingMatches(4,2,'At Least')).toBe(true);expect(ratingMatches(4,2,'At Most')).toBe(false);expect(ratingMatches(4,2,'Exactly')).toBe(false)
   expect(ratingMatches(4,null,'Exactly')).toBe(true)
-  expect(slotSubtype(slot)).toBe('rotations');expect(wheelHasSubtype(state,state.wheels[0],'pies')).toBe(true)
+  expect(slotSubtype(slot)).toBe('rotations');expect(matchesWheelFilters(state,state.wheels[0],{...defaultFilters(),subtype:'pies'})).toBe(true)
   const html=renderToStaticMarkup(<SlotList state={state} selectedId={null} onSelect={()=>{}} />)
   expect(html).toContain('Filter Subtype');expect(html).toContain('Rating Condition')
   expect(html).toContain('<option value="4">4</option>');expect(html).not.toContain('<option value="3">3</option>')

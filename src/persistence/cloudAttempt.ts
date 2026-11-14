@@ -79,18 +79,12 @@ export function readCloudAttempt(factory: IDBFactory): Promise<CloudAttempt | nu
         fail(e)
       }
     }
-  })
+  }, 'readonly')
 }
 export function prepareCloudAttempt(
   factory: IDBFactory,
   attempt: CloudAttempt,
 ): Promise<CloudAttempt> {
-  const wire = {
-    version: 1,
-    kind: attempt.kind,
-    input: { ...attempt.input },
-    snapshot: encodeSave(attempt.state),
-  }
   return transaction(factory, (store, done, fail) => {
     const r = store.get(CLOUD_ATTEMPT)
     r.onsuccess = () => {
@@ -104,6 +98,12 @@ export function prepareCloudAttempt(
           done(pending)
           return
         }
+  const wire = {
+    version: 1,
+    kind: attempt.kind,
+    input: { ...attempt.input },
+    snapshot: encodeSave(attempt.state),
+  }
         store.put(wire, CLOUD_ATTEMPT)
         done(decode(wire)!)
       } catch (e) {

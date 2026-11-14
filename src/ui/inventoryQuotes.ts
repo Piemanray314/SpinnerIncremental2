@@ -9,7 +9,7 @@ type Quotes={one:PurchaseQuote;max:PurchaseQuote}
 export function createInventoryQuotes(){
   const cache=new Map<string,Quotes>()
   return (state:Pick<GameState,'pies'|'rotations'|'scraps'|'muffins'>,item:SlotInstance|WheelInstance,kind:'slot'|'wheel'):Quotes=>{
-    const key=JSON.stringify([kind,item.definitionId,item.level,item.quality,item.purity,'tier' in item?item.tier:null,'baseValue' in item?item.baseValue:null,...CURRENCIES.map(currency=>state[currency])])
+    const key=JSON.stringify([kind,item.definitionId,item.level,item.quality,item.purity,'tier' in item?item.tier:null,'baseValue' in item?item.baseValue:null,'wheelcha' in item&&!!item.wheelcha,...CURRENCIES.map(currency=>state[currency])])
     const previous=cache.get(key)
     if(previous)return previous
     let result:Quotes
@@ -21,7 +21,11 @@ export function createInventoryQuotes(){
       result={one:quoteWheelLevels(state,wheel,1),max:quoteWheelLevels(state,wheel,'max')}
     }
     if(cache.size>=512)cache.delete(cache.keys().next().value!)
+    for(const quote of [result.one,result.max]){Object.freeze(quote.costs);if(quote.problem)Object.freeze(quote.problem);Object.freeze(quote)}
+    Object.freeze(result)
     cache.set(key,result)
     return result
   }
 }
+
+export const readInventoryQuotes=createInventoryQuotes()

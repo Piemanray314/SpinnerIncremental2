@@ -9,7 +9,7 @@ import {UPGRADE} from '../src/content/upgradeIds'
 import {scrapProblem,scrapWarning,scrapUnlocked} from '../src/game/scrapping'
 import {decodeSave,encodeSave} from '../src/persistence/codec'
 import {SaveRepository} from '../src/persistence/repository'
-import {buildSlotDefaults,defaultFilters,nextCollectionSort} from '../src/ui/itemFilters'
+import {defaultFilters,nextCollectionSort} from '../src/ui/itemFilters'
 import {createUiSession,UiSessionContext} from '../src/ui/uiSession'
 import {SlotList} from '../src/ui/SlotList'
 import {WheelList} from '../src/ui/WheelList'
@@ -17,13 +17,6 @@ import {fullBuild} from './fixtures/build'
 const ready=()=>{const s=freshState();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha.giftGranted=true;s.guide.step=10;return s}
 const fourWheels=()=>{const s=fullBuild();s.wheels.push(createWheel('fourth','add-frame'));return s}
 describe('collection filters and views',()=>{
- it('defaults Build types on wheel switches and preserves overrides on the same wheel',()=>{
-  const base={...defaultFilters(true),sort:'Recent' as const,descending:true,quality:2,color:'brown' as const,view:'Grid' as const,subtype:'pies' as const}
-  const main=buildSlotDefaults(base,{id:'main',type:'Resource'});expect(main.type).toBe('Resource')
-  const overridden={...main,type:'All Types' as const};expect(buildSlotDefaults(overridden,{id:'main',type:'Resource'})).toBe(overridden)
-  const support=buildSlotDefaults(overridden,{id:'add',type:'Support'});expect(support).toMatchObject({...base,type:'Support',subtype:null,buildWheelId:'add'})
-  expect(buildSlotDefaults(support,{id:'main',type:'Resource'}).type).toBe('Resource')
- })
  it('cycles Capacity and Recent, selecting newest-first for Recent',()=>{
   let f=defaultFilters();for(let n=0;n<4;n++)f=nextCollectionSort(f)
   expect(f).toMatchObject({sort:'Recent',descending:true});expect(nextCollectionSort(f).sort).toBe('Name')

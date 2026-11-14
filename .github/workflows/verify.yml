@@ -2,7 +2,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [main, staging, 'fix/**']
+    branches: [main, staging, 'fix/**', 'refactor/**']
 permissions:
   contents: read
 concurrency:

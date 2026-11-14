@@ -21,8 +21,8 @@ function quoteIndividual(wallet:Wallet,from:number,maximum:number,mode:BuyMode,c
     // Validate the smallest price even if a bounded scan skips the early range.
     // Positivity plus monotonicity then covers every omitted level.
     const nextPrice=price(from)
-    const balance=decimal(wallet[currency]??'0'),funded=CURRENCIES.every(c=>decimal(wallet[c]??'0').gte(0))
-    const totals=new Map<number,Amount>()
+    const balances=CURRENCIES.map(c=>decimal(wallet[c]??'0')),balance=balances[CURRENCIES.indexOf(currency)],funded=balances.every(value=>value.gte(0))
+    let affordableTotal:Amount=nextPrice
     const affordable=(count:number)=>{
       if(!funded)return false
       try{
@@ -35,7 +35,7 @@ function quoteIndividual(wallet:Wallet,from:number,maximum:number,mode:BuyMode,c
           if(next===total)break
           total=next
         }
-        totals.set(count,total)
+        affordableTotal=total
         return true
       }catch(error){if(error instanceof NumericRangeError)return false;throw error}
     }
@@ -44,7 +44,7 @@ function quoteIndividual(wallet:Wallet,from:number,maximum:number,mode:BuyMode,c
     let low=0,high=limit
     if(affordable(limit))low=limit
     else while(low+1<high){const mid=low+Math.floor((high-low)/2);if(affordable(mid))low=mid;else high=mid}
-    const cost=low?totals.get(low)!:nextPrice
+    const cost=low?affordableTotal:nextPrice
     return {count:low,costs:{[currency]:amount(cost)},from,to:from+low,capped:false,free:false}
   }catch(error){
     if(error instanceof ConfigurationError)return {count:0,costs:{},from,to:from,capped:false,unavailable:'configuration',problem:{checkId:error.checkId,detail:error.message}}

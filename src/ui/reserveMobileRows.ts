@@ -6,7 +6,7 @@ export function reserveMobileRows(list: HTMLElement,watch?:CollectionWatch): () 
   const measure = () => {
     if(stopped)return
     if (!mobile.matches) { list.style.removeProperty('--minimum-two-rows'); return }
-    const allRows = list.querySelectorAll<HTMLElement>('.item-row')
+    const allRows = list.querySelectorAll<HTMLElement>(list.classList?.contains('item-grid')?'.item-row':'.item-row:nth-child(-n+2)')
     const rows = Array.from({length:Math.min(2,allRows.length)},(_,index)=>allRows[index])
     const style = getComputedStyle(list)
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)

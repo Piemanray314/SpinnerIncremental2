@@ -2,7 +2,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {Slotcha} from '../src/ui/Slotcha'
 import {feedFrame} from '../src/presentation/feedAnimation'
 import {createSlot} from '../src/game/entities'
-import {generateCurrentSlotcha} from '../src/game/slotcha'
+import {generateRetainedSlotchaV6} from '../src/game/slotcha'
 import {describe,it,expect,vi} from 'vitest'
 import {IDBFactory} from 'fake-indexeddb'
 import {freshState,acceptSpin,settleSpin,transact} from '../src/game/engine'
@@ -99,7 +99,7 @@ describe('Muffin Monster',()=>{
   expect(n.pending!.rotations.value).toBe(amount(decimal(base.rotations.value).plus(travel.times(8))));expect(decodeSave(encodeSave(n)).pending).toEqual(n.pending)
  })
  it('preserves accepted Play15 and Slotcha6 inputs while adding muffin fields to schema22',()=>{
-  const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha={...s.slotcha,accepted:4,settled:3,freeUsed:1,paidAttempts:3,lastSlotId:'s5',pending:generateCurrentSlotcha(4,1000,random,s.upgrades)}
+  const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;s.slotcha={...s.slotcha,accepted:4,settled:3,freeUsed:1,paidAttempts:3,lastSlotId:'s5',pending:generateRetainedSlotchaV6(4,1000,random,s.upgrades)}
   const accepted=acceptSpin(s,1000,random);accepted.pending!.calculationVersion=15;for(const landing of accepted.pending!.landings)delete landing.wheelBaseCriticalChance;delete accepted.pending!.feeds;delete accepted.pending!.muffins
   const wire=encodeSave(accepted),old={...wire,version:22,guide:{step:12,welcomeDismissed:true},rulesRevision:'rules-3',upgradeCatalog:[...V21_UPGRADE_IDS],upgrades:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgrades[id]])),upgradeSpending:Object.fromEntries(V21_UPGRADE_IDS.map(id=>[id,wire.upgradeSpending[id]]))}
   delete (old as {wheelcha?:unknown}).wheelcha;const n=decodeSave(old);expect(n.pending).toEqual(accepted.pending);expect(n.slotcha.pending).toEqual(s.slotcha.pending);expect(n.slotcha.paidAttempts).toBe(3);expect(n.slotcha.freeUsed).toBe(1)

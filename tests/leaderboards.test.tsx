@@ -1,3 +1,4 @@
+import {leaderboardSnapshot} from '../server/cloud/leaderboards'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {leaderboardTotals} from '../src/services/leaderboardTotals'
@@ -116,11 +117,11 @@ describe('D1 lifetime leaderboards',()=>{
  })
 })
 function clientFixture(storage=new Map<string,string>()){
- let now=1000,t=totals('5'),callback=()=>{},interval=0,cancelled=0
+ let now=1000,mono=0,t=totals('5'),callback=()=>{},interval=0,cancelled=0
  const api={read:vi.fn(async(_signal:AbortSignal)=>{void _signal;return {snapshot:snapshot(now)}}),submit:vi.fn(async(_account:string,_totals:LeaderboardTotals,_signal:AbortSignal)=>{void _account;void _totals;void _signal;return {snapshot:snapshot(now),nextAllowedAt:now+60000}})}
- const client=new LeaderboardClient({api,now:()=>now,totals:()=>t,repeat:(cb,ms)=>{callback=cb;interval=ms;return()=>{cancelled++}},storage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{storage.set(k,v)}}})
+ const client=new LeaderboardClient({api,now:()=>now,mono:()=>mono,totals:()=>t,repeat:(cb,ms)=>{callback=cb;interval=ms;return()=>{cancelled++}},storage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{storage.set(k,v)}}})
  const flush=async()=>{for(let i=0;i<5;i++)await Promise.resolve()}
- return {client,api,storage,flush,setTotals:(value:LeaderboardTotals)=>{t=value},advance:(n:number)=>{now+=n},tick:()=>callback(),interval:()=>interval,cancelled:()=>cancelled}
+ return {client,api,storage,flush,setTotals:(value:LeaderboardTotals)=>{t=value},advance:(n:number)=>{now+=n;mono+=n},shiftWall:(n:number)=>{now+=n},tick:()=>callback(),interval:()=>interval,cancelled:()=>cancelled}
 }
 describe('leaderboard browser-client lifecycle',()=>{
  it('submits initially and every 15 minutes with current totals; manual refresh submits too',async()=>{
@@ -148,6 +149,11 @@ describe('leaderboard browser-client lifecycle',()=>{
  it('keeps cached data on failure and treats server cooldown as read-only fallback',async()=>{
   const f=clientFixture();f.api.submit.mockRejectedValue(new CloudRequestError('leaderboard_cooldown','Wait',61000));f.client.start(user,true);await f.flush();expect(f.api.read).toHaveBeenCalledTimes(1);expect(f.client.getSnapshot()).toMatchObject({busy:false,nextAllowedAt:61000})
   const before=f.client.getSnapshot().data;f.advance(60000);f.api.submit.mockRejectedValue(new Error('Network fixture'));await f.client.refresh();expect(f.client.getSnapshot().data).toBe(before);expect(f.client.getSnapshot().message).toContain('could not refresh');f.client.stop()
+ })
+ it.each([-86400000,86400000])('bounds active waits by monotonic time despite wall clock shift %s',async shift=>{
+  const f=clientFixture();f.client.start(null,true);f.client.open();await f.flush()
+  f.shiftWall(shift);f.advance(59999);await f.client.refresh();expect(f.api.read).toHaveBeenCalledTimes(1)
+  f.advance(1);await f.client.refresh();expect(f.api.read).toHaveBeenCalledTimes(2);f.client.stop()
  })
  it('ignores corrupt public caches and keeps economics/saves unchanged',async()=>{
   const cache=new Map([[LEADERBOARD_CACHE_KEY,'{"version":99}']]),f=clientFixture(cache),s=freshState(),before=encodeSave(s)
@@ -230,4 +236,17 @@ describe('additive leaderboard migration',()=>{
    expect(db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name IN ('leaderboard_feeds','leaderboard_muffins')").all()).toHaveLength(2)
   }finally{db.close()}
  })
+})
+
+it('does not let a delayed older-generation board build replace a newer cache',async()=>{
+ let generation=0,hold=true,queries=0,resume!:(value:{results:never[]})=>void
+ const blocked=new Promise<{results:never[]}>(resolve=>{resume=resolve})
+ const database={prepare:(sql:string)=>sql.includes('SELECT generation')?{first:async()=>({generation})}:{bind:()=>({all:()=>{queries++;return hold?blocked:Promise.resolve({results:[]})}})}}
+ const env={SPINNER_DB:database} as unknown as CloudEnv
+ const old=leaderboardSnapshot(env,1000)
+ for(let i=0;i<5;i++)await Promise.resolve()
+ hold=false;generation=1
+ const fresh=await leaderboardSnapshot(env,2000)
+ resume({results:[]});await old
+ expect(await leaderboardSnapshot(env,2001)).toBe(fresh);expect(queries).toBe(10)
 })

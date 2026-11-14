@@ -8,7 +8,7 @@ import {WheelReplacementDialog} from './WheelReplacementDialog'
 import {reconcileBuildMemory} from './buildMemory'
 import type {BuildMemory} from './uiSession'
 import {useOwnershipIndex} from './ownershipContext'
-import {SlotValueContext} from './slotValueDisplay'
+import {SlotValueProvider} from './SlotValueProvider'
 import {secondSupportId} from '../game/guide'
 import {GuideBadge} from './GuideBadge'
 import {spinEditProblem} from '../game/actionRules'
@@ -78,10 +78,9 @@ export function BuildEditor({state,disabled,action,openItem,selection=null,focus
   if(target.kind==='inventory'){setRemembered(previous=>({...previous,inventoryId:item.id,position:null,lastSelected:'list-slot',lastSlotSource:'list-slot'}));return}
   setRemembered(previous=>({...previous,wheelId:item.kind==='wheel'?item.id:'wheelId' in target?target.wheelId:previous.wheelId,buildPosition:target.kind==='empty'?target.position:physicalPosition,position:item.kind==='slot'?target.position:null,lastSelected:item.kind==='wheel'?'list-wheel':'wheel-position',lastSlotSource:'wheel-position'}))
  }})
- const context={mode:valueMode,wheelId:wheel?.id}
  const cycleIndex=kind==='wheel'?physicalPosition:index.activeIds.indexOf(wheel?.id??''),cycleCount=kind==='wheel'?positions.length:index.activeIds.length
  const canAdd=selectedWheel&&wheelDefinition(selectedWheel).roles.includes('support')&&!index.active.has(selectedWheel.id)&&index.activeIds.length-1<capacity
- return <SlotValueContext.Provider value={context}><section ref={dragRoot} className={'screen build-screen'+(state.dragAndDrop?' build-drag-enabled':'')}>
+ return <SlotValueProvider mode={valueMode} wheelId={wheel?.id}><section ref={dragRoot} className={'screen build-screen'+(state.dragAndDrop?' build-drag-enabled':'')}>
   <div className="screen-heading"><h1>Build{state.pending&&<small className="build-spin-warning">Cannot be edited during a wheel spin</small>}</h1><ClearNotifications state={state} context="Build" action={action} disabled={notificationsDisabled}/></div>
   <ItemTabs idPrefix="build-items" action={action} state={state} context="Build" kind={kind} select={setKind}/>
   <div className="collection-panel" id="build-items-panel" role="tabpanel" aria-labelledby={'build-items-tab-'+kind}><div className="split-screen build-columns">
@@ -105,5 +104,5 @@ export function BuildEditor({state,disabled,action,openItem,selection=null,focus
   {state.dragAndDrop&&wheel&&<div hidden aria-hidden="true">{wheel.slots.map(id=>{const slot=id?index.slots.get(id):null;return slot?<span key={slot.id} data-build-thumbnail={slot.id}><ItemThumbnail color={slotColor(slot)} effect={slotDefinition(slot).effect} tier={slot.tier} quality={slot.quality} purity={slot.purity}/></span>:null})}</div>}
   {scrapping&&<ScrapDialog names={[index.slots.get(scrapping.id)?.name??scrapping.id]} warning={scrapping.warning} problem={confirmProblem??(changedScrap?'Your collection changed. Review the slot again.':null)} disabled={disabled} cancel={()=>setScrapping(null)} confirm={()=>{action({type:'scrap-equipped',wheelId:scrapping.wheelId,position:scrapping.position,slotId:scrapping.id,confirmedCount:scrapping.warning.count});setScrapping(null)}}/>}
   {replacing&&<WheelReplacementDialog disabled={disabled} problem={replaceProblem} cancel={()=>setReplacing(null)} confirm={()=>{if(replaceProblem)return;action({...replacing.action,confirmedSlots:replacing.slots});setWheelId(replacing.action.selectedWheelId);setPosition(null);setReplacing(null)}}/>}
- </section></SlotValueContext.Provider>
+ </section></SlotValueProvider>
 }

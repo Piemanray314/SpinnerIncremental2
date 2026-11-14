@@ -1,0 +1,712 @@
+[
+  {
+    "seed": 1,
+    "draws": 18,
+    "roll": {
+      "version": 2,
+      "upgrades": [
+        80,
+        50
+      ],
+      "id": 1,
+      "startedAt": 1000,
+      "stageMs": 3000,
+      "pauseMs": 1000,
+      "paidScraps": "10",
+      "stages": [
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 90
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1307.0625574607402,
+            "to": 227.0625574607402
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 2,
+            "from": 0,
+            "travel": 1258.4728683717549,
+            "to": 178.47286837175488
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 89
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1186.2420250754803,
+            "to": 106.24202507548034
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1421.804293692112,
+            "to": 341.80429369211197
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 88
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1306.973392451182,
+            "to": 226.973392451182
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 3,
+            "from": 0,
+            "travel": 1161.085333507508,
+            "to": 81.08533350750804
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 87
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1239.7721145953983,
+            "to": 159.7721145953983
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1434.062435142696,
+            "to": 354.0624351426959
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 86
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1209.8714256752282,
+            "to": 129.87142567522824
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1349.837589059025,
+            "to": 269.83758905902505
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 85
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1287.9440034460276,
+            "to": 207.94400344602764
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 2,
+            "from": 0,
+            "travel": 1227.3515289276838,
+            "to": 147.35152892768383
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 84
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1138.7038827035576,
+            "to": 58.70388270355761
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1355.3726690076292,
+            "to": 275.37266900762916
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 83
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1086.8954536970705,
+            "to": 6.895453697070479
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 4,
+            "from": 0,
+            "travel": 1130.0806460157037,
+            "to": 50.08064601570368
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 82
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1322.3248189408332,
+            "to": 242.3248189408332
+          }
+        }
+      ],
+      "result": {
+        "positions": 5,
+        "quality": 2,
+        "purity": 3,
+        "baseCapacity": 6,
+        "baseCriticalChance": 10,
+        "color": "orange"
+      }
+    },
+    "wheel": {
+      "scrapProtected": false,
+      "combo": {
+        "color": null,
+        "count": 0
+      },
+      "id": "baseline-wheel",
+      "definitionId": "add-frame",
+      "name": "Basic Support",
+      "level": 0,
+      "quality": 2,
+      "purity": 3,
+      "priceRevision": "wheel-6",
+      "slots": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "angle": 324,
+      "lastUpgradeCost": "0",
+      "wheelcha": {
+        "color": "orange",
+        "baseCapacity": 6,
+        "baseCriticalChance": 10
+      }
+    }
+  },
+  {
+    "seed": 37,
+    "draws": 4,
+    "roll": {
+      "version": 2,
+      "upgrades": [
+        80,
+        50
+      ],
+      "id": 1,
+      "startedAt": 1000,
+      "stageMs": 3000,
+      "pauseMs": 1000,
+      "paidScraps": "10",
+      "stages": [
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 90
+              }
+            ],
+            "index": 1,
+            "from": 0,
+            "travel": 1211.5417609456927,
+            "to": 131.54176094569266
+          }
+        },
+        {
+          "kind": "bonus",
+          "roll": {
+            "entries": [
+              {
+                "value": "fewer",
+                "weight": 25
+              },
+              {
+                "value": "capacity",
+                "weight": 25
+              },
+              {
+                "value": "purity",
+                "weight": 15
+              },
+              {
+                "value": "quality",
+                "weight": 15
+              },
+              {
+                "value": "critical",
+                "weight": 10
+              },
+              {
+                "value": "more",
+                "weight": 10
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1384.6536588482559,
+            "to": 304.6536588482559
+          }
+        },
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 89
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1426.509922882542,
+            "to": 346.509922882542
+          }
+        }
+      ],
+      "result": {
+        "positions": 7,
+        "quality": 1,
+        "purity": 1,
+        "baseCapacity": 4,
+        "baseCriticalChance": 0,
+        "color": "orange"
+      }
+    },
+    "wheel": {
+      "scrapProtected": false,
+      "combo": {
+        "color": null,
+        "count": 0
+      },
+      "id": "baseline-wheel",
+      "definitionId": "add-frame",
+      "name": "Basic Support",
+      "level": 0,
+      "quality": 1,
+      "purity": 1,
+      "priceRevision": "wheel-6",
+      "slots": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "angle": 334.2857142857143,
+      "lastUpgradeCost": "0",
+      "wheelcha": {
+        "color": "orange",
+        "baseCapacity": 4,
+        "baseCriticalChance": 0
+      }
+    }
+  },
+  {
+    "seed": 912,
+    "draws": 2,
+    "roll": {
+      "version": 2,
+      "upgrades": [
+        80,
+        50
+      ],
+      "id": 1,
+      "startedAt": 1000,
+      "stageMs": 3000,
+      "pauseMs": 1000,
+      "paidScraps": "10",
+      "stages": [
+        {
+          "kind": "hit",
+          "roll": {
+            "entries": [
+              {
+                "value": "red",
+                "weight": 40
+              },
+              {
+                "value": "green",
+                "weight": 90
+              }
+            ],
+            "index": 0,
+            "from": 0,
+            "travel": 1439.855734538287,
+            "to": 359.8557345382869
+          }
+        }
+      ],
+      "result": {
+        "positions": 8,
+        "quality": 1,
+        "purity": 1,
+        "baseCapacity": 4,
+        "baseCriticalChance": 0,
+        "color": "blue"
+      }
+    },
+    "wheel": {
+      "scrapProtected": false,
+      "combo": {
+        "color": null,
+        "count": 0
+      },
+      "id": "baseline-wheel",
+      "definitionId": "add-frame",
+      "name": "Basic Support",
+      "level": 0,
+      "quality": 1,
+      "purity": 1,
+      "priceRevision": "wheel-6",
+      "slots": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "angle": 337.5,
+      "lastUpgradeCost": "0",
+      "wheelcha": {
+        "color": "blue",
+        "baseCapacity": 4,
+        "baseCriticalChance": 0
+      }
+    }
+  }
+]

@@ -1,3 +1,6 @@
+import {FEED_UNLOCK} from './featureGates'
+import {SAVE_LIMITS} from './limits'
+import {hasSlotchaChoices} from './slotchaTypes'
 import {muffinSlotchaTypes,muffinSlotchaBases} from './slotchaRules'
 import {currentSlotchaPrice,freeSlotchaRemaining,slotchaHasCooldown} from './slotchaPricing'
 import {slotchaInputs,slotchaRatings,slotchaTypes} from './slotchaRules'
@@ -37,7 +40,7 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
   if (!Number.isFinite(now) || now < 0 || state.slotcha.accepted >= Number.MAX_SAFE_INTEGER - 1) throw new CalculationError('SLOTCHA_INPUT', 'Cannot start this slot roll safely.')
   const cooldown=!options.devLocal&&slotchaHasCooldown(state)
   if (cooldown && now < state.slotcha.readyAt) throw new RuleRejection('Wait for the next slot roll.')
-  if (state.slots.length >= 256 || state.nextSlot >= 999999) throw new RuleRejection('The prototype inventory limit has been reached.')
+  if (state.slots.length >= SAVE_LIMITS.slots || state.nextSlot >= SAVE_LIMITS.nextSlot) throw new RuleRejection('The prototype inventory limit has been reached.')
   const free=freeSlotchaRemaining(state)>0,price=currentSlotchaPrice(state)
   validatePrice(price)
   const costs = priceCosts(price)
@@ -48,7 +51,7 @@ export function acceptSlotcha(state: GameState, now: number, random: () => numbe
 // Instant acquisition uses the same sampling/payment path; only presentation is skipped.
 // The ordinary descriptor remains intact so result previews and claims are identical.
 export function acceptInstantSlotcha(state:GameState,now:number,random:()=>number,options:{devLocal?:boolean}={}):GameState{
- if(state.prestige.feeds<3)throw new RuleRejection('Complete three feeds to unlock Instant Roll.')
+ if(state.prestige.feeds<FEED_UNLOCK.instantRoll)throw new RuleRejection('Complete three feeds to unlock Instant Roll.')
  const next=acceptSlotcha(state,now,random,options)
  return {...next,slotcha:{...next.slotcha,pending:null,offer:next.slotcha.pending}}
 }
@@ -56,16 +59,16 @@ export function settleSlotcha(state: GameState, elapsed: number): GameState {
   const roll = state.slotcha.pending
   if (!roll || !Number.isFinite(elapsed) || elapsed < slotchaDuration(roll)) return state
   validateSlotcha(state.slotcha)
-  if ((roll.version === 4||roll.version === 5||roll.version===6||(roll.version===7||roll.version===8))) return { ...state, revision: nextRevision(state.revision), slotcha: { ...state.slotcha, pending:null, offer:structuredClone(roll) } }
+  if (hasSlotchaChoices(roll)) return { ...state, revision: nextRevision(state.revision), slotcha: { ...state.slotcha, pending:null, offer:roll } }
   const next = structuredClone(state), slot = createRolledSlot('s' + next.nextSlot++, roll)
-  if (next.slots.length >= 256) throw new CalculationError('SLOTCHA_CAPACITY', 'The reserved inventory position is missing.')
+  if (next.slots.length >= SAVE_LIMITS.slots) throw new CalculationError('SLOTCHA_CAPACITY', 'The reserved inventory position is missing.')
   next.slots.push(slot); next.inventory.push(slot.id); notifyOwned(next, [slot.id], [])
   next.slotcha = { ...next.slotcha, pending: null, settled: roll.id, readyAt: roll.cooldownMs ? roll.startedAt + slotchaDuration(roll) + roll.cooldownMs : 0, lastSlotId: slot.id }
   next.revision=nextRevision(next.revision)
   return next
 }
 
-export function generateCurrentSlotcha(id:number,now:number,random:()=>number,upgrades:GameState['upgrades'],pricingLevel=upgrades[UPGRADE.bargain]):Extract<SlotchaRoll,{version:6}>{
+export function generateRetainedSlotchaV6(id:number,now:number,random:()=>number,upgrades:GameState['upgrades'],pricingLevel=upgrades[UPGRADE.bargain]):Extract<SlotchaRoll,{version:6}>{
  const rules={...slotchaInputs(upgrades),bargainLevel:pricingLevel}
  const type=rollWeighted(slotchaTypes(rules),random),quality=rollWeighted(slotchaRatings(rules,'quality'),random),purity=rollWeighted(slotchaRatings(rules,'purity'),random)
  const base=rollWeighted(SLOTCHA_BASES[rolledValue(type)],random),color=weightedChoice(SLOT_COLOR_WEIGHTS,random),wordIndex=Math.floor(uniformSample(random)*SLOT_COLOR_WORDS[color].length)

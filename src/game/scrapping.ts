@@ -6,11 +6,12 @@ import { supportCapacity } from './progression'
 import {FEED_UNLOCK} from './featureGates'
 import { RuleRejection, assertNever } from './errors'
 import type { GameState, ItemType,WheelInstance } from './types'
+type ScrapState=Pick<GameState,'slots'|'wheels'|'inventory'|'loadout'|'upgrades'> & {prestige:Pick<GameState['prestige'],'feeds'>}
 export type ScrapKind = 'slot' | 'wheel'
 // The old saved wheelScrapUnlocked flag remains historical provenance; current
 // individual and filtered wheel disposal both follow the Wheelcha milestone.
-export const scrapUnlocked=(state:GameState,kind:ScrapKind)=>kind==='slot'?state.upgrades[UPGRADE.spinningForSlots]>0:state.prestige.feeds>=FEED_UNLOCK.wheelcha
-export function scrapProblem(state:GameState,kind:ScrapKind,id:string,allowMounted=false):string|null {
+export const scrapUnlocked=(state:ScrapState,kind:ScrapKind)=>kind==='slot'?state.upgrades[UPGRADE.spinningForSlots]>0:state.prestige.feeds>=FEED_UNLOCK.wheelcha
+export function scrapProblem(state:ScrapState,kind:ScrapKind,id:string,allowMounted=false):string|null {
   if(!scrapUnlocked(state,kind))return kind==='slot'?'Unlock Slotcha before scrapping slots.':'Unlock Wheelcha before scrapping wheels.'
   switch(kind){
     case 'slot': {
@@ -27,7 +28,7 @@ export function scrapProblem(state:GameState,kind:ScrapKind,id:string,allowMount
   }
 }
 export interface ScrapWarning { count:number; category:ItemType|'Wheel'; message:string }
-export function scrapWarning(state:GameState,kind:ScrapKind,id:string):ScrapWarning|null {
+export function scrapWarning(state:ScrapState,kind:ScrapKind,id:string):ScrapWarning|null {
   if(scrapProblem(state,kind,id))return null
   if(kind==='slot'){
     const category=slotType(getSlot(state,id)),count=state.slots.filter(s=>slotType(s)===category).length
@@ -73,7 +74,7 @@ export function scrapItem(next:GameState,kind:ScrapKind,id:string,confirmedCount
 }
 
 // The engine owns atomicity; a stale/invalid selection rejects the entire draft.
-export function scrapSlots(next:GameState,ids:readonly string[]):void{
+export function scrapSlots(next:GameState,ids:readonly string[]):boolean{
  if(!Array.isArray(ids)||!ids.length||ids.length>256||new Set(ids).size!==ids.length)throw new RuleRejection('Select available slots to scrap.')
  const owned=new Map(next.slots.map(slot=>[slot.id,slot])),inventory=new Set(next.inventory),mounted=new Set(next.wheels.flatMap(wheel=>wheel.slots.filter(id=>id!==null)))
  const counts=new Map<ItemType,number>()
@@ -89,6 +90,7 @@ export function scrapSlots(next:GameState,ids:readonly string[]):void{
   consumed.add(id);counts.set(category,counts.get(category)!-1)
  }
  if(consumed.size){next.inventory=next.inventory.filter(id=>!consumed.has(id));next.slots=next.slots.filter(slot=>!consumed.has(slot.id));for(const group of NOTIFICATION_GROUPS)if(group.endsWith('Slots'))next.notifications[group]=next.notifications[group].filter(id=>!consumed.has(id));if(next.wheels.length>=4)next.wheelScrapUnlocked=true}
+ return consumed.size>0
 }
 
 // Validate every wheel before removing any; rewards and notification cleanup
@@ -117,7 +119,7 @@ export function scrapEquippedSlot(next:GameState,wheelId:string,position:number,
  scrapItem(next,'slot',id,confirmedCount)
 }
 
-export function scrapConfirmation(state:GameState,kind:ScrapKind,id:string):ScrapWarning{
+export function scrapConfirmation(state:ScrapState,kind:ScrapKind,id:string):ScrapWarning{
  const category=kind==='wheel'?'Wheel':slotType(getSlot(state,id)),count=kind==='wheel'?state.wheels.length:state.slots.filter(s=>slotType(s)===category).length
  return {category,count,message:'Are you sure you want to scrap'}
 }

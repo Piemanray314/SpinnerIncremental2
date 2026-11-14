@@ -42,7 +42,8 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
   {id:UPGRADE.comboCongo,name:'Combo Congo',category:'Wheels',description:'Increase the effective combo cap by 1 per level, up to 100.',maxLevel:COMBO_RULES_V1.maxCongoLevel,cost:{kind:'formula',formula:'congo'},requires:UPGRADE.comboGamer,refundReset:'level-only'},
   {id:UPGRADE.scalingCombo,name:'Scaling Combo',category:'Wheels',description:'Increase the exponent on matches after the first by +0.01 per level.',maxLevel:Number.MAX_SAFE_INTEGER,cost:{kind:'formula',formula:'scaling'},requires:UPGRADE.comboGamer,refundReset:'level-only'},
 ]
-export const UPGRADE_BY_ID: ReadonlyMap<UpgradeId, UpgradeDefinition> = new Map(UPGRADES.map(definition => [definition.id, definition]))
+const upgradeById = new Map(UPGRADES.map(definition => [definition.id, definition]))
+export const UPGRADE_BY_ID = Object.freeze({get:(id:UpgradeId)=>upgradeById.get(id)})
 export const freshUpgrades = (): GlobalUpgrades => Object.fromEntries(UPGRADE_IDS.map(id=>[id,0])) as GlobalUpgrades
 
 immutable(UPGRADES)

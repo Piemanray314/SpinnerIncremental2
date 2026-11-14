@@ -1,3 +1,4 @@
+import type {WheelchaState} from '../game/wheelchaTypes'
 import {validateWheelcha} from '../game/wheelcha'
 import {SAVE_LIMITS} from '../game/limits'
 import {validatePrestige} from './prestigeCodec'
@@ -44,7 +45,7 @@ export function validateUpgrades(value: unknown): asserts value is GlobalUpgrade
 export const validateSave=(raw:unknown,expectedRules=RULES_POLICY.current):GameState=>validateState(raw,expectedRules,usedCapacity)
 export const validateBeforeCapacityUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,previousUsedCapacity,true,true,validateSavedSpin,true)
 export const validateBeforeFrameUpdate=(raw:unknown,expectedRules:string):GameState=>validateState(raw,expectedRules,usedCapacity,true,true,validateSavedSpin,true)
-function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false):GameState {
+function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCapacity,oldFrames=false, copy=true, checkSpin=validateSavedSpin,allowInactiveSlots=false,checkWheelcha=validateWheelcha):GameState {
   requireCheck(record(raw), 'SAVE_SHAPE', 'The local save is not readable.')
   if (typeof raw.version === 'number' && raw.version > 29) throw new SaveProblem('SAVE_NEWER', 'This save needs a newer version of the game. It has been left untouched.')
   requireCheck(raw.version === 29, 'SAVE_VERSION', 'This save version is not supported.')
@@ -73,7 +74,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   requireCheck(!raw.automatic || raw.upgrades[UPGRADE.infiniteEnergyGlitch] > 0, 'AUTOMATIC_UNLOCK', 'Automatic spinning is not unlocked.')
   requireCheck(record(raw.creditedRefunds) && Object.entries(raw.creditedRefunds).every(([c, v]) => CURRENCIES.some(id => id === c) && isAmount(v)), 'REFUND_ACCOUNTING', 'Invalid separately credited refunds.')
   const refunds=raw.creditedRefunds
-  const funding = Object.fromEntries(CURRENCIES.map(c=>[c,plus(raw[LIFETIME_KEYS[c]] as string, refunds[c] as string ?? '0')])) as Record<(typeof CURRENCIES)[number],string>
+  const funding = Object.fromEntries(CURRENCIES.map(c=>[c,decimal(plus(raw[LIFETIME_KEYS[c]] as string, refunds[c] as string ?? '0'))])) as Record<(typeof CURRENCIES)[number],ReturnType<typeof decimal>>
   requireCheck(record(raw.upgradeSpending) && Object.keys(raw.upgradeSpending).length === UPGRADES.length, 'UPGRADE_SPENDING', 'Missing actual upgrade spending records.')
   for (const u of UPGRADES) {
     const paid = raw.upgradeSpending[u.id]
@@ -103,7 +104,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
   for (const d of raw.diagnostics) requireCheck(record(d) && text(d.checkId) && text(d.context) && typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0, 'DIAGNOSTIC_SCHEMA', 'Invalid local diagnostic.')
   try { validateSlotcha(raw.slotcha as GameState['slotcha']) } catch (error) { throw new SaveProblem('SLOTCHA_SNAPSHOT', error instanceof Error ? error.message : 'Invalid slot roll.') }
   const state = (copy ? structuredClone(raw) : raw) as unknown as GameState
-  try{validateWheelcha(state.wheelcha)}catch{throw new SaveProblem('WHEELCHA_SNAPSHOT','Invalid accepted wheel roll.')}
+  try{checkWheelcha(state.wheelcha)}catch{throw new SaveProblem('WHEELCHA_SNAPSHOT','Invalid accepted wheel roll.')}
   requireCheck(state.wheelcha.accepted===0||state.prestige.feeds>=8,'WHEELCHA_UNLOCK','Wheelcha is not unlocked.')
   requireCheck(state.wheels.length+Number(!!(state.wheelcha.pending||state.wheelcha.offer))<=64,'FRAME_COUNT','Missing reserved wheel capacity.')
 
@@ -124,10 +125,11 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
     requireCheck(Array.isArray(ids) && unique(ids) && ids.every(id => ownedIds.has(id)), 'NOTIFICATIONS', 'Invalid unread item references.')
   }
   const equipped = [state.loadout.mainWheelId, ...state.loadout.supportWheelIds].filter((id):id is string=>id!==null)
+  const equippedIds=new Set(equipped)
   requireCheck(unique(equipped) && equipped.every(id => wheelIds.has(id)), 'WHEEL_ORDER', 'Invalid wheel loadout.')
   requireCheck(state.loadout.supportWheelIds.length <= supportCapacity(state.upgrades), 'SUPPORT_CAPACITY', 'The active support count exceeds unlocked support positions.')
   requireCheck(wheelDefinition(getWheel(state, state.loadout.mainWheelId)).roles.includes('main') && state.loadout.supportWheelIds.every(id => id===null||wheelDefinition(getWheel(state, id)).roles.includes('support')), 'WHEEL_ROLE', 'A frame does not support this active role.')
-  requireCheck(allowInactiveSlots||state.wheels.every(w=>equipped.includes(w.id)||w.slots.every(id=>id===null)),'INACTIVE_WHEEL_SLOTS','Unequipped wheels cannot retain mounted slots.')
+  requireCheck(allowInactiveSlots||state.wheels.every(w=>equippedIds.has(w.id)||w.slots.every(id=>id===null)),'INACTIVE_WHEEL_SLOTS','Unequipped wheels cannot retain mounted slots.')
   for (const wheel of state.wheels) {
     const frame = wheelDefinition(wheel)
     requireCheck(wheel.slots.every(id => id === null || frame.compatibleTypes.includes(slotType(getSlot(state, id)))), 'SLOT_COMPATIBILITY', 'A slot does not fit its wheel.')
@@ -136,7 +138,7 @@ function validateState(raw:unknown,expectedRules:string,capacityAt:typeof usedCa
     try { validLevel = wheel.lastUpgradeCost === expectedWheelPayment(wheel) && decimal(wheel.lastUpgradeCost).lte(state.lifetimeRotations) } catch { /* bounded numeric range */ }
     requireCheck(validLevel, 'WHEEL_LEVEL_COST', 'A purchased wheel level disagrees with its cost or lifetime rotations. This local inconsistency does not prove cheating.')
   }
-  requireCheck(state.wheels.every(w=>equipped.includes(w.id)||w.combo.color===null&&w.combo.count===0),'COMBO_HISTORY','Inactive wheels cannot retain combos.')
+  requireCheck(state.wheels.every(w=>equippedIds.has(w.id)||w.combo.color===null&&w.combo.count===0),'COMBO_HISTORY','Inactive wheels cannot retain combos.')
   requireCheck(state.upgrades[UPGRADE.comboGamer]>0||state.wheels.every(w=>w.combo.color===null&&w.combo.count===0),'COMBO_UNLOCK','Color combos are not unlocked.')
   requireCheck(raw.pending === null || record(raw.pending), 'SPIN_SHAPE', 'Invalid in-flight spin.')
   requireCheck(raw.last === null || record(raw.last), 'SPIN_SHAPE', 'Invalid historical spin.')
@@ -160,7 +162,9 @@ function validateSavedSpin(spin: Spin) {
 // A codec scope owns freshly constructed snapshots; no cache survives a call or
 // certifies a later mutable GameState. Public validateSave still returns a copy.
 export function saveValidation(allowInactiveSlots=false) {
+  const wheels=new WeakSet<WheelchaState>()
+  const wheelcha=(value:WheelchaState)=>{if(!wheels.has(value)){validateWheelcha(value);wheels.add(value)}}
   const checked = new WeakSet<Spin>()
   const spin = (value: Spin) => { if (!checked.has(value)) { validateSavedSpin(value); checked.add(value) } }
-  return { spin, state: (raw: unknown, rules = RULES_POLICY.current) => validateState(raw, rules, usedCapacity, false, false, spin,allowInactiveSlots) }
+  return { spin, wheelcha, state: (raw: unknown, rules = RULES_POLICY.current) => validateState(raw, rules, usedCapacity, false, false, spin,allowInactiveSlots,wheelcha) }
 }

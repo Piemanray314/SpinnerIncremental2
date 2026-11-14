@@ -1,3 +1,4 @@
+import {collectionMetadata} from './collectionMetadata'
 import {useCollectionState} from './collectionState'
 import {useOwnershipIndex} from './ownershipContext'
 import {useSlotDisplay} from './slotValueDisplay'
@@ -9,8 +10,8 @@ import { useUiState } from './uiSession'
 import { useItemReveal } from './useItemReveal'
 import { SLOT_COLORS } from '../content/slotColors'
 import { maxSlotLevel, slotColor, slotDefinition } from '../game/entities'
-import type { GameState, ItemType } from '../game/types'
-import { ownedRatings, normalizedRatingFilters, defaultFilters, matchesSlotFilters, slotFilter, buildSlotDefaults } from './itemFilters'
+import type { GameState } from '../game/types'
+import { normalizedRatingFilters, defaultFilters, matchesSlotFilters, slotFilter } from './itemFilters'
 import type { CollectionFilters } from './itemFilters'
 import { CollectionRow } from './CollectionRow'
 import type {ReactNode} from 'react'
@@ -18,23 +19,23 @@ import {useMemo,useEffect} from 'react'
 import {useItemSelect} from './useItemSelect'
 import {formatNumber as numberText} from '../presentation/numbers'
 
-export function SlotList({ state, selectedId, onSelect, compact = false, availableOnly = false, notificationContext = 'Inventory', revealId, revealRequest=0, onFiltersChange, highlightRecent=notificationContext==='Inventory', buildWheel, purchases=false,filterUtility }: {
-  purchases?:boolean;filterUtility?:ReactNode;onFiltersChange?:(filters:CollectionFilters)=>void; state: GameState; selectedId: string | null; onSelect: (id: string) => void; compact?: boolean; availableOnly?: boolean; notificationContext?: 'Inventory' | 'Build'; revealId?: string; revealRequest?: number; highlightRecent?:boolean; buildWheel?:{id:string;type:ItemType}
+export function SlotList({ state, selectedId, onSelect, compact = false, availableOnly = false, notificationContext = 'Inventory', revealId, revealRequest=0, onFiltersChange, highlightRecent=notificationContext==='Inventory', purchases=false,filterUtility }: {
+  purchases?:boolean;filterUtility?:ReactNode;onFiltersChange?:(filters:CollectionFilters)=>void; state: GameState; selectedId: string | null; onSelect: (id: string) => void; compact?: boolean; availableOnly?: boolean; notificationContext?: 'Inventory' | 'Build'; revealId?: string; revealRequest?: number; highlightRecent?:boolean
 }) {
   const { formatNumber,options } = useFormatting()
   const selectItem=useItemSelect(onSelect)
   const inputs=useCollectionState(state),display=useSlotDisplay(state),index=useOwnershipIndex(state)
   const list = useItemReveal(revealId,revealRequest,notificationContext==='Inventory'?purchases:undefined)
   const [filters,setFilters]=useUiState(notificationContext==='Inventory'?'Inventory:slot':'Build:slot',remembered=>{
-    const current=buildSlotDefaults(remembered??defaultFilters(availableOnly),buildWheel),target=state.slots.find(s=>s.id===revealId)
-    return target&&current.revealRequest!==revealRequest?{...(matchesSlotFilters(state,target,normalizedRatingFilters(state.slots,current))?current:{...defaultFilters(),view:current.view,buildWheelId:current.buildWheelId}),revealRequest}:current
+    const current=remembered??defaultFilters(availableOnly),target=state.slots.find(s=>s.id===revealId)
+    return target&&current.revealRequest!==revealRequest?{...(matchesSlotFilters(state,target,normalizedRatingFilters(state.slots,current))?current:{...defaultFilters(),view:current.view}),revealRequest}:current
   })
   const {sort,descending,view='List',color,quality:qualityChoice,purity:purityChoice}=filters
   const setColor=(color:CollectionFilters['color'])=>setFilters(previous=>({...previous,color}))
-  const qualities=useMemo(()=>ownedRatings(state.slots,'quality'),[state.slots]),purities=useMemo(()=>ownedRatings(state.slots,'purity'),[state.slots])
+  const metadata=useMemo(()=>collectionMetadata(state.slots,slot=>slot.color),[state.slots]),{qualities,purities}=metadata
   const quality=qualityChoice!==null&&qualities.includes(qualityChoice)?qualityChoice:null,purity=purityChoice!==null&&purities.includes(purityChoice)?purityChoice:null
   useEffect(()=>{onFiltersChange?.({...filters,quality,purity})},[filters,quality,purity,onFiltersChange])
-  const colors = useMemo(()=>[...new Set(state.slots.map(s => s.color))].map(value=>({value,color:SLOT_COLORS[value],name:value[0].toUpperCase()+value.slice(1)})),[state.slots])
+  const colors = useMemo(()=>metadata.colors.map(value=>({value,color:SLOT_COLORS[value as keyof typeof SLOT_COLORS],name:value[0].toUpperCase()+value.slice(1)})),[metadata])
   const normalized=useMemo(()=>({...filters,quality,purity}),[filters,quality,purity])
   const slots = useMemo(()=>orderSlots(inputs,inputs.slots.filter(slotFilter(inputs,normalized)),{sort,descending},display.value),[inputs,normalized,sort,descending,display.value])
   const notices=state.notifications[notificationContext==='Inventory'?'inventorySlots':'buildSlots'],showNotices=state.showNotifications

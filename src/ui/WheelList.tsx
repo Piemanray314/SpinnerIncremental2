@@ -1,3 +1,4 @@
+import {collectionMetadata} from './collectionMetadata'
 import {SLOT_COLORS} from '../content/slotColors'
 import {useCollectionState} from './collectionState'
 import {useOwnershipIndex} from './ownershipContext'
@@ -11,7 +12,7 @@ import { useUiState } from './uiSession'
 import { useItemReveal } from './useItemReveal'
 import { wheelCapacity, wheelDefinition } from '../game/entities'
 import type { GameState } from '../game/types'
-import { ownedRatings, normalizedRatingFilters, defaultFilters, matchesWheelFilters, wheelFilter } from './itemFilters'
+import { normalizedRatingFilters, defaultFilters, matchesWheelFilters, wheelFilter } from './itemFilters'
 import type {CollectionFilters} from './itemFilters'
 import type {ReactNode} from 'react'
 import { CollectionRow } from './CollectionRow'
@@ -29,8 +30,8 @@ export function WheelList({ state, selectedId, onSelect, compact = false, notifi
     return target&&current.revealRequest!==revealRequest?{...(matchesWheelFilters(state,target,normalizedRatingFilters(state.wheels,current))?current:{...defaultFilters(),view:current.view}),revealRequest}:current
   })
   const {sort,descending,view='List',color,quality:qualityChoice,purity:purityChoice}=filters
-  const colors=useMemo(()=>[...new Set(state.wheels.map(wheel=>wheelDefinition(wheel).color))].map(value=>({value,color:value,name:colorNames[value.toLowerCase()]??value})),[state.wheels])
-  const qualities=useMemo(()=>ownedRatings(state.wheels,'quality'),[state.wheels]),purities=useMemo(()=>ownedRatings(state.wheels,'purity'),[state.wheels])
+  const metadata=useMemo(()=>collectionMetadata(state.wheels,wheel=>wheelDefinition(wheel).color),[state.wheels]),{qualities,purities}=metadata
+  const colors=useMemo(()=>metadata.colors.map(value=>({value,color:value,name:colorNames[value.toLowerCase()]??value})),[metadata])
   const quality=qualityChoice!==null&&qualities.includes(qualityChoice)?qualityChoice:null,purity=purityChoice!==null&&purities.includes(purityChoice)?purityChoice:null
   useEffect(()=>{onFiltersChange?.({...filters,quality,purity})},[filters,quality,purity,onFiltersChange])
   const normalized=useMemo(()=>({...filters,quality,purity}),[filters,quality,purity])

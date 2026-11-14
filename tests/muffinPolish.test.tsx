@@ -51,8 +51,8 @@ describe('feeding follow-up',()=>{
  it('shows all four run earnings only when feeding is unlocked',()=>{
   const s=ready();s.prestige.earned={pies:'12',rotations:'34',scraps:'56',muffins:'7.89'};const html=renderToStaticMarkup(<Stats state={s} getPlaytime={()=>null} />);for(const c of ['Pies','Rotations','Scraps','Muffins'])expect(html).toContain(c+' Earned This Feed');const fresh=renderToStaticMarkup(<Stats state={freshState()} getPlaytime={()=>null} />);expect(fresh).not.toContain('Earned This Feed')
  })
- it('does not pulse unrelated Slotcha buttons for an ordinary save',()=>{
+ it('guards nonqueued purchases during a save without changing result or gift markup',()=>{
   const s=ready();s.upgrades[UPGRADE.spinningForSlots]=1;const view={state:s,mode:'active' as const,busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]},render=(busy:boolean)=>renderToStaticMarkup(<Slotcha view={{...view,busy}} elapsed={()=>0} reduced={false} rollSlot={()=>{}} />)
-  expect(render(true)).toBe(render(false))
+  expect(render(true)).toBe(render(false).replace('class="slotcha-purchase"','class="slotcha-purchase" disabled=""'))
  })
 })

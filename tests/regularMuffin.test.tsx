@@ -10,7 +10,7 @@ import {NOTATIONS} from '../src/presentation/notations'
 import {upgradeCurrentEffect} from '../src/presentation/upgradeEffects'
 import {Slotcha} from '../src/ui/Slotcha'
 import {acceptSlotcha} from '../src/game/slotcha'
-import {currentSlotchaTypes} from '../src/game/slotchaRules'
+import {muffinSlotchaTypes} from '../src/game/slotchaRules'
 const random=()=>.3
 function ready(){const s=freshState();s.guide={step:14,welcomeDismissed:true};s.prestige.feeds=1;s.upgrades[UPGRADE.spinningForSlots]=1;return s}
 describe('quadratic Regular and idle Fairness',()=>{
@@ -27,10 +27,10 @@ describe('quadratic Regular and idle Fairness',()=>{
   const restored=decodeSave(encodeSave(old));expect(restored.pending).toEqual(spin);const current=acceptSpin(s,1000,random);expect(decimal(current.pending!.pies.value).gt(spin.pies.value)).toBe(true);const done=settleSpin(restored,spin.durationMs);expect(done.pies).toBe(spin.pies.value);expect(settleSpin(done,100000)).toBe(done)
  })
  it.each([false,true])('renders correct equal idle sectors before spinning, scraps unlocked=%s',scraps=>{
-  const s=ready();s.upgrades[UPGRADE.fairnessMuffin]=1;s.upgrades[UPGRADE.slottingForScraps]=Number(scraps);const weights=currentSlotchaTypes(s.upgrades);expect(weights.every(e=>e.weight===1)).toBe(true);expect(weights).toHaveLength(scraps?5:4)
+  const s=ready();s.upgrades[UPGRADE.fairnessMuffin]=1;s.upgrades[UPGRADE.slottingForScraps]=Number(scraps);const weights=muffinSlotchaTypes({scrapsUnlocked:s.upgrades[UPGRADE.slottingForScraps]>0,fairness:s.upgrades[UPGRADE.fairnessMuffin]>0});expect(weights.every(e=>e.weight===1)).toBe(true);expect(weights).toHaveLength(scraps?5:4)
   const view={state:s,mode:'active' as const,busy:false,message:'',saved:true,canRecover:false,showResult:false,feedback:null,diagnostics:[]},html=renderToStaticMarkup(<Slotcha view={view} elapsed={()=>0} reduced={false} rollSlot={()=>{}} />)
   for(const title of scraps?['Pies','Rotations','Addition','Multiplier','Scraps']:['Pies','Rotations','Addition','Multiplier'])expect(html).toContain('<title>'+title+': '+(scraps?'20':'25')+'%</title>')
   const roll=acceptSlotcha(s,1000,random).slotcha.pending!;expect(roll.type.entries).toEqual(weights)
  })
- it('keeps the normal unequal idle weights without Fairness',()=>{const s=ready();const weights=currentSlotchaTypes(s.upgrades);expect(new Set(weights.map(e=>e.weight)).size).toBeGreaterThan(1)})
+ it('keeps the normal unequal idle weights without Fairness',()=>{const s=ready();const weights=muffinSlotchaTypes({scrapsUnlocked:s.upgrades[UPGRADE.slottingForScraps]>0,fairness:s.upgrades[UPGRADE.fairnessMuffin]>0});expect(new Set(weights.map(e=>e.weight)).size).toBeGreaterThan(1)})
 })
