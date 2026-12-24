@@ -1,4 +1,5 @@
 Your favorite spinner incremental game :)
+AI-assisted implementation
 
 To run locally (Node.js 24):
 
